@@ -2,7 +2,7 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
-<!-- FILE: frontend/src/style.css sha256=a178a253f05758a182b19d1eb042174482d06a6dde4893996f06a20595d94ff1 -->
+<!-- FILE: frontend/src/style.css sha256=7cef8556e69dfd982a6c58f0809f37c50ce59d4179072e5c8d1ddd1c387a01f7 -->
 ```css
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -962,6 +962,31 @@ html[data-eco="on"] .sbf, html[data-eco="on"] .sbf * { transition: none !importa
 .scr-add { border-style: dashed; opacity: .8; }
 .scr-del { position: absolute; top: -5px; right: -5px; width: 15px; height: 15px; display: none; place-items: center; border: 0; border-radius: 50%; background: #e5483d; color: #fff; font-size: 13px; line-height: 1; cursor: pointer; padding: 0; }
 .scr-wrap:hover .scr-del { display: grid; }
+
+/* Didacticiel de démarrage (DemoTour.jsx) : écran virtuel opaque, au-dessus de tout (y compris du coffre) */
+.demo-ov { position: fixed; inset: 0; z-index: 100000; pointer-events: auto; overflow: hidden; }
+body.demo-on nav.sidebar, body.demo-on nav.sbf { visibility: hidden; }
+body.demo-on .demo-ov nav.sidebar, body.demo-on .demo-ov nav.sbf { visibility: visible; pointer-events: none; }
+.demo-ov nav.sidebar.open { width: var(--sb-wide); } /* le survol réel est remplacé par l'état piloté */
+.demo-bar { position: absolute; left: 0; right: 0; top: 0; height: 26px; display: flex; gap: 18px; align-items: center; padding: 0 14px; font-size: 13px; background: #e9edf2; color: #222; transform: translateY(-100%); transition: transform .35s; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); z-index: 5; }
+.demo-bar.on { transform: none; }
+.demo-hot { outline: 2px solid #ffd54a; outline-offset: 2px; border-radius: 8px; animation: demo-pulse 1.1s infinite; }
+@keyframes demo-pulse { 50% { box-shadow: 0 0 0 5px rgba(255, 213, 74, .45); } }
+.demo-cur { position: fixed; z-index: 200000; margin: -3px 0 0 -4px; transition: left .9s ease, top .9s ease; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); pointer-events: none; }
+.demo-cur.click { animation: demo-click .4s; } @keyframes demo-click { 50% { transform: scale(.8); } }
+.demo-card { position: absolute; z-index: 150000; left: 50%; bottom: 44px; transform: translateX(-50%); width: min(560px, 92vw); padding: 16px 20px; border-radius: 16px; background: #fff; color: #1a2230; box-shadow: 0 14px 44px rgba(0, 0, 0, .5); }
+.demo-card h3 { margin: 6px 0 4px; font-size: 17px; } .demo-card p { margin: 0 0 12px; font-size: 14px; line-height: 1.45; }
+.demo-dots { display: flex; gap: 6px; } .demo-dots i { width: 8px; height: 8px; border-radius: 50%; background: #c5ccd6; } .demo-dots i.on { background: #2b8a8d; }
+.demo-actions { display: flex; align-items: center; gap: 8px; } .demo-actions span { flex: 1; } .demo-actions label { font-size: 12px; color: #55606f; }
+.demo-actions button { padding: 6px 14px; border-radius: 9px; border: 1px solid #c5ccd6; background: #f3f5f8; color: inherit; cursor: pointer; font: inherit; font-size: 13px; }
+.demo-actions button.pri { background: #2b8a8d; border-color: #2b8a8d; color: #fff; }
+html[data-eco="on"] .demo-cur, html[data-eco="on"] .demo-bar { transition: none; }
+.demo-ov .sidebar.open .sb-sec span { opacity: 1; transition-delay: .12s; } .demo-ov .sidebar.open .sb-label { opacity: 1; transform: none; transition-delay: .08s; }
+.demo-ov .sidebar.open .sb-acts { opacity: 1; transition-delay: .12s; } .demo-ov .sidebar.open .sb-llmico .sb-vk { display: none; }
+
+/* Météo : palette et × toujours visibles, comme sur les autres tuiles (les autres mini-tuiles gardent l'en-tête au survol) */
+.tile-wx.tile-mini .tile-head { opacity: 1; }
+.tile-wx.tile-mini .tile-head .tile-btn, .tile-wx.tile-mini .tile-head .tile-close { color: inherit; }
 
 ```
 

@@ -15,7 +15,7 @@ export function useLockedMcps() {
     let off = false;
     const load = () => vault.status().then((s) => { if (!off) setLocked(s.locked_mcps || []); }).catch(() => {});
     load();
-    const id = setInterval(load, 20000);
+    const id = setInterval(() => { if (!document.hidden) load(); }, 20000);
     window.addEventListener("vault-changed", load);
     return () => { off = true; clearInterval(id); window.removeEventListener("vault-changed", load); };
   }, []);

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Tile from "./Tile.jsx";
 import { themeColors, colorize } from "./colors.js";
 import Sidebar from "./Sidebar.jsx";
 import WaveBackground from "./WaveBackground.jsx";
-import LlmPanel from "./LlmPanel.jsx";
-import InfoPanel from "./InfoPanel.jsx";
+const LlmPanel = lazy(() => import("./LlmPanel.jsx"));
+const DemoTour = lazy(() => import("./DemoTour.jsx")); // didacticiel de démarrage
+const InfoPanel = lazy(() => import("./InfoPanel.jsx")); // tutoriel + captures : chargés à l'ouverture
 import { useI18n, useT } from "./i18n.jsx";
 import { alignTiles } from "./align.js";
 import UnlockGate from "./UnlockGate.jsx";
@@ -36,6 +37,8 @@ const EPHEMERAL = new Set(["detail", "tool", "secret"]); // tuiles de détail : 
 export default function App() {
   const { setPref } = useI18n();
   const t = useT();
+  const [demo, setDemo] = useState(false); // didacticiel de démarrage (réglage « Mode démo », localStorage dashboard-demo)
+  useEffect(() => { const h = () => setDemo(true); window.addEventListener("open-demo", h); return () => window.removeEventListener("open-demo", h); }, []);
   const [infoPanel, setInfoPanel] = useState(false); // informations et didacticiel
   const [searchOpen, setSearchOpen] = useState(false);
   const [tiles, setTiles] = useState(null); // null = pas encore chargé
@@ -72,7 +75,11 @@ export default function App() {
       const go = () => fn().then((v) => !off && set(v)).catch(() => !off && setTimeout(go, 1000));
       go();
     };
-    retry(getLayout, (l) => setTiles(colorize(Array.isArray(l) ? l : defaultTiles())));
+    retry(getLayout, (l) => {
+      if (!Array.isArray(l)) { try { localStorage.setItem("dashboard-demo", "on"); } catch { /* sans stockage */ } } // 1re installation : didacticiel
+      setTiles(colorize(Array.isArray(l) ? l : defaultTiles()));
+      try { if (localStorage.getItem("dashboard-demo") === "on") setDemo(true); } catch { /* sans stockage */ }
+    });
     // 1er lancement : tous les MCP du catalogue sont ajoutés (retirables ensuite avec −).
     retry(getScreens, (s) => setScreens(s && s.count ? { saved: {}, looks: {}, ...s } : { count: 1, active: 1, saved: {}, looks: {} }));
     retry(getWorkspaces, (w) => setWs(w && w.spaces ? w : { current: "", spaces: {} }));
@@ -392,14 +399,18 @@ export default function App() {
       {waves && !eco && <WaveBackground theme={theme} />}
       <main className="canvas">
         {tiles.map((t) => (
-          <Tile key={t.id} tile={t} onChange={(p) => patch(t.id, p)} onFocus={() => focus(t.id)}
+          <Tile key={t.id} tile={t} look={`${theme}${eco}${transp.on}${transp.level}`} onChange={(p) => patch(t.id, p)} onFocus={() => focus(t.id)}
             onOpenDetail={(d) => openDetail(t, d)} onClose={() => close(t.id)} />
         ))}
       </main>
       {searchOpen && <SearchPalette tiles={tiles} registry={registry} actions={actions} onFocusTile={focus} onClose={() => setSearchOpen(false)}
         onOpenSecret={(e) => openDetail(undefined, { key: `secret:${e.id}`, type: "secret", secretId: e.id, title: e.name })} />}
-      {llmPanel && <LlmPanel onClose={() => setLlmPanel(false)} />}
-      {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
+      <Suspense fallback={null}>
+        {llmPanel && <LlmPanel onClose={() => setLlmPanel(false)} />}
+        {demo && <DemoTour fusion={fusion}
+          onClose={(never) => { setDemo(false); try { localStorage.setItem("dashboard-demo", never ? "off" : "on"); } catch { /* sans stockage */ } window.dispatchEvent(new Event("demo-changed")); }} />}
+        {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
+      </Suspense>
       {bgPanel && <BackgroundPanel theme={theme} bg={bg} onChange={(p) => setBg((b) => ({ ...b, ...p }))} onClose={() => setBgPanel(false)} />}
       <Sidebar fusion={fusion} display={{ theme, setTheme, waves, setWaves, eco, setEco, fusion, setFusion, transp, setTransp }} registry={registry} openIds={new Set(tiles.map((t) => t.id))} openTypes={new Set(tiles.map((t) => t.type))}
         openMcps={new Set(tiles.filter((t) => t.type === "mcp").map((t) => t.mcp))} workspaces={ws} screens={screens} screenActions={{ switchScreen, addScreen, removeScreen, max: MAX_SCREENS }}

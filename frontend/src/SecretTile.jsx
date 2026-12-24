@@ -22,7 +22,7 @@ function TotpCode({ secret, onCopy }) {
     let off = false;
     const run = () => totpNow(secret).then((r) => { if (!off) setC(r); }).catch(() => { if (!off) setC(null); });
     run();
-    const id = setInterval(run, 1000);
+    const id = setInterval(() => { if (!document.hidden) run(); }, 1000);
     return () => { off = true; clearInterval(id); };
   }, [secret]);
   if (!secret.trim()) return null;

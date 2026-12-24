@@ -120,15 +120,16 @@ export default function AlertButton({ tileId, kind, alert, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/App.jsx sha256=20dfaa54ac58bcb628b2691ea384c76ae707acb414c3713fd1efd7bdc1a4ec72 -->
+<!-- FILE: frontend/src/App.jsx sha256=017765174cd342b3bd6d27d192e2ae1f992a55f13c5f6edea14dc23f9aba7e9d -->
 ```jsx
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Tile from "./Tile.jsx";
 import { themeColors, colorize } from "./colors.js";
 import Sidebar from "./Sidebar.jsx";
 import WaveBackground from "./WaveBackground.jsx";
-import LlmPanel from "./LlmPanel.jsx";
-import InfoPanel from "./InfoPanel.jsx";
+const LlmPanel = lazy(() => import("./LlmPanel.jsx"));
+const DemoTour = lazy(() => import("./DemoTour.jsx")); // didacticiel de démarrage
+const InfoPanel = lazy(() => import("./InfoPanel.jsx")); // tutoriel + captures : chargés à l'ouverture
 import { useI18n, useT } from "./i18n.jsx";
 import { alignTiles } from "./align.js";
 import UnlockGate from "./UnlockGate.jsx";
@@ -160,6 +161,8 @@ const EPHEMERAL = new Set(["detail", "tool", "secret"]); // tuiles de détail : 
 export default function App() {
   const { setPref } = useI18n();
   const t = useT();
+  const [demo, setDemo] = useState(false); // didacticiel de démarrage (réglage « Mode démo », localStorage dashboard-demo)
+  useEffect(() => { const h = () => setDemo(true); window.addEventListener("open-demo", h); return () => window.removeEventListener("open-demo", h); }, []);
   const [infoPanel, setInfoPanel] = useState(false); // informations et didacticiel
   const [searchOpen, setSearchOpen] = useState(false);
   const [tiles, setTiles] = useState(null); // null = pas encore chargé
@@ -196,7 +199,11 @@ export default function App() {
       const go = () => fn().then((v) => !off && set(v)).catch(() => !off && setTimeout(go, 1000));
       go();
     };
-    retry(getLayout, (l) => setTiles(colorize(Array.isArray(l) ? l : defaultTiles())));
+    retry(getLayout, (l) => {
+      if (!Array.isArray(l)) { try { localStorage.setItem("dashboard-demo", "on"); } catch { /* sans stockage */ } } // 1re installation : didacticiel
+      setTiles(colorize(Array.isArray(l) ? l : defaultTiles()));
+      try { if (localStorage.getItem("dashboard-demo") === "on") setDemo(true); } catch { /* sans stockage */ }
+    });
     // 1er lancement : tous les MCP du catalogue sont ajoutés (retirables ensuite avec −).
     retry(getScreens, (s) => setScreens(s && s.count ? { saved: {}, looks: {}, ...s } : { count: 1, active: 1, saved: {}, looks: {} }));
     retry(getWorkspaces, (w) => setWs(w && w.spaces ? w : { current: "", spaces: {} }));
@@ -516,14 +523,18 @@ export default function App() {
       {waves && !eco && <WaveBackground theme={theme} />}
       <main className="canvas">
         {tiles.map((t) => (
-          <Tile key={t.id} tile={t} onChange={(p) => patch(t.id, p)} onFocus={() => focus(t.id)}
+          <Tile key={t.id} tile={t} look={`${theme}${eco}${transp.on}${transp.level}`} onChange={(p) => patch(t.id, p)} onFocus={() => focus(t.id)}
             onOpenDetail={(d) => openDetail(t, d)} onClose={() => close(t.id)} />
         ))}
       </main>
       {searchOpen && <SearchPalette tiles={tiles} registry={registry} actions={actions} onFocusTile={focus} onClose={() => setSearchOpen(false)}
         onOpenSecret={(e) => openDetail(undefined, { key: `secret:${e.id}`, type: "secret", secretId: e.id, title: e.name })} />}
-      {llmPanel && <LlmPanel onClose={() => setLlmPanel(false)} />}
-      {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
+      <Suspense fallback={null}>
+        {llmPanel && <LlmPanel onClose={() => setLlmPanel(false)} />}
+        {demo && <DemoTour fusion={fusion}
+          onClose={(never) => { setDemo(false); try { localStorage.setItem("dashboard-demo", never ? "off" : "on"); } catch { /* sans stockage */ } window.dispatchEvent(new Event("demo-changed")); }} />}
+        {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
+      </Suspense>
       {bgPanel && <BackgroundPanel theme={theme} bg={bg} onChange={(p) => setBg((b) => ({ ...b, ...p }))} onClose={() => setBgPanel(false)} />}
       <Sidebar fusion={fusion} display={{ theme, setTheme, waves, setWaves, eco, setEco, fusion, setFusion, transp, setTransp }} registry={registry} openIds={new Set(tiles.map((t) => t.id))} openTypes={new Set(tiles.map((t) => t.type))}
         openMcps={new Set(tiles.filter((t) => t.type === "mcp").map((t) => t.mcp))} workspaces={ws} screens={screens} screenActions={{ switchScreen, addScreen, removeScreen, max: MAX_SCREENS }}
@@ -1327,6 +1338,152 @@ export default function DataChart({ data: source, config, onConfig }) {
 
 ```
 
+<!-- FILE: frontend/src/DemoTour.jsx sha256=18f18b11472716bedfa53c8a183df02ad3ae163e6a643dfd9a472544d2f54e8a -->
+```jsx
+import { useEffect, useRef, useState } from "react";
+import { useT } from "./i18n.jsx";
+import Tile from "./Tile.jsx";
+import Sidebar from "./Sidebar.jsx";
+import { colorize } from "./colors.js";
+
+// Didacticiel de démarrage : un faux curseur parcourt un écran virtuel qui réutilise les VRAIS composants (tuiles, menu « + »,
+// même thème). Les tuiles y sont manipulables, mais rien n'est lu dans le dashboard ni enregistré : l'écran disparaît à la fermeture.
+const STEPS = 8;
+const PARIS = { name: "Paris", country: "France", country_code: "FR", region: "Île-de-France", lat: 48.8534, lon: 2.3488, tz: "Europe/Paris" };
+const noop = () => {};
+const noopActions = new Proxy({}, { get: () => noop });
+
+function demoTiles(t) {
+  // Même grille que la disposition par défaut : marge 16, écart 12, colonne de 220 px.
+  return colorize([
+    { id: "d-clk", type: "clock", title: "Paris", clock: { city: PARIS, mode: "digital", h12: false }, x: 16, y: 16, w: 220, h: 200, z: 1 },
+    { id: "d-wx", type: "weather", title: "Paris", weather: { city: PARIS, unit: "celsius" }, x: 16, y: 228, w: 220, h: 210, z: 2 },
+    { id: "d-note", type: "note", title: t("Bienvenue"), bg: "#fff3a3", color: "#3a3320", x: 248, y: 16, w: 360, h: 422, z: 3,
+      text: t("Déplacez une tuile par son en-tête, redimensionnez-la par le coin en bas à droite.\n\n• Palette : couleurs de la tuile\n• ⤢ : agrandir sur tout l'écran\n• Double-clic sur le titre : renommer\n• × : fermer\n\nF1 à F4 : changer d'écran. Menu « + » : tout ajouter.") },
+    { id: "d-calc", type: "calc", title: t("Calculatrice"), x: 620, y: 16, w: 260, h: 422, z: 4 },
+  ], []);
+}
+
+export default function DemoTour({ onClose, fusion }) {
+  const t = useT();
+  const [step, setStep] = useState(0);
+  const [cur, setCur] = useState({ x: -40, y: 300, click: false });
+  const [bar, setBar] = useState(true); // barre de menus simulée
+  const [menu, setMenu] = useState({ open: false, cur: null });
+  const [tiles, setTiles] = useState(() => demoTiles(t));
+  const [never, setNever] = useState(true);
+  const hotEl = useRef(null);
+  const bg = useRef({ i: getComputedStyle(document.body).backgroundImage, c: getComputedStyle(document.body).backgroundColor });
+
+  useEffect(() => { document.body.classList.add("demo-on"); return () => document.body.classList.remove("demo-on"); }, []);
+
+  const root = () => document.querySelector(".demo-ov");
+  // Cherche un élément du faux écran : par sélecteur, éventuellement filtré par texte.
+  const find = (sel, text) => [...(root()?.querySelectorAll(sel) || [])].find((e) => !text || e.textContent.includes(text));
+  const mark = (el) => { hotEl.current?.classList.remove("demo-hot"); hotEl.current = el || null; el?.classList.add("demo-hot"); };
+
+  useEffect(() => {
+    const timers = [];
+    const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+    const to = (el, click = false, dx = 0) => {
+      mark(el);
+      const r = el?.getBoundingClientRect();
+      setCur(r ? { x: r.left + r.width / 2 + dx, y: r.top + r.height / 2, click } : { x: window.innerWidth / 2, y: window.innerHeight / 2, click });
+    };
+    const top = { x: window.innerWidth / 2, y: 10 };
+    const bubble = () => find(".sb-bubble, .sbf-btn[data-k]");
+    const sec = (k) => find(`[data-k="${k}"]`);
+    const sequence = (steps) => steps.forEach(([ms, fn]) => at(ms, fn));
+    mark(null);
+    setBar(step < 3);
+    setMenu({ open: step === 1 || step === 2 || step === 5 || step === 6, cur: null });
+    const tile = () => find(".tile", t("Bienvenue"));
+    if (step === 0) {
+      setCur({ x: window.innerWidth / 2, y: window.innerHeight / 2, click: false });
+      at(900, () => setCur({ ...top, click: false }));
+    } else if (step === 1) {
+      setCur({ ...top, click: false });
+      at(100, () => setMenu({ open: false, cur: null }));
+      at(900, () => to(find(".add-bubble, .sbf-btn")));
+      at(2000, () => { setCur((c) => ({ ...c, click: true })); setMenu({ open: true, cur: null }); });
+    } else if (step === 2) {
+      sequence([[400, () => setMenu({ open: true, cur: "aff" })], [1200, () => to(find(".sb-item", t("Plein écran")))], [2400, () => setCur((c) => ({ ...c, click: true }))]]);
+    } else if (step === 3) {
+      const loop = () => {
+        setCur({ x: window.innerWidth / 2, y: window.innerHeight / 2, click: false }); setBar(false);
+        at(1500, () => setCur({ ...top, click: false }));
+        at(2600, () => setBar(true));
+        at(5200, loop);
+      };
+      loop();
+    } else if (step === 4) {
+      sequence([[500, () => to(find(".tile-head", t("Bienvenue")), false, -60)], [1800, () => to(tile()?.querySelector(".pal, .pal-btn, .pal-row")?.closest("button, .pal") || tile()?.querySelector(".tile-head button"))],
+        [3200, () => to(tile()?.querySelector(".tile-maxbtn"))], [4600, () => to(tile()?.querySelector(".tile-resize"))], [6000, () => to(tile()?.querySelector(".tile-close"))]]);
+    } else if (step === 5) {
+      sequence([[500, () => { setMenu({ open: true, cur: "aff" }); }], [1500, () => to(find(".sb-screens"))],
+        [3300, () => { setMenu({ open: true, cur: "mcp" }); }], [4200, () => to(sec("mcp"))],
+        [5300, () => { setMenu({ open: true, cur: "web" }); to(sec("web")); }], [7000, () => { setMenu({ open: true, cur: "skl" }); to(sec("skl")); }]]);
+    } else if (step === 6) {
+      sequence([[500, () => { setMenu({ open: true, cur: "aid" }); }], [1400, () => to(sec("aid"))], [2600, () => to(find(".sb-item", t("Didacticiel")), true)]]);
+    } else {
+      setCur({ x: window.innerWidth / 2, y: window.innerHeight / 2, click: false });
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [step]);
+
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") onClose(never); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+
+  const finish = () => onClose(never);
+  const last = step === STEPS - 1;
+  const texts = [
+    [t("Mode fenêtre"), t("Au premier lancement, le Dashboard s'ouvre en fenêtre : la barre de menus (Fichier, Affichage, Thème, Aide…) reste visible tout en haut. Vous pouvez déplacer et redimensionner les tuiles librement.")],
+    [t("Le menu « + »"), t("Toutes les fonctions passent par la pastille « + » à droite : un clic la déploie. Les menus et tuiles de ce didacticiel sont de vrais composants sur un écran virtuel : essayez de les déplacer, rien n'est enregistré.")],
+    [t("Passer en plein écran"), t("Dans le menu « + », section Réglages > Affichage, cliquez sur « Plein écran ». La fenêtre occupe tout l'écran et les tuiles s'étirent. F11 fait la même chose.")],
+    [t("Plein écran sans la barre du haut"), t("En plein écran, la barre du haut disparaît. Elle réapparaît quand la souris touche le haut de l'écran et se cache à nouveau quand elle le quitte. Le commutateur « Afficher le menu de l'interface » la supprime complètement.")],
+    [t("Les tuiles et leurs options"), t("Déplacez une tuile par son en-tête. Palette : couleurs du texte et du fond. ⤢ : agrandir sur tout le dashboard. Coin en bas à droite : redimensionner. Double-clic sur le titre : renommer. × : fermer.")],
+    [t("Écrans, MCP, pages web et skills"), t("Écrans : jusqu'à 4 (F1 à F4), chacun avec ses tuiles et son thème. MCP : outils de vos applications (mail, Jira, GitLab…) ajoutés en un clic. Pages web : un site dans une tuile. Skills : des tâches prêtes à l'emploi, exécutées par l'IA locale.")],
+    [t("L'aide est dans le menu « + »"), t("Dans le menu « + », la section Aide ouvre le didacticiel complet avec captures et explications de chaque fonction. Elle est aussi dans la barre du haut (Aide).")],
+    [t("À vous de découvrir !"), t("Ce didacticiel est un écran virtuel : rien n'est enregistré. Relancez-le depuis le menu « + » > Réglages > Mode démo.")],
+  ][step];
+
+  return (
+    <div className="demo-ov" role="dialog" aria-label={t("Didacticiel")} style={{ backgroundColor: bg.current.c, backgroundImage: bg.current.i }}>
+      <main className="canvas">
+        {tiles.map((tl) => (
+          <Tile key={tl.id} tile={tl} look="demo" onFocus={noop} onOpenDetail={noop}
+            onChange={(p) => setTiles((ts) => ts.map((x) => (x.id === tl.id ? { ...x, ...p } : x)))} onClose={() => setTiles((ts) => ts.filter((x) => x.id !== tl.id))} />
+        ))}
+      </main>
+      <div className={`demo-bar${bar ? " on" : ""}`}>{["Fichier", "Édition", "Affichage", "Thème", "Aide"].map((m) => <span key={m}>{t(m)}</span>)}</div>
+      <div className="demo-sbw">
+        <Sidebar demo={menu} fusion={fusion} display={{ theme: "glass", setTheme: noop, waves: false, setWaves: noop, eco: false, setEco: noop, fusion, setFusion: noop, transp: { on: true, level: 25 }, setTransp: noop }}
+          registry={{ mcps: ["jira", "gitlab"], urls: [] }} openIds={new Set(tiles.map((x) => x.id))} openTypes={new Set(tiles.map((x) => x.type))} openMcps={new Set()}
+          workspaces={[]} screens={{ count: 3, active: 1, saved: {}, looks: {} }} screenActions={{ switchScreen: noop, addScreen: noop, removeScreen: noop, max: 4 }} actions={noopActions} />
+      </div>
+      <svg className={`demo-cur${cur.click ? " click" : ""}`} style={{ left: cur.x, top: cur.y }} width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 2l15 9-6.5 1.6L9 19z" fill="#fff" stroke="#111" strokeWidth="1.4" strokeLinejoin="round" /></svg>
+      <div className="demo-card">
+        <div className="demo-dots">{Array.from({ length: STEPS }, (_, i) => <i key={i} className={i === step ? "on" : ""} />)}</div>
+        <h3>{texts[0]}</h3>
+        <p>{texts[1]}</p>
+        <div className="demo-actions">
+          <label><input type="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} /> {t("Ne plus afficher au démarrage")}</label>
+          <span />
+          <button onClick={finish}>{t("Passer")}</button>
+          {step > 0 && <button onClick={() => setStep(step - 1)}>{t("Précédent")}</button>}
+          <button className="pri" onClick={() => { if (last) finish(); else setStep(step + 1); }}>{last ? t("Terminer") : t("Suivant")}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+```
+
 <!-- FILE: frontend/src/DetailTile.jsx sha256=440be5fd584e56315bc4d9cd8455c9b5374d4798ca2b83bea8a5b0daafc8f0dd -->
 ```jsx
 import { useEffect, useState } from "react";
@@ -1392,7 +1549,7 @@ export default Flag;
 
 ```
 
-<!-- FILE: frontend/src/HealthTile.jsx sha256=dc17094374a40c77245a90bfbf99088484b9af5e84a0d642503e39efbc3d8195 -->
+<!-- FILE: frontend/src/HealthTile.jsx sha256=256025df19158e1ac7079b2df3e8a9bf0354a387fcb95a590d2fc50f212508f2 -->
 ```jsx
 import { useCallback, useEffect, useRef, useState } from "react";
 import { healthApi } from "./api.js";
@@ -1424,7 +1581,7 @@ export default function HealthTile() {
   useEffect(() => () => { alive.current = false; }, []);
 
   const load = useCallback(() => healthApi.get().then((d) => { if (alive.current) { setH(d); setErr(""); } }).catch((e) => alive.current && setErr(e.message)), []);
-  useEffect(() => { load(); const id = setInterval(load, 4000); return () => clearInterval(id); }, [load]);
+  useEffect(() => { load(); const id = setInterval(() => { if (!document.hidden) load(); }, 4000); return () => clearInterval(id); }, [load]);
 
   const clean = async () => {
     setBusy("clean"); setMsg("");
@@ -2945,7 +3102,7 @@ export default function SearchPalette({ tiles, registry, actions, onFocusTile, o
 
 ```
 
-<!-- FILE: frontend/src/SecretTile.jsx sha256=60ad735f29acbebea68c92a15e1a0413edff87ad281f7f633bd351dc4a393c94 -->
+<!-- FILE: frontend/src/SecretTile.jsx sha256=5b15658197ddb9da1c84da844f33c392506fd6e2e1218f5a0d201bd6762b549e -->
 ```jsx
 import { useEffect, useState } from "react";
 import { totpNow } from "./totp.js";
@@ -2971,7 +3128,7 @@ function TotpCode({ secret, onCopy }) {
     let off = false;
     const run = () => totpNow(secret).then((r) => { if (!off) setC(r); }).catch(() => { if (!off) setC(null); });
     run();
-    const id = setInterval(run, 1000);
+    const id = setInterval(() => { if (!document.hidden) run(); }, 1000);
     return () => { off = true; clearInterval(id); };
   }, [secret]);
   if (!secret.trim()) return null;
@@ -3046,7 +3203,7 @@ export default function SecretTile({ secretId, onClose }) {
 
 ```
 
-<!-- FILE: frontend/src/Sidebar.jsx sha256=d65b00ab6b74338d57abb262fa386d07655fb2c1d0fa5c29c896a6327a70197f -->
+<!-- FILE: frontend/src/Sidebar.jsx sha256=53e6d45cbe4c078ba64916c851782c601494c38456fa1ceb2a8968fbe8295933 -->
 ```jsx
 import Flag from "./Flag.jsx";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -3103,6 +3260,9 @@ export default function Sidebar(p) {
   const onEnter = () => clearTimeout(leave.current);
   useEffect(() => () => clearTimeout(leave.current), []);
   const close = () => setOpen(false);
+  const readDemo = () => { try { return localStorage.getItem("dashboard-demo") === "on"; } catch { return false; } };
+  const [demoOn, setDemoOn] = useState(readDemo);
+  useEffect(() => { const h = () => setDemoOn(readDemo()); window.addEventListener("demo-changed", h); return () => window.removeEventListener("demo-changed", h); }, []);
 
   // llm : vert = actif, orange = LLM local de secours, rouge = injoignable / en échec
   const llmState = llm.unreachable || llm.down ? "bad" : llm.fallback ? "warn" : llm.active ? "ok" : "unknown";
@@ -3166,6 +3326,8 @@ export default function Sidebar(p) {
   const [settled, setSettled] = useState(false); // fenêtre au repos : l'ascenseur n'apparaît qu'après l'animation (jamais pendant l'agrandissement)
   const settleT = useRef(null), geoRef = useRef(null);
   const [, setTick] = useState(0);              // défilement de la colonne d'icônes : repositionne la fenêtre
+  // Didacticiel : le menu réel est piloté de l'extérieur (ouvert / section ouverte), sans interaction possible.
+  useEffect(() => { if (!p.demo) return; setOpen(!!p.demo.open); setCur(p.demo.cur || null); if (p.demo.cur) setLast(p.demo.cur); }, [p.demo?.open, p.demo?.cur]);
   const fus = !!p.fusion && open;
   useLayoutEffect(() => {
     if (!fus || !capsRef.current) return;
@@ -3215,6 +3377,7 @@ export default function Sidebar(p) {
           {THEME_LIST.map(([id, name]) => row(`th-${id}`, "palette", t(name), () => dsp.setTheme(id), dsp.theme === id, { toggle: true }))}
           {row("th-waves", "palette", t("Ondulation d'arrière-plan (style PS3)"), () => dsp.setWaves(!dsp.waves), dsp.waves && !dsp.eco, { toggle: true, sw: true, off: dsp.eco, title: dsp.eco ? t("Indisponible en mode économique") : t("Ondulation d'arrière-plan (style PS3)") })}
           {row("th-fusion", "palette", t("Fusion des menus"), () => dsp.setFusion(!dsp.fusion), dsp.fusion, { toggle: true, sw: true, title: t("Fusion des menus (menu « + » en sections qui s'ouvrent)") })}
+          {row("demo", "palette", t("Mode démo (didacticiel au démarrage)"), () => { const v = !demoOn; try { localStorage.setItem("dashboard-demo", v ? "on" : "off"); } catch { /* sans stockage */ } setDemoOn(v); if (v) { window.dispatchEvent(new Event("open-demo")); close(); } }, demoOn, { toggle: true, sw: true, title: t("Coché : le didacticiel s'affiche à chaque démarrage et se lance tout de suite. Décoché : il n'apparaît plus.") })}
           {row("th-eco", "palette", t("Mode économique (moins de CPU / GPU)"), () => dsp.setEco(!dsp.eco), dsp.eco, { toggle: true, sw: true })}
           {row("th-transp", "palette", t("Transparence des tuiles"), () => dsp.setTransp({ ...dsp.transp, on: !dsp.transp.on }), dsp.transp.on, { toggle: true, sw: true })}
           {dsp.transp.on && <label className="sb-range"><span>{t("Seuil de transparence")} : {dsp.transp.level} %</span>
@@ -3586,7 +3749,7 @@ export default function SkillTile({ onProblem, skill, refresh: tileRefresh, onRe
 
 ```
 
-<!-- FILE: frontend/src/SystemTile.jsx sha256=5221930c7dc08740c42af4daf98de63f580fad54194eb65663c3b9bc9f337c2c -->
+<!-- FILE: frontend/src/SystemTile.jsx sha256=582f3a7f1bcb55818fed04fa5c76d77ca9de0a4bd025a99a66a18696c634d9a2 -->
 ```jsx
 import { useEffect, useState } from "react";
 import { getSystem } from "./api.js";
@@ -3662,7 +3825,7 @@ export default function SystemTile({ interval = 5, view = "lines", onInterval, o
       })
       .catch((e) => !off && setError(e.message));
     tick();
-    const id = setInterval(tick, every * 1000);
+    const id = setInterval(() => { if (!document.hidden) tick(); }, every * 1000);
     return () => { off = true; clearInterval(id); };
   }, [every]);
 
@@ -3779,31 +3942,31 @@ export default function TerminalTile({ tileId, theme, onFocus }) {
 
 ```
 
-<!-- FILE: frontend/src/Tile.jsx sha256=8b30632b50b9c4dda353087ebb05f2ae69ebe89765042a1fc7a0b0996372bf5d -->
+<!-- FILE: frontend/src/Tile.jsx sha256=ce3bb0c3e483789e8ae88a074bbb288d92b0a3562f62cbf211bae0a45874b141 -->
 ```jsx
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, lazy, memo, Suspense } from "react";
 import { RefreshPulse } from "./refreshPulse.js";
 import { useT } from "./i18n.jsx";
 import SkillTile from "./SkillTile.jsx";
 import DetailTile, { DetailView } from "./DetailTile.jsx";
 import McpTile from "./McpTile.jsx";
-import DataChart from "./DataChart.jsx";
+const DataChart = lazy(() => import("./DataChart.jsx"));
 import WebTile from "./WebTile.jsx";
 import CalendarTile from "./CalendarTile.jsx";
-import TerminalTile from "./TerminalTile.jsx";
-import SystemTile from "./SystemTile.jsx";
-import LlmActivityTile from "./LlmActivityTile.jsx";
+const TerminalTile = lazy(() => import("./TerminalTile.jsx"));
+const SystemTile = lazy(() => import("./SystemTile.jsx"));
+const LlmActivityTile = lazy(() => import("./LlmActivityTile.jsx"));
 import VaultTile from "./VaultTile.jsx";
 import SecretTile from "./SecretTile.jsx";
 import NoteTile from "./NoteTile.jsx";
-import CalcTile from "./CalcTile.jsx";
+const CalcTile = lazy(() => import("./CalcTile.jsx"));
 import MailTile from "./MailTile.jsx";
-import HealthTile from "./HealthTile.jsx";
+const HealthTile = lazy(() => import("./HealthTile.jsx"));
 import WeatherTile from "./WeatherTile.jsx";
 import ClockTile from "./ClockTile.jsx";
-import LauncherTile from "./LauncherTile.jsx";
-import SkillGenTile from "./SkillGenTile.jsx";
-import McpAddTile from "./McpAddTile.jsx";
+const LauncherTile = lazy(() => import("./LauncherTile.jsx"));
+const SkillGenTile = lazy(() => import("./SkillGenTile.jsx"));
+const McpAddTile = lazy(() => import("./McpAddTile.jsx"));
 import PalettePicker from "./PalettePicker.jsx";
 import AlertButton from "./AlertButton.jsx";
 import { raiseAlert } from "./sound.js";
@@ -3832,7 +3995,7 @@ function useDrag(onStart, onMove) {
   };
 }
 
-export default function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
+function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
   const t = useT();
   const alertRef = useRef(tile.alert);
   alertRef.current = tile.alert;
@@ -3864,7 +4027,7 @@ export default function Tile({ tile, onChange, onClose, onFocus, onOpenDetail })
 
   return (
     <section
-      className={`tile${mini ? " tile-mini" : ""}${maxi ? " tile-max" : ""}`}
+      className={`tile${tile.type === "weather" ? " tile-wx" : ""}${mini ? " tile-mini" : ""}${maxi ? " tile-max" : ""}`}
       style={{ ...(maxi ? {} : { left: tile.x, top: tile.y, width: tile.w, height: tile.h }), zIndex: maxi ? 9000 : tile.z, "--tile-fg": tile.color || undefined, "--tile-bg": tile.bg || undefined }}
       onPointerDownCapture={onFocus}
       onPointerMove={(e) => { // le reflet spéculaire suit le curseur (coupé en mode économique)
@@ -3909,7 +4072,7 @@ export default function Tile({ tile, onChange, onClose, onFocus, onOpenDetail })
       </header>
       {sun > 0 && <div className="tile-sun" key={sun} aria-hidden="true" />}
       <RefreshPulse.Provider value={pulse}>
-      <div className="tile-body">
+      <div className="tile-body"><Suspense fallback={null}>
         {tile.type === "url" && <WebTile url={tile.url} onZoom={setZoom} onFocus={onFocus} />}
         {tile.type === "skill" && <SkillTile onProblem={problem} skill={tile.skill} refresh={tile.refresh} onRefresh={(refresh) => onChange({ refresh })} onOpenDetail={onOpenDetail} />}
         {tile.type === "detail" && <DetailTile skill={tile.skill} itemId={tile.itemId} />}
@@ -3938,12 +4101,16 @@ export default function Tile({ tile, onChange, onClose, onFocus, onOpenDetail })
         {tile.type === "clock" && <ClockTile clock={tile.clock} onClock={(clock, opts) => onChange({ clock, ...(opts?.resize ? { w: 220, h: 240 } : {}), ...(clock.city.name !== tile.clock?.city?.name ? { title: clock.city.name } : {}) })}
           onEditing={(v) => { setLaunchEdit(v); if (v) onChange({ w: Math.max(ref.current.w, 280), h: Math.max(ref.current.h, 400) }); }} />}
         {tile.type === "tool" && <DetailView data={tile.data} />}
-      </div>
+      </Suspense></div>
       </RefreshPulse.Provider>
       {!maxi && <div className="tile-resize" onPointerDown={startResize} title={t("Redimensionner")} />}
     </section>
   );
 }
+
+// Les gestionnaires passés par App sont recréés à chaque rendu mais ne dépendent que de l'id de la tuile : on ne redessine que si la tuile
+// elle-même (ou le thème / mode éco, lus dans le DOM par certaines tuiles) change. Déplacer une tuile ne redessine plus les autres.
+export default memo(Tile, (a, b) => a.tile === b.tile && a.look === b.look);
 
 ```
 
@@ -4013,7 +4180,7 @@ export default function UnlockGate() {
 
 ```
 
-<!-- FILE: frontend/src/VaultNotice.jsx sha256=3b5fda1ad710c20e844730fef20976bba09580170255c6033cda0b2d43ef3135 -->
+<!-- FILE: frontend/src/VaultNotice.jsx sha256=3c04d93d5b5b9edcf008b42ae2dbf321a88a769cfe65dbdb0df013fee2d2b26d -->
 ```jsx
 import { useEffect, useState } from "react";
 import { vault } from "./api.js";
@@ -4032,7 +4199,7 @@ export function useLockedMcps() {
     let off = false;
     const load = () => vault.status().then((s) => { if (!off) setLocked(s.locked_mcps || []); }).catch(() => {});
     load();
-    const id = setInterval(load, 20000);
+    const id = setInterval(() => { if (!document.hidden) load(); }, 20000);
     window.addEventListener("vault-changed", load);
     return () => { off = true; clearInterval(id); window.removeEventListener("vault-changed", load); };
   }, []);
@@ -4062,7 +4229,7 @@ export function StartupToggle() {
 
 ```
 
-<!-- FILE: frontend/src/VaultTile.jsx sha256=4c563fe6a6886a4fb4889a9dc4c282ab0400bf702a456f1fce3fba677a08afc2 -->
+<!-- FILE: frontend/src/VaultTile.jsx sha256=87114cb32c51d1d43bee13191d86c128ce68452b9eb3dd455d99e9fc7cda8406 -->
 ```jsx
 import { useCallback, useEffect, useState } from "react";
 import { vault } from "./api.js";
@@ -4093,7 +4260,7 @@ export default function VaultTile({ onOpenDetail }) {
 
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 15000); // détecte le verrouillage automatique
+    const id = setInterval(() => { if (!document.hidden) refresh(); }, 15000); // détecte le verrouillage automatique
     window.addEventListener("vault-changed", refresh);
     return () => { clearInterval(id); window.removeEventListener("vault-changed", refresh); };
   }, [refresh]);
@@ -4776,7 +4943,7 @@ export const useT = () => useContext(Ctx).t;
 
 ```
 
-<!-- FILE: frontend/src/infoContent.js sha256=9932ca3f82827ab55affcd5ba6e4ff0c7723111364ef560a7dc482117cc0e1f9 -->
+<!-- FILE: frontend/src/infoContent.js sha256=8d207eda7a18b771c71bbb15e8cdb24432ba43c0cd09d88a1e6f56304376d1cb -->
 ```javascript
 // Contenu du didacticiel, FR et EN côte à côte (aucune clé de traduction à synchroniser).
 // imgs : noms de captures (src/assets/tutorial/<langue>-<nom>.jpg, générées par scripts/screenshots).
@@ -4946,6 +5113,7 @@ export const CHAPTERS = [
       "Météo : mini-tuile avec une image (soleil, nuage, pluie, neige, orage…), le nom de la ville et la température. Au survol seulement, l'image s'anime : nuage qui arrive, pluie ou neige qui tombe, soleil qui tourne et brille, éclair, brouillard qui glisse, lune qui luit (coupé en mode économique). Le ⚙ de la tuile permet de chercher une ville et de choisir l'unité (Celsius ou Fahrenheit) ; le bouton °C/°F la change d'un clic. Un clic sur la tuile ouvre le détail : ressenti, humidité, vent, précipitations et prévisions sur 5 jours. Données : Open-Meteo, gratuit, sans compte ni clé.",
       "Santé de l'application : charge machine, CPU/mémoire de la Gateway, moteur LLM, processus MCP et orphelins. « Nettoyer les orphelins » les arrête ; « Stop / Start » arrête tout (Gateway, MCP, LLM) puis relance proprement et recharge la fenêtre.",
       "Écrans (menu + > ⚙ Réglages > Écrans) : jusqu'à 4 écrans, chacun avec ses tuiles et son thème. Le « + » à côté du dessin d'écran en crée un, un clic sur une boîte (ou F1 à F4) bascule, le « × » supprime le dernier.",
+      "Didacticiel de démarrage et Mode démo : à la première installation, un écran virtuel présente le mode fenêtre, le plein écran (avec ou sans la barre du haut), les tuiles et leurs options, les écrans, MCP, pages web, skills et l'aide. Il réutilise les vrais menus et tuiles, mais rien n'est enregistré. Menu + > Thème > Mode démo le relance et le réactive à chaque démarrage.",
       "Notifications de bureau : mail urgent, rendez-vous dans 10 min, nouveau ticket Jira (réglables dans le menu +). Elles partent des tuiles ouvertes, sans doublon. Secrets : mots de passe et jetons des MCP, comptes mail et clés d'API ne sont gardés que dans le coffre chiffré ; au démarrage, une fenêtre demande le mot de passe maître et les MCP concernés ne démarrent qu'après. Coffre verrouillé : un MCP qui a un secret ne démarre pas et sa tuile le dit, avec un bouton pour déverrouiller ; la demande au démarrage se règle dans la tuile Coffre. Alerte sonore : le bouton cloche de l'en-tête d'une tuile Skill, MCP ou Agenda l'active en cas de problème (erreur, mail urgent, nouveau ticket), en boucle ou non, avec un son embarqué ou ajouté (mp3, wav, ogg…), sauvegardé avec la configuration. Le même panneau règle tous les sons : coupure générale, volume et plage « ne pas déranger » (qui peut passer minuit). Sur une tuile MCP, des déclencheurs au choix : le MCP devient inactif, un mot apparaît dans le résultat, ou le résultat compte au moins N lignes."] },
     en: { title: "Apps: note, calculator, mail, launcher, weather", intro: "“Apps” section of the + menu. Each click opens a new tile: you can have as many as you like.", points: [
       "Sticky note: free text saved with the tile.",
@@ -4960,6 +5128,7 @@ export const CHAPTERS = [
       "Weather: a mini tile with an image (sun, cloud, rain, snow, thunderstorm…), the city name and the temperature. On hover only, the image animates: a cloud drifts in, rain or snow falls, the sun spins and shines, lightning flashes, fog slides, the moon glows (off in eco mode). The tile's ⚙ lets you search a city and pick the unit (Celsius or Fahrenheit); the °C/°F button switches it in one click. Clicking the tile opens the details: feels-like, humidity, wind, precipitation and a 5-day forecast. Data: Open-Meteo, free, no account or key.",
       "Application health: machine load, Gateway CPU/memory, LLM engine, MCP and orphan processes. “Clean up orphans” stops them; “Stop / Start” stops everything (Gateway, MCP, LLM), restarts cleanly and reloads the window.",
       "Screens (+ menu > ⚙ Settings > Screens): up to 4 screens, each with its own tiles and theme. The « + » next to the screen drawing creates one, click a box (or F1 to F4) to switch, the « × » deletes the last one.",
+      "Startup tutorial and Demo mode: on first install a virtual screen walks through window mode, full screen (with or without the top bar), tiles and their options, screens, MCPs, web pages, skills and help. It reuses the real menus and tiles, but nothing is saved. Menu + > Settings > Theme > Demo mode relaunches it and re-enables it at every startup.",
       "Desktop notifications: urgent mail, meeting in 10 min, new Jira ticket (configurable in the + menu). They come from open tiles, never repeated. Secrets: MCP passwords and tokens, mail accounts and API keys are kept only in the encrypted vault; at startup a window asks for the master password and the MCPs concerned start only afterwards. Locked vault: an MCP that has a secret does not start and its tile says so, with a button to unlock; the startup prompt is set in the Vault tile. Sound alert: the bell button in the header of a Skill, MCP or Calendar tile turns it on for problems (error, urgent mail, new ticket), looping or not, with a built-in or added sound (mp3, wav, ogg…), saved with the configuration. The same panel sets all sounds: global mute, volume and a “do not disturb” time range (it may cross midnight). On an MCP tile, custom triggers: the MCP goes down, a word appears in the result, or the result has at least N rows."] },
   },
   {
@@ -5930,7 +6099,7 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/locales/en/g4.js sha256=4eab6892b900d2b8fd679428fdc6c804eb34917375c5d5fc2c51faced6ec5749 -->
+<!-- FILE: frontend/src/locales/en/g4.js sha256=e7c55b7a5aada781f3c3b3b3e48fea0fd9a11a99a27b3b83e1f0a7149998baa9 -->
 ```javascript
 export default {
   // Recherche globale et TOTP
@@ -6066,6 +6235,36 @@ export default {
   "Charge non mesurable sur ce GPU (nvidia-smi ou AMD requis).": "Load cannot be measured on this GPU (nvidia-smi or AMD required).",
   "Écrans": "Screens", "Afficher l'écran {n} (F{n})": "Show screen {n} (F{n})", "Supprimer l'écran {n}": "Delete screen {n}", "Ajouter un écran (4 au maximum)": "Add a screen (4 at most)",
   "Supprimer l'écran {n} et ses {c} tuiles ?": "Delete screen {n} and its {c} tiles?",
+  // Didacticiel de démarrage
+  "Didacticiel": "Tutorial", "Mode fenêtre": "Window mode", "Le menu « + »": "The “+” menu", "Passer en plein écran": "Switch to full screen",
+  "Plein écran sans la barre du haut": "Full screen without the top bar", "Une première tuile pour commencer": "A first tile to get started",
+  "Au premier lancement, le Dashboard s'ouvre en fenêtre : la barre de menus (Fichier, Affichage, Thème, Aide…) reste visible tout en haut. Vous pouvez déplacer et redimensionner les tuiles librement.": "On first launch the Dashboard opens in a window: the menu bar (File, View, Theme, Help…) stays visible at the top. You can move and resize tiles freely.",
+  "Toutes les fonctions passent par la pastille « + » à droite : tuiles, MCP, pages web, skills, écrans et réglages. Un clic la déploie, le survol affiche les libellés.": "Everything goes through the “+” bubble on the right: tiles, MCPs, web pages, skills, screens and settings. Click to expand it, hover to show the labels.",
+  "Dans le menu « + », section Affichage, cliquez sur « Plein écran ». La fenêtre occupe tout l'écran et les tuiles s'étirent. F11 fait la même chose.": "In the “+” menu, Display section, click “Full screen”. The window fills the screen and tiles stretch. F11 does the same.",
+  "En plein écran, la barre du haut disparaît. Elle réapparaît quand la souris touche le haut de l'écran et se cache à nouveau quand elle le quitte. Le commutateur « Afficher le menu de l'interface » la supprime complètement.": "In full screen the top bar disappears. It comes back when the mouse touches the top of the screen and hides again when it leaves. The “Show the interface menu” switch removes it completely.",
+  "Une tuile Note avec quelques conseils va être ajoutée. Les écrans F1 à F4, le thème par écran et la sauvegarde se règlent dans le menu « + ». Ce didacticiel se relance depuis Réglages > Mode démo.": "A Note tile with a few tips will be added. Screens F1 to F4, per-screen theme and backup are set in the “+” menu. Relaunch this tutorial from Settings > Demo mode.",
+  "Fichier": "File", "Édition": "Edit", "Ne plus afficher au démarrage": "Don't show at startup",
+  "Passer": "Skip", "Précédent": "Previous", "Suivant": "Next", "Terminer": "Finish", "Mode démo (didacticiel au démarrage)": "Demo mode (tutorial at startup)",
+  "Coché : le didacticiel s'affiche à chaque démarrage et se lance tout de suite. Décoché : il n'apparaît plus.": "Checked: the tutorial shows at every startup and starts now. Unchecked: it no longer appears.",
+  "Bienvenue": "Welcome",
+  "Bienvenue dans le Dashboard !\n\n• Déplacez une tuile par son en-tête, redimensionnez-la par le coin en bas à droite.\n• Menu « + » : ajouter tuiles, MCP, pages web, skills.\n• F1 à F4 : changer d'écran, chacun a ses tuiles et son thème.\n• Plein écran : « + » > Affichage (ou F11).\n• Aide > Didacticiel pour tout le détail.\n\nSupprimez cette note quand vous voulez (×).": "Welcome to the Dashboard!\n\n• Move a tile by its header, resize it with the bottom-right corner.\n• “+” menu: add tiles, MCPs, web pages, skills.\n• F1 to F4: switch screen, each has its own tiles and theme.\n• Full screen: “+” > Display (or F11).\n• Help > Tutorial for all the details.\n\nDelete this note whenever you like (×).",
+  "Une tuile simple suffit pour commencer : ici une note avec quelques conseils (déplacer, redimensionner, F1 à F4). Ce didacticiel est un écran virtuel : rien n'est enregistré. Relancez-le depuis le menu « + » > Thème > Mode démo.": "A simple tile is enough to get started: here a note with a few tips (move, resize, F1 to F4). This tutorial runs on a virtual screen: nothing is saved. Relaunch it from the “+” menu > Theme > Demo mode.",
+  "Déplacez une tuile par son en-tête, redimensionnez-la par son coin. F1 à F4 : changer d'écran. Menu « + » : tout ajouter.": "Move a tile by its header, resize it by its corner. F1 to F4: switch screen. “+” menu: add anything.",
+  "Page web": "Web page",
+  "Toutes les fonctions passent par la pastille « + » à droite : un clic la déploie, le survol affiche les libellés. Les menus de ce didacticiel sont factices.": "Everything goes through the “+” bubble on the right: click to expand it, hover to show the labels. The menus in this tutorial are mock-ups.",
+  "Écrans, MCP, pages web et skills": "Screens, MCPs, web pages and skills",
+  "Écrans : jusqu'à 4 (F1 à F4), chacun avec ses tuiles et son thème. MCP : outils de vos applications (mail, Jira, GitLab…) ajoutés en un clic. Pages web : un site dans une tuile. Skills : des tâches prêtes à l'emploi, exécutées par l'IA locale.": "Screens: up to 4 (F1 to F4), each with its own tiles and theme. MCPs: tools for your applications (mail, Jira, GitLab…) added in one click. Web pages: a site in a tile. Skills: ready-made tasks run by the local AI.",
+  "L'aide est dans le menu « + »": "Help is in the “+” menu",
+  "En bas du menu, la section Aide ouvre le didacticiel complet avec captures et explications de chaque fonction. Elle est aussi dans la barre du haut (Aide).": "At the bottom of the menu, the Help section opens the full tutorial with screenshots and an explanation of every feature. It is also in the top bar (Help).",
+  "À vous de découvrir !": "Over to you to explore!",
+  "Voici une première tuile Note pour commencer. Ce didacticiel est un écran virtuel : rien n'est enregistré. Relancez-le depuis le menu « + » > Thème > Mode démo.": "Here is a first Note tile to get you started. This tutorial runs on a virtual screen: nothing is saved. Relaunch it from the “+” menu > Theme > Demo mode.",
+  "Déplacez une tuile par son en-tête, redimensionnez-la par le coin en bas à droite.\n\n• Palette : couleurs de la tuile\n• ⤢ : agrandir sur tout l'écran\n• Double-clic sur le titre : renommer\n• × : fermer\n\nF1 à F4 : changer d'écran. Menu « + » : tout ajouter.": "Move a tile by its header, resize it with the bottom-right corner.\n\n• Palette: tile colours\n• ⤢: enlarge to the whole screen\n• Double-click the title: rename\n• ×: close\n\nF1 to F4: switch screen. “+” menu: add anything.",
+  "Toutes les fonctions passent par la pastille « + » à droite : un clic la déploie. Les menus et tuiles de ce didacticiel sont de vrais composants sur un écran virtuel : essayez de les déplacer, rien n'est enregistré.": "Everything goes through the “+” bubble on the right: click to expand it. The menus and tiles in this tutorial are the real components on a virtual screen: try moving them, nothing is saved.",
+  "Dans le menu « + », section Réglages > Affichage, cliquez sur « Plein écran ». La fenêtre occupe tout l'écran et les tuiles s'étirent. F11 fait la même chose.": "In the “+” menu, Settings > Display, click “Full screen”. The window fills the screen and tiles stretch. F11 does the same.",
+  "Les tuiles et leurs options": "Tiles and their options",
+  "Déplacez une tuile par son en-tête. Palette : couleurs du texte et du fond. ⤢ : agrandir sur tout le dashboard. Coin en bas à droite : redimensionner. Double-clic sur le titre : renommer. × : fermer.": "Move a tile by its header. Palette: text and background colours. ⤢: enlarge over the whole dashboard. Bottom-right corner: resize. Double-click the title: rename. ×: close.",
+  "Dans le menu « + », la section Aide ouvre le didacticiel complet avec captures et explications de chaque fonction. Elle est aussi dans la barre du haut (Aide).": "In the “+” menu, the Help section opens the full tutorial with screenshots and an explanation of every feature. It is also in the top bar (Help).",
+  "Ce didacticiel est un écran virtuel : rien n'est enregistré. Relancez-le depuis le menu « + » > Réglages > Mode démo.": "This tutorial runs on a virtual screen: nothing is saved. Relaunch it from the “+” menu > Settings > Demo mode.",
 }
 
 ```

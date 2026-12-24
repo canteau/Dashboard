@@ -72,7 +72,7 @@ export default function SystemTile({ interval = 5, view = "lines", onInterval, o
       })
       .catch((e) => !off && setError(e.message));
     tick();
-    const id = setInterval(tick, every * 1000);
+    const id = setInterval(() => { if (!document.hidden) tick(); }, every * 1000);
     return () => { off = true; clearInterval(id); };
   }, [every]);
 

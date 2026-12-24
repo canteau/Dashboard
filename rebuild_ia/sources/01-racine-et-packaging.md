@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=5b57e3b8c153d1d33b0c0f1ee29d3de1bf93232ed95aa78b80fe885e99faa915 -->
+<!-- FILE: VERSION sha256=2f2b333be8858cb384114251b668bb1c9e45a0bb8393600b7ad4093d0e8e72f6 -->
 ```
-0.2.7
+0.2.9
 
 ```
 
@@ -582,7 +582,7 @@ Le Dashboard ne garde **aucun secret en clair** : tout passe par le coffre chiff
 
 ```
 
-<!-- FILE: docs/ARCHITECTURE.md sha256=837c0fad427ae1172a04a72689ddf6afd7b7f20193e1c5201d02546e7a181775 -->
+<!-- FILE: docs/ARCHITECTURE.md sha256=56fe59284e1bb92427f15fdf28041e122a9010a6874ddf7485d7b2144adb39ac -->
 ```markdown
 # Architecture du Dashboard
 
@@ -656,6 +656,8 @@ Un verrou lié au profil Electron empêche d'ouvrir deux instances. Un second la
 ## Reconstruire le projet
 
 Le dossier `rebuild_ia/` contient une spécification complète (`REBUILD.md`) et des annexes qui rassemblent le code source. `restore_from_bundle.py` les restaure à l'identique. Après toute modification du code, régénérez les annexes avec `build_sources_bundle.py`.
+
+- **Didacticiel / Mode démo** : `frontend/src/DemoTour.jsx` (écran virtuel qui réutilise `Tile` et `Sidebar`, rien d'enregistré) ; **mises à jour** : empreintes des dépendances et modèle conservé (voir `rebuild_ia/REBUILD.md`).
 
 ```
 
@@ -959,7 +961,7 @@ StartupWMClass=Dashboard
 
 ```
 
-<!-- FILE: packaging/debian/postinst sha256=94a6abc9bf14c5f504ebba9c374dbe0d38bb94a6ce3cf9b7a01f48c3d0819c03 -->
+<!-- FILE: packaging/debian/postinst sha256=2bc11ffa386ee542df0049150ac2ad13aaf691c811a154790ad9448e7fd282b0 -->
 ```
 #!/bin/bash
 # Installation complète du Dashboard : environnements Python (Gateway + MCP), compilation de llama-cpp-python,
@@ -985,11 +987,21 @@ done
 
 say "1/4 Gateway : environnement Python et dépendances (compilation de llama-cpp-python : quelques minutes)"
 [ -x "$DIR/gateway/.venv/bin/python" ] || "$PY" -m venv "$DIR/gateway/.venv"
-"$DIR/gateway/.venv/bin/pip" install --disable-pip-version-check -q -r "$DIR/gateway/requirements.txt"
+# Mise à jour : les dépendances ne sont réinstallées que si leur liste a changé (empreinte) ou si l'environnement est incomplet.
+fp() { sha256sum "$1" | cut -d' ' -f1; }
+need_pip() { # $1 = fichier requirements, $2 = empreinte mémorisée, $3 = module(s) à importer, $4 = python
+  [ "$(cat "$2" 2>/dev/null)" != "$(fp "$1")" ] && [ -f "$2" ] && return 0
+  "$4" -c "import $3" >/dev/null 2>&1 && return 1 || return 0
+}
+GWFP="$DIR/.deps-gateway"; GWPYB="$DIR/gateway/.venv/bin/python"
+if need_pip "$DIR/gateway/requirements.txt" "$GWFP" "mcp, httpx, jsonschema, llama_cpp, psutil, cryptography" "$GWPYB"; then
+  "$DIR/gateway/.venv/bin/pip" install --disable-pip-version-check -q -r "$DIR/gateway/requirements.txt"
+else say "   dépendances déjà installées"; fi
+fp "$DIR/gateway/requirements.txt" > "$GWFP"
 
 # Accélération GPU : Vulkan couvre NVIDIA, AMD et Intel avec un seul build (CPU/GPU basculé dans le menu LLM). Tenté seulement si les outils sont là ; sinon le build CPU reste.
 # DASHBOARD_VULKAN=0 l'évite.
-if [ "${DASHBOARD_VULKAN:-auto}" != "0" ] && command -v glslc >/dev/null 2>&1 && [ -e /usr/include/vulkan/vulkan.h ]; then
+if [ "${DASHBOARD_VULKAN:-auto}" != "0" ] && [ "$("$GWPYB" -c 'import llama_cpp;print(int(llama_cpp.llama_supports_gpu_offload()))' 2>/dev/null)" != "1" ] && command -v glslc >/dev/null 2>&1 && [ -e /usr/include/vulkan/vulkan.h ]; then
   say "   GPU détecté côté outils (Vulkan) : compilation de llama.cpp avec Vulkan"
   if ! CMAKE_ARGS="-DGGML_VULKAN=on" "$DIR/gateway/.venv/bin/python" -m pip install --disable-pip-version-check -q --force-reinstall --no-cache-dir --no-deps llama-cpp-python; then
     say "   compilation Vulkan échouée : retour au build CPU"
@@ -1000,7 +1012,11 @@ fi
 say "2/4 MCP (mcp-one4all) : environnement Python et dépendances"
 ADDON="$DIR/mcp-one4all/Add-on-Mcp-Rag"
 [ -x "$ADDON/.venv/bin/python3" ] || "$PY" -m venv "$ADDON/.venv"
-"$ADDON/.venv/bin/pip" install --disable-pip-version-check -q -r "$ADDON/requirements-fastmcp4.lock.txt"
+MCPFP="$DIR/.deps-mcp"
+if need_pip "$ADDON/requirements-fastmcp4.lock.txt" "$MCPFP" "fastmcp" "$ADDON/.venv/bin/python3"; then
+  "$ADDON/.venv/bin/pip" install --disable-pip-version-check -q -r "$ADDON/requirements-fastmcp4.lock.txt"
+else say "   dépendances déjà installées"; fi
+fp "$ADDON/requirements-fastmcp4.lock.txt" > "$MCPFP"
 
 mkdir -p "$DIR/gateway/data" "$DIR/gateway/models"
 # LLM local par défaut : le 1.5B (sans écraser un réglage existant)
@@ -1012,7 +1028,7 @@ if [ "${DASHBOARD_SKIP_MODEL:-0}" = 1 ]; then
   say "3/4 Modèle LLM : ignoré (DASHBOARD_SKIP_MODEL=1) — à télécharger depuis le menu LLM"
 else
   say "3/4 Modèle LLM local Qwen 2.5 1.5B (~1,1 Go)"
-  (cd "$DIR/gateway" && "$DIR/gateway/.venv/bin/python" download_model.py 1.5b)
+  if ls "$DIR/gateway/models/"*.gguf >/dev/null 2>&1; then say "   modèle déjà présent"; else (cd "$DIR/gateway" && "$DIR/gateway/.venv/bin/python" download_model.py 1.5b); fi
 fi
 
 say "4/4 Droits et intégration au bureau"
@@ -1494,7 +1510,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=bb26a9329ec19f0fb9b748af3b9ed5eaacae6de4760f75d8158c1a12503e2e9c -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=1d88458a86a4f82fa23a251235f640c076a8c1ded9f7989e08e20834bff55568 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1543,8 +1559,6 @@ exit 0
       <Component Id="Cleanup" Directory="INSTALLFOLDER" Guid="*">
         <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="GatewayVenv" Type="string" Value="[INSTALLFOLDER]gateway\.venv" KeyPath="yes" />
         <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="McpVenv" Type="string" Value="[INSTALLFOLDER]mcp-one4all\Add-on-Mcp-Rag\.venv" />
-        <util:RemoveFolderEx On="uninstall" Property="GWVENV" />
-        <util:RemoveFolderEx On="uninstall" Property="MCPVENV" />
       </Component>
     </ComponentGroup>
 
@@ -1563,7 +1577,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/first-run.ps1 sha256=8637f7483459dd6751153c80cf28a7059b0aa3603d1c14f53284786b31d73133 -->
+<!-- FILE: packaging/windows/first-run.ps1 sha256=d9b015b1d865f0fa6f569f5d5eea98051080150ed10ebe6fc1e6d512e56a4219 -->
 ```powershell
 # Premier lancement du Dashboard sous Windows (equivalent du postinst Linux) : dependances des 2 environnements Python
 # (interpreteur EMBARQUE par le MSI dans gateway\.venv et mcp-one4all\Add-on-Mcp-Rag\.venv), modele LLM local 1.5B. Rejouable : ne refait que ce qui manque ; refait les dependances si VERSION change.
@@ -1632,14 +1646,20 @@ function Add-BuildTools($py) {
   if ((Invoke-Step "Outils de construction Python" $py @("-m", "pip", "install", "--progress-bar", "off", "setuptools", "wheel")) -ne 0) { throw "pip : setuptools/wheel" }
 }
 function Test-Imports($py, [string]$mods) { $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"; & $py -c "import $mods" 2>$null; $ok = ($LASTEXITCODE -eq 0); $ErrorActionPreference = $old; return $ok }
-$forceDeps = -not $done
+# Une mise a jour ne reinstalle les dependances QUE si leur liste a change (empreinte des requirements) : sinon l'environnement existant est conserve.
+function Get-Fp($f) { (Get-FileHash -Algorithm SHA256 $f).Hash }
+$gwReq = Join-Path $gw "requirements.txt"; $mcpReq = Join-Path $addon "requirements-fastmcp4.lock.txt"
+$gwFp = Join-Path $Dir ".deps-gateway"; $mcpFp = Join-Path $Dir ".deps-mcp"
+function Changed($fp, $req) { (Test-Path $fp) -and ((Get-Content $fp -ErrorAction SilentlyContinue | Select-Object -First 1) -ne (Get-Fp $req)) }
+$forceGw = Changed $gwFp $gwReq; $forceMcp = Changed $mcpFp $mcpReq
 
 Set-Step 1 "Gateway (dependances Python)"
 Say "1/3 Gateway : dependances Python (llama-cpp-python : roues precompilees CPU ; quelques minutes, connexion Internet requise)"
-if ($forceDeps -or -not (Test-Imports $gwPy "mcp, httpx, jsonschema, llama_cpp, psutil, cryptography")) {
+if ($forceGw -or -not (Test-Imports $gwPy "mcp, httpx, jsonschema, llama_cpp, psutil, cryptography")) {
   Add-BuildTools $gwPy
   if ((Invoke-Step "Gateway : dependances Python" $gwPy @("-m", "pip", "install", "--progress-bar", "off", "--no-build-isolation", "--prefer-binary", "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cpu", "-r", (Join-Path $gw "requirements.txt"))) -ne 0) { throw "pip : dependances de la Gateway" }
-} else { Say "   deja installees" }
+  Set-Content $gwFp (Get-Fp $gwReq) -Encoding ascii
+} else { Say "   deja installees"; if (-not (Test-Path $gwFp)) { Set-Content $gwFp (Get-Fp $gwReq) -Encoding ascii } }
 
 # GPU : Vulkan couvre NVIDIA, AMD et Intel avec un seul build. Tente la compilation si un GPU est detecte et que les outils sont la ; DASHBOARD_VULKAN=0 l'evite, =1 la force.
 $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "NVIDIA|AMD|Radeon|Intel|Arc|Iris|UHD" -and $_.Name -notmatch "Basic|Remote|Virtual" })
@@ -1690,10 +1710,11 @@ if ($wantVk) {
 
 Set-Step 2 "MCP (dependances Python)"
 Say "2/3 MCP (mcp-one4all) : dependances Python"
-if ($forceDeps -or -not (Test-Imports $mcpPy "fastmcp")) {
+if ($forceMcp -or -not (Test-Imports $mcpPy "fastmcp")) {
   Add-BuildTools $mcpPy
   if ((Invoke-Step "MCP : dependances Python" $mcpPy @("-m", "pip", "install", "--progress-bar", "off", "--no-build-isolation", "-r", (Join-Path $addon "requirements-fastmcp4.lock.txt"))) -ne 0) { throw "pip : dependances des MCP" }
-} else { Say "   deja installees" }
+  Set-Content $mcpFp (Get-Fp $mcpReq) -Encoding ascii
+} else { Say "   deja installees"; if (-not (Test-Path $mcpFp)) { Set-Content $mcpFp (Get-Fp $mcpReq) -Encoding ascii } }
 
 New-Item -ItemType Directory -Force (Join-Path $gw "data"), $modelDir | Out-Null
 $llm = Join-Path $gw "data\llm.json"

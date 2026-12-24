@@ -53,6 +53,9 @@ export default function Sidebar(p) {
   const onEnter = () => clearTimeout(leave.current);
   useEffect(() => () => clearTimeout(leave.current), []);
   const close = () => setOpen(false);
+  const readDemo = () => { try { return localStorage.getItem("dashboard-demo") === "on"; } catch { return false; } };
+  const [demoOn, setDemoOn] = useState(readDemo);
+  useEffect(() => { const h = () => setDemoOn(readDemo()); window.addEventListener("demo-changed", h); return () => window.removeEventListener("demo-changed", h); }, []);
 
   // llm : vert = actif, orange = LLM local de secours, rouge = injoignable / en échec
   const llmState = llm.unreachable || llm.down ? "bad" : llm.fallback ? "warn" : llm.active ? "ok" : "unknown";
@@ -116,6 +119,8 @@ export default function Sidebar(p) {
   const [settled, setSettled] = useState(false); // fenêtre au repos : l'ascenseur n'apparaît qu'après l'animation (jamais pendant l'agrandissement)
   const settleT = useRef(null), geoRef = useRef(null);
   const [, setTick] = useState(0);              // défilement de la colonne d'icônes : repositionne la fenêtre
+  // Didacticiel : le menu réel est piloté de l'extérieur (ouvert / section ouverte), sans interaction possible.
+  useEffect(() => { if (!p.demo) return; setOpen(!!p.demo.open); setCur(p.demo.cur || null); if (p.demo.cur) setLast(p.demo.cur); }, [p.demo?.open, p.demo?.cur]);
   const fus = !!p.fusion && open;
   useLayoutEffect(() => {
     if (!fus || !capsRef.current) return;
@@ -165,6 +170,7 @@ export default function Sidebar(p) {
           {THEME_LIST.map(([id, name]) => row(`th-${id}`, "palette", t(name), () => dsp.setTheme(id), dsp.theme === id, { toggle: true }))}
           {row("th-waves", "palette", t("Ondulation d'arrière-plan (style PS3)"), () => dsp.setWaves(!dsp.waves), dsp.waves && !dsp.eco, { toggle: true, sw: true, off: dsp.eco, title: dsp.eco ? t("Indisponible en mode économique") : t("Ondulation d'arrière-plan (style PS3)") })}
           {row("th-fusion", "palette", t("Fusion des menus"), () => dsp.setFusion(!dsp.fusion), dsp.fusion, { toggle: true, sw: true, title: t("Fusion des menus (menu « + » en sections qui s'ouvrent)") })}
+          {row("demo", "palette", t("Mode démo (didacticiel au démarrage)"), () => { const v = !demoOn; try { localStorage.setItem("dashboard-demo", v ? "on" : "off"); } catch { /* sans stockage */ } setDemoOn(v); if (v) { window.dispatchEvent(new Event("open-demo")); close(); } }, demoOn, { toggle: true, sw: true, title: t("Coché : le didacticiel s'affiche à chaque démarrage et se lance tout de suite. Décoché : il n'apparaît plus.") })}
           {row("th-eco", "palette", t("Mode économique (moins de CPU / GPU)"), () => dsp.setEco(!dsp.eco), dsp.eco, { toggle: true, sw: true })}
           {row("th-transp", "palette", t("Transparence des tuiles"), () => dsp.setTransp({ ...dsp.transp, on: !dsp.transp.on }), dsp.transp.on, { toggle: true, sw: true })}
           {dsp.transp.on && <label className="sb-range"><span>{t("Seuil de transparence")} : {dsp.transp.level} %</span>

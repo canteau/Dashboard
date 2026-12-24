@@ -1,26 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, lazy, memo, Suspense } from "react";
 import { RefreshPulse } from "./refreshPulse.js";
 import { useT } from "./i18n.jsx";
 import SkillTile from "./SkillTile.jsx";
 import DetailTile, { DetailView } from "./DetailTile.jsx";
 import McpTile from "./McpTile.jsx";
-import DataChart from "./DataChart.jsx";
+const DataChart = lazy(() => import("./DataChart.jsx"));
 import WebTile from "./WebTile.jsx";
 import CalendarTile from "./CalendarTile.jsx";
-import TerminalTile from "./TerminalTile.jsx";
-import SystemTile from "./SystemTile.jsx";
-import LlmActivityTile from "./LlmActivityTile.jsx";
+const TerminalTile = lazy(() => import("./TerminalTile.jsx"));
+const SystemTile = lazy(() => import("./SystemTile.jsx"));
+const LlmActivityTile = lazy(() => import("./LlmActivityTile.jsx"));
 import VaultTile from "./VaultTile.jsx";
 import SecretTile from "./SecretTile.jsx";
 import NoteTile from "./NoteTile.jsx";
-import CalcTile from "./CalcTile.jsx";
+const CalcTile = lazy(() => import("./CalcTile.jsx"));
 import MailTile from "./MailTile.jsx";
-import HealthTile from "./HealthTile.jsx";
+const HealthTile = lazy(() => import("./HealthTile.jsx"));
 import WeatherTile from "./WeatherTile.jsx";
 import ClockTile from "./ClockTile.jsx";
-import LauncherTile from "./LauncherTile.jsx";
-import SkillGenTile from "./SkillGenTile.jsx";
-import McpAddTile from "./McpAddTile.jsx";
+const LauncherTile = lazy(() => import("./LauncherTile.jsx"));
+const SkillGenTile = lazy(() => import("./SkillGenTile.jsx"));
+const McpAddTile = lazy(() => import("./McpAddTile.jsx"));
 import PalettePicker from "./PalettePicker.jsx";
 import AlertButton from "./AlertButton.jsx";
 import { raiseAlert } from "./sound.js";
@@ -49,7 +49,7 @@ function useDrag(onStart, onMove) {
   };
 }
 
-export default function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
+function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
   const t = useT();
   const alertRef = useRef(tile.alert);
   alertRef.current = tile.alert;
@@ -81,7 +81,7 @@ export default function Tile({ tile, onChange, onClose, onFocus, onOpenDetail })
 
   return (
     <section
-      className={`tile${mini ? " tile-mini" : ""}${maxi ? " tile-max" : ""}`}
+      className={`tile${tile.type === "weather" ? " tile-wx" : ""}${mini ? " tile-mini" : ""}${maxi ? " tile-max" : ""}`}
       style={{ ...(maxi ? {} : { left: tile.x, top: tile.y, width: tile.w, height: tile.h }), zIndex: maxi ? 9000 : tile.z, "--tile-fg": tile.color || undefined, "--tile-bg": tile.bg || undefined }}
       onPointerDownCapture={onFocus}
       onPointerMove={(e) => { // le reflet spéculaire suit le curseur (coupé en mode économique)
@@ -126,7 +126,7 @@ export default function Tile({ tile, onChange, onClose, onFocus, onOpenDetail })
       </header>
       {sun > 0 && <div className="tile-sun" key={sun} aria-hidden="true" />}
       <RefreshPulse.Provider value={pulse}>
-      <div className="tile-body">
+      <div className="tile-body"><Suspense fallback={null}>
         {tile.type === "url" && <WebTile url={tile.url} onZoom={setZoom} onFocus={onFocus} />}
         {tile.type === "skill" && <SkillTile onProblem={problem} skill={tile.skill} refresh={tile.refresh} onRefresh={(refresh) => onChange({ refresh })} onOpenDetail={onOpenDetail} />}
         {tile.type === "detail" && <DetailTile skill={tile.skill} itemId={tile.itemId} />}
@@ -155,9 +155,13 @@ export default function Tile({ tile, onChange, onClose, onFocus, onOpenDetail })
         {tile.type === "clock" && <ClockTile clock={tile.clock} onClock={(clock, opts) => onChange({ clock, ...(opts?.resize ? { w: 220, h: 240 } : {}), ...(clock.city.name !== tile.clock?.city?.name ? { title: clock.city.name } : {}) })}
           onEditing={(v) => { setLaunchEdit(v); if (v) onChange({ w: Math.max(ref.current.w, 280), h: Math.max(ref.current.h, 400) }); }} />}
         {tile.type === "tool" && <DetailView data={tile.data} />}
-      </div>
+      </Suspense></div>
       </RefreshPulse.Provider>
       {!maxi && <div className="tile-resize" onPointerDown={startResize} title={t("Redimensionner")} />}
     </section>
   );
 }
+
+// Les gestionnaires passés par App sont recréés à chaque rendu mais ne dépendent que de l'id de la tuile : on ne redessine que si la tuile
+// elle-même (ou le thème / mode éco, lus dans le DOM par certaines tuiles) change. Déplacer une tuile ne redessine plus les autres.
+export default memo(Tile, (a, b) => a.tile === b.tile && a.look === b.look);

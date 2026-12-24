@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "5b57e3b8c153d1d33b0c0f1ee29d3de1bf93232ed95aa78b80fe885e99faa915"
+  "sha256": "2f2b333be8858cb384114251b668bb1c9e45a0bb8393600b7ad4093d0e8e72f6"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -51,8 +51,8 @@
  },
  "docs/ARCHITECTURE.md": {
   "zone": "01-racine-et-packaging",
-  "bytes": 6708,
-  "sha256": "837c0fad427ae1172a04a72689ddf6afd7b7f20193e1c5201d02546e7a181775"
+  "bytes": 6945,
+  "sha256": "56fe59284e1bb92427f15fdf28041e122a9010a6874ddf7485d7b2144adb39ac"
  },
  "docs/MCP_PROFESSIONNELS.md": {
   "zone": "01-racine-et-packaging",
@@ -86,8 +86,8 @@
  },
  "packaging/debian/postinst": {
   "zone": "01-racine-et-packaging",
-  "bytes": 4982,
-  "sha256": "94a6abc9bf14c5f504ebba9c374dbe0d38bb94a6ce3cf9b7a01f48c3d0819c03"
+  "bytes": 6139,
+  "sha256": "2bc11ffa386ee542df0049150ac2ad13aaf691c811a154790ad9448e7fd282b0"
  },
  "packaging/debian/postrm": {
   "zone": "01-racine-et-packaging",
@@ -131,13 +131,13 @@
  },
  "packaging/windows/dashboard.wxs": {
   "zone": "01-racine-et-packaging",
-  "bytes": 4163,
-  "sha256": "bb26a9329ec19f0fb9b748af3b9ed5eaacae6de4760f75d8158c1a12503e2e9c"
+  "bytes": 4032,
+  "sha256": "1d88458a86a4f82fa23a251235f640c076a8c1ded9f7989e08e20834bff55568"
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
-  "bytes": 11657,
-  "sha256": "8637f7483459dd6751153c80cf28a7059b0aa3603d1c14f53284786b31d73133"
+  "bytes": 12514,
+  "sha256": "d9b015b1d865f0fa6f569f5d5eea98051080150ed10ebe6fc1e6d512e56a4219"
  },
  "packaging/windows/uninstall-clean.cmd": {
   "zone": "01-racine-et-packaging",
@@ -391,8 +391,8 @@
  },
  "frontend/src/App.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 29086,
-  "sha256": "20dfaa54ac58bcb628b2691ea384c76ae707acb414c3713fd1efd7bdc1a4ec72"
+  "bytes": 30184,
+  "sha256": "017765174cd342b3bd6d27d192e2ae1f992a55f13c5f6edea14dc23f9aba7e9d"
  },
  "frontend/src/BackgroundPanel.jsx": {
   "zone": "04-frontend-src-code",
@@ -419,6 +419,11 @@
   "bytes": 17472,
   "sha256": "124397e2f8e89bf8c2d272f9ea3615d7581e3a6dc924c9232bd0fb5d172650a8"
  },
+ "frontend/src/DemoTour.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 10246,
+  "sha256": "18f18b11472716bedfa53c8a183df02ad3ae163e6a643dfd9a472544d2f54e8a"
+ },
  "frontend/src/DetailTile.jsx": {
   "zone": "04-frontend-src-code",
   "bytes": 2095,
@@ -431,8 +436,8 @@
  },
  "frontend/src/HealthTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 4792,
-  "sha256": "dc17094374a40c77245a90bfbf99088484b9af5e84a0d642503e39efbc3d8195"
+  "bytes": 4827,
+  "sha256": "256025df19158e1ac7079b2df3e8a9bf0354a387fcb95a590d2fc50f212508f2"
  },
  "frontend/src/InfoPanel.jsx": {
   "zone": "04-frontend-src-code",
@@ -486,13 +491,13 @@
  },
  "frontend/src/SecretTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 5140,
-  "sha256": "60ad735f29acbebea68c92a15e1a0413edff87ad281f7f633bd351dc4a393c94"
+  "bytes": 5175,
+  "sha256": "5b15658197ddb9da1c84da844f33c392506fd6e2e1218f5a0d201bd6762b549e"
  },
  "frontend/src/Sidebar.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 27977,
-  "sha256": "d65b00ab6b74338d57abb262fa386d07655fb2c1d0fa5c29c896a6327a70197f"
+  "bytes": 29045,
+  "sha256": "53e6d45cbe4c078ba64916c851782c601494c38456fa1ceb2a8968fbe8295933"
  },
  "frontend/src/SkillGenTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -506,8 +511,8 @@
  },
  "frontend/src/SystemTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 7908,
-  "sha256": "5221930c7dc08740c42af4daf98de63f580fad54194eb65663c3b9bc9f337c2c"
+  "bytes": 7943,
+  "sha256": "582f3a7f1bcb55818fed04fa5c76d77ca9de0a4bd025a99a66a18696c634d9a2"
  },
  "frontend/src/TerminalTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -516,8 +521,8 @@
  },
  "frontend/src/Tile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 11494,
-  "sha256": "8b30632b50b9c4dda353087ebb05f2ae69ebe89765042a1fc7a0b0996372bf5d"
+  "bytes": 12086,
+  "sha256": "ce3bb0c3e483789e8ae88a074bbb288d92b0a3562f62cbf211bae0a45874b141"
  },
  "frontend/src/UnlockGate.jsx": {
   "zone": "04-frontend-src-code",
@@ -526,13 +531,13 @@
  },
  "frontend/src/VaultNotice.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 2164,
-  "sha256": "3b5fda1ad710c20e844730fef20976bba09580170255c6033cda0b2d43ef3135"
+  "bytes": 2199,
+  "sha256": "3c04d93d5b5b9edcf008b42ae2dbf321a88a769cfe65dbdb0df013fee2d2b26d"
  },
  "frontend/src/VaultTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 5163,
-  "sha256": "4c563fe6a6886a4fb4889a9dc4c282ab0400bf702a456f1fce3fba677a08afc2"
+  "bytes": 5198,
+  "sha256": "87114cb32c51d1d43bee13191d86c128ce68452b9eb3dd455d99e9fc7cda8406"
  },
  "frontend/src/WaveBackground.jsx": {
   "zone": "04-frontend-src-code",
@@ -576,8 +581,8 @@
  },
  "frontend/src/infoContent.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 69635,
-  "sha256": "9932ca3f82827ab55affcd5ba6e4ff0c7723111364ef560a7dc482117cc0e1f9"
+  "bytes": 70394,
+  "sha256": "8d207eda7a18b771c71bbb15e8cdb24432ba43c0cd09d88a1e6f56304376d1cb"
  },
  "frontend/src/landmarks.jsx": {
   "zone": "04-frontend-src-code",
@@ -621,8 +626,8 @@
  },
  "frontend/src/locales/en/g4.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 14974,
-  "sha256": "4eab6892b900d2b8fd679428fdc6c804eb34917375c5d5fc2c51faced6ec5749"
+  "bytes": 23032,
+  "sha256": "e7c55b7a5aada781f3c3b3b3e48fea0fd9a11a99a27b3b83e1f0a7149998baa9"
  },
  "frontend/src/locales/en/index.js": {
   "zone": "04-frontend-src-code",
@@ -676,8 +681,8 @@
  },
  "frontend/src/style.css": {
   "zone": "05-frontend-src-css",
-  "bytes": 98101,
-  "sha256": "a178a253f05758a182b19d1eb042174482d06a6dde4893996f06a20595d94ff1"
+  "bytes": 101042,
+  "sha256": "7cef8556e69dfd982a6c58f0809f37c50ce59d4179072e5c8d1ddd1c387a01f7"
  },
  "frontend/src/theme-ember.css": {
   "zone": "05-frontend-src-css",

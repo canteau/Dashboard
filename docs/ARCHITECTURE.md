@@ -70,3 +70,5 @@ Un verrou lié au profil Electron empêche d'ouvrir deux instances. Un second la
 ## Reconstruire le projet
 
 Le dossier `rebuild_ia/` contient une spécification complète (`REBUILD.md`) et des annexes qui rassemblent le code source. `restore_from_bundle.py` les restaure à l'identique. Après toute modification du code, régénérez les annexes avec `build_sources_bundle.py`.
+
+- **Didacticiel / Mode démo** : `frontend/src/DemoTour.jsx` (écran virtuel qui réutilise `Tile` et `Sidebar`, rien d'enregistré) ; **mises à jour** : empreintes des dépendances et modèle conservé (voir `rebuild_ia/REBUILD.md`).

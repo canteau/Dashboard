@@ -65,14 +65,20 @@ function Add-BuildTools($py) {
   if ((Invoke-Step "Outils de construction Python" $py @("-m", "pip", "install", "--progress-bar", "off", "setuptools", "wheel")) -ne 0) { throw "pip : setuptools/wheel" }
 }
 function Test-Imports($py, [string]$mods) { $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"; & $py -c "import $mods" 2>$null; $ok = ($LASTEXITCODE -eq 0); $ErrorActionPreference = $old; return $ok }
-$forceDeps = -not $done
+# Une mise a jour ne reinstalle les dependances QUE si leur liste a change (empreinte des requirements) : sinon l'environnement existant est conserve.
+function Get-Fp($f) { (Get-FileHash -Algorithm SHA256 $f).Hash }
+$gwReq = Join-Path $gw "requirements.txt"; $mcpReq = Join-Path $addon "requirements-fastmcp4.lock.txt"
+$gwFp = Join-Path $Dir ".deps-gateway"; $mcpFp = Join-Path $Dir ".deps-mcp"
+function Changed($fp, $req) { (Test-Path $fp) -and ((Get-Content $fp -ErrorAction SilentlyContinue | Select-Object -First 1) -ne (Get-Fp $req)) }
+$forceGw = Changed $gwFp $gwReq; $forceMcp = Changed $mcpFp $mcpReq
 
 Set-Step 1 "Gateway (dependances Python)"
 Say "1/3 Gateway : dependances Python (llama-cpp-python : roues precompilees CPU ; quelques minutes, connexion Internet requise)"
-if ($forceDeps -or -not (Test-Imports $gwPy "mcp, httpx, jsonschema, llama_cpp, psutil, cryptography")) {
+if ($forceGw -or -not (Test-Imports $gwPy "mcp, httpx, jsonschema, llama_cpp, psutil, cryptography")) {
   Add-BuildTools $gwPy
   if ((Invoke-Step "Gateway : dependances Python" $gwPy @("-m", "pip", "install", "--progress-bar", "off", "--no-build-isolation", "--prefer-binary", "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cpu", "-r", (Join-Path $gw "requirements.txt"))) -ne 0) { throw "pip : dependances de la Gateway" }
-} else { Say "   deja installees" }
+  Set-Content $gwFp (Get-Fp $gwReq) -Encoding ascii
+} else { Say "   deja installees"; if (-not (Test-Path $gwFp)) { Set-Content $gwFp (Get-Fp $gwReq) -Encoding ascii } }
 
 # GPU : Vulkan couvre NVIDIA, AMD et Intel avec un seul build. Tente la compilation si un GPU est detecte et que les outils sont la ; DASHBOARD_VULKAN=0 l'evite, =1 la force.
 $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "NVIDIA|AMD|Radeon|Intel|Arc|Iris|UHD" -and $_.Name -notmatch "Basic|Remote|Virtual" })
@@ -123,10 +129,11 @@ if ($wantVk) {
 
 Set-Step 2 "MCP (dependances Python)"
 Say "2/3 MCP (mcp-one4all) : dependances Python"
-if ($forceDeps -or -not (Test-Imports $mcpPy "fastmcp")) {
+if ($forceMcp -or -not (Test-Imports $mcpPy "fastmcp")) {
   Add-BuildTools $mcpPy
   if ((Invoke-Step "MCP : dependances Python" $mcpPy @("-m", "pip", "install", "--progress-bar", "off", "--no-build-isolation", "-r", (Join-Path $addon "requirements-fastmcp4.lock.txt"))) -ne 0) { throw "pip : dependances des MCP" }
-} else { Say "   deja installees" }
+  Set-Content $mcpFp (Get-Fp $mcpReq) -Encoding ascii
+} else { Say "   deja installees"; if (-not (Test-Path $mcpFp)) { Set-Content $mcpFp (Get-Fp $mcpReq) -Encoding ascii } }
 
 New-Item -ItemType Directory -Force (Join-Path $gw "data"), $modelDir | Out-Null
 $llm = Join-Path $gw "data\llm.json"

@@ -28,7 +28,7 @@ export default function HealthTile() {
   useEffect(() => () => { alive.current = false; }, []);
 
   const load = useCallback(() => healthApi.get().then((d) => { if (alive.current) { setH(d); setErr(""); } }).catch((e) => alive.current && setErr(e.message)), []);
-  useEffect(() => { load(); const id = setInterval(load, 4000); return () => clearInterval(id); }, [load]);
+  useEffect(() => { load(); const id = setInterval(() => { if (!document.hidden) load(); }, 4000); return () => clearInterval(id); }, [load]);
 
   const clean = async () => {
     setBusy("clean"); setMsg("");

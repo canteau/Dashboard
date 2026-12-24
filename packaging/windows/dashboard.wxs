@@ -45,8 +45,6 @@
       <Component Id="Cleanup" Directory="INSTALLFOLDER" Guid="*">
         <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="GatewayVenv" Type="string" Value="[INSTALLFOLDER]gateway\.venv" KeyPath="yes" />
         <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="McpVenv" Type="string" Value="[INSTALLFOLDER]mcp-one4all\Add-on-Mcp-Rag\.venv" />
-        <util:RemoveFolderEx On="uninstall" Property="GWVENV" />
-        <util:RemoveFolderEx On="uninstall" Property="MCPVENV" />
       </Component>
     </ComponentGroup>
 

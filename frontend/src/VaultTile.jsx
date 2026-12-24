@@ -27,7 +27,7 @@ export default function VaultTile({ onOpenDetail }) {
 
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 15000); // détecte le verrouillage automatique
+    const id = setInterval(() => { if (!document.hidden) refresh(); }, 15000); // détecte le verrouillage automatique
     window.addEventListener("vault-changed", refresh);
     return () => { clearInterval(id); window.removeEventListener("vault-changed", refresh); };
   }, [refresh]);
