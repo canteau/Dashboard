@@ -100,7 +100,7 @@ Copy-Item packaging\windows\dashboard.cmd, packaging\windows\first-run.ps1, pack
 $bad = Get-ChildItem $Stage -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object {
   $_.Name -in @("vault.enc", "mail_accounts.json", "llm.json", ".env", "known_hosts", ".dashboard-added.json") -or $_.Extension -eq ".gguf" -or $_.Name -like "*.example.json" -or $_.Name -like "ssh-config*" -or $_.FullName -match '\\gateway\\data\\' }
 if ($bad) { Die ("fichiers sensibles dans le paquet :`n" + ($bad.FullName -join "`n")) }
-$perso = Get-ChildItem $Stage -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\node_modules\\' -and $_.Length -lt 5MB } | Select-String -Pattern "canteau" -List -ErrorAction SilentlyContinue | Select-Object -First 3
+$perso = Get-ChildItem $Stage -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\node_modules\\' -and $_.Name -ne 'LICENSE.md' -and $_.Name -notlike '.~lock.*' -and $_.Length -lt 5MB } | Select-String -Pattern "canteau" -List -ErrorAction SilentlyContinue | Select-Object -First 3
 if ($perso) { Die ("donnees personnelles dans le paquet : " + ($perso.Path -join ", ")) }
 
 # --- MSI

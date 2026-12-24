@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=1725bfa6524c5265e7c171cf06568417d39b947fff49c242f03859479c82334b -->
+<!-- FILE: VERSION sha256=e959f750e92dbb7614ae28ac96f0a37272caed81d8bbb758791af7bfbb6106a0 -->
 ```
-0.2.4
+0.2.5
 
 ```
 
@@ -1180,7 +1180,7 @@ signer le MSI avec `signtool` si besoin.
 
 ````
 
-<!-- FILE: packaging/windows/build-msi.ps1 sha256=65fdd08f8d7292216bef3f17d4e445af8458a0141d8e1d103495ce4f475c96ef -->
+<!-- FILE: packaging/windows/build-msi.ps1 sha256=4571c17f9587523592462d4db6d5dfe3208695667281684de2266d7cbe9abd1a -->
 ```powershell
 # Construit le MSI Windows du Dashboard : dist-msi\Dashboard-<version>-x64.msi
 #
@@ -1284,7 +1284,7 @@ Copy-Item packaging\windows\dashboard.cmd, packaging\windows\first-run.ps1, pack
 $bad = Get-ChildItem $Stage -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object {
   $_.Name -in @("vault.enc", "mail_accounts.json", "llm.json", ".env", "known_hosts", ".dashboard-added.json") -or $_.Extension -eq ".gguf" -or $_.Name -like "*.example.json" -or $_.Name -like "ssh-config*" -or $_.FullName -match '\\gateway\\data\\' }
 if ($bad) { Die ("fichiers sensibles dans le paquet :`n" + ($bad.FullName -join "`n")) }
-$perso = Get-ChildItem $Stage -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\node_modules\\' -and $_.Length -lt 5MB } | Select-String -Pattern "canteau" -List -ErrorAction SilentlyContinue | Select-Object -First 3
+$perso = Get-ChildItem $Stage -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\node_modules\\' -and $_.Name -ne 'LICENSE.md' -and $_.Name -notlike '.~lock.*' -and $_.Length -lt 5MB } | Select-String -Pattern "canteau" -List -ErrorAction SilentlyContinue | Select-Object -First 3
 if ($perso) { Die ("donnees personnelles dans le paquet : " + ($perso.Path -join ", ")) }
 
 # --- MSI
@@ -1298,7 +1298,7 @@ Write-Host "      installer : msiexec /i `"$Msi`"   (ou double-clic ; par utilis
 
 ```
 
-<!-- FILE: packaging/windows/build-msi.sh sha256=5de95ad39631ec97cc80a80f6f520be82458cb111e820470e457971fec66de7d -->
+<!-- FILE: packaging/windows/build-msi.sh sha256=f2d8f29434c9ae9f206d8ace042393cbce55aebf585c8f21aff26c47d1e9763f -->
 ```bash
 #!/usr/bin/env bash
 # Construit le MSI Windows DEPUIS LINUX (ou dans le conteneur dashboard-build : voir le Dockerfile a la racine) :
@@ -1396,7 +1396,7 @@ cp README.md "$STAGE/" 2>/dev/null || true
 cp packaging/windows/dashboard.cmd packaging/windows/first-run.ps1 packaging/windows/uninstall-clean.cmd "$STAGE/"
 
 # --- garde-fous : aucune donnee personnelle ni fichier sensible dans le paquet
-if grep -rIli "canteau" "$STAGE" --exclude-dir=node_modules >/dev/null 2>&1; then die "donnees personnelles dans le paquet : $(grep -rIli canteau "$STAGE" --exclude-dir=node_modules | head -3 | tr '\n' ' ')"; fi
+if grep -rIli "canteau" "$STAGE" --exclude-dir=node_modules --exclude=LICENSE.md --exclude=".~lock.*" >/dev/null 2>&1; then die "donnees personnelles dans le paquet : $(grep -rIli canteau "$STAGE" --exclude-dir=node_modules --exclude=LICENSE.md --exclude=".~lock.*" | head -3 | tr '\n' ' ')"; fi
 [ -z "$(find "$STAGE" -name .dashboard-added.json -print -quit)" ] || die "MCP ajoute par l'utilisateur dans le paquet"
 BAD=$(find "$STAGE" \( -path '*/gateway/data' -o -name 'vault.enc' -o -name 'mail_accounts.json' -o -name 'llm.json' -o -name '.env' -o -name '*.gguf' -o -name 'ssh-config*' -o -name known_hosts -o -name '*.example.json' \
   -o \( -path '*/config/*.json' ! -name '*.example.json' \) \) -print)

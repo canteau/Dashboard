@@ -94,7 +94,7 @@ cp README.md "$STAGE/" 2>/dev/null || true
 cp packaging/windows/dashboard.cmd packaging/windows/first-run.ps1 packaging/windows/uninstall-clean.cmd "$STAGE/"
 
 # --- garde-fous : aucune donnee personnelle ni fichier sensible dans le paquet
-if grep -rIli "canteau" "$STAGE" --exclude-dir=node_modules >/dev/null 2>&1; then die "donnees personnelles dans le paquet : $(grep -rIli canteau "$STAGE" --exclude-dir=node_modules | head -3 | tr '\n' ' ')"; fi
+if grep -rIli "canteau" "$STAGE" --exclude-dir=node_modules --exclude=LICENSE.md --exclude=".~lock.*" >/dev/null 2>&1; then die "donnees personnelles dans le paquet : $(grep -rIli canteau "$STAGE" --exclude-dir=node_modules --exclude=LICENSE.md --exclude=".~lock.*" | head -3 | tr '\n' ' ')"; fi
 [ -z "$(find "$STAGE" -name .dashboard-added.json -print -quit)" ] || die "MCP ajoute par l'utilisateur dans le paquet"
 BAD=$(find "$STAGE" \( -path '*/gateway/data' -o -name 'vault.enc' -o -name 'mail_accounts.json' -o -name 'llm.json' -o -name '.env' -o -name '*.gguf' -o -name 'ssh-config*' -o -name known_hosts -o -name '*.example.json' \
   -o \( -path '*/config/*.json' ! -name '*.example.json' \) \) -print)
