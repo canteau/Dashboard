@@ -1,0 +1,76 @@
+/* ================= Thème « Menthe » : d'après le modèle Genially « Dashboard basique » =================
+   Fond menthe quadrillé de filets, panneaux clairs à angles droits, titres teal soulignés, accents indigo + teal,
+   bouton « + » rond indigo. Actif quand <html data-theme="mint">. Chargé après style.css. */
+html[data-theme="mint"] {
+  --mt-bg: #b7e4e1; --mt-line: rgba(26, 154, 142, .22); --mt-card: #f3fbfa; --mt-head: #dcefee; --mt-card-2: #e4f3f2; --mt-border: #bfe0dd; --mt-border-2: #8fcac5;
+  --mt-fg: #2b2a66; --mt-muted: #5f7f86; --mt-teal: #1a9a8e; --mt-indigo: #3e3b7c; --mt-ok: #1a9a8e; --mt-bad: #d6455d;
+  --accent: var(--mt-teal); --lc: var(--mt-teal); --lc2: var(--mt-indigo); color-scheme: light;
+}
+html[data-theme="mint"] body {
+  background-color: var(--mt-bg) !important;
+  background-image: repeating-linear-gradient(0deg, transparent 0 179px, var(--mt-line) 179px 181px), repeating-linear-gradient(90deg, transparent 0 239px, var(--mt-line) 239px 241px) !important;
+  color: var(--mt-fg); font-family: "DM Sans", "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ---- panneaux ---- */
+html[data-theme="mint"] .tile { color: var(--tile-fg, var(--mt-fg)); border: 0; border-radius: 2px; backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; box-shadow: 0 2px 0 rgba(26, 154, 142, .25), 0 8px 18px rgba(26, 100, 100, .12); transition: box-shadow .15s, transform .15s; }
+html[data-theme="mint"][data-transp] .tile, html[data-theme="mint"][data-eco="on"][data-transp] .tile {
+  background: color-mix(in srgb, color-mix(in srgb, var(--tile-bg, #fff) 22%, var(--mt-card)) calc(var(--to) * 1%), transparent) !important;
+}
+html[data-theme="mint"][data-transp="on"] .tile { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+html[data-theme="mint"] .tile::before { display: none; }
+html[data-theme="mint"] .tile:hover { transform: translateY(-1px); box-shadow: 0 3px 0 rgba(26, 154, 142, .4), 0 14px 28px rgba(26, 100, 100, .18); }
+/* en-tête : bandeau pâle, titre teal gras souligné d'un filet teal (comme « Write a title here ») */
+html[data-theme="mint"] .tile-head { background: var(--mt-head) linear-gradient(var(--mt-teal), var(--mt-teal)) 16px 100% / calc(100% - 32px) 2px no-repeat; border-bottom: 0; border-radius: 2px 2px 0 0; padding: 12px 16px 12px; }
+html[data-theme="mint"] .tile-title { font-weight: 700; color: var(--mt-teal); letter-spacing: -.01em; font-size: 1.05em; }
+html[data-theme="mint"] .tile-body, html[data-theme="mint"] .tile-body:has(.web) { border-radius: 0 0 2px 2px; }
+html[data-theme="mint"] .tile-resize { border-radius: 0; }
+html[data-theme="mint"] .tile-close, html[data-theme="mint"] .tile-btn { color: var(--mt-indigo); }
+html[data-theme="mint"] .tile-close:hover, html[data-theme="mint"] .tile-btn:hover { background: var(--mt-indigo); color: #fff; }
+html[data-theme="mint"] .tile-title-input { border-color: var(--mt-teal); box-shadow: 0 0 0 3px rgba(26, 154, 142, .22); }
+html[data-theme="mint"] .tile-body h4 { color: var(--mt-teal); opacity: 1; }
+
+/* ---- blocs, listes ---- */
+html[data-theme="mint"] .item { border-radius: 2px; background: #fff; border: 0; border-left: 4px solid var(--mt-teal); box-shadow: none; }
+html[data-theme="mint"] .item.clickable:hover { background: var(--mt-card-2); }
+html[data-theme="mint"] :is(.sys-card, pre.long, .creds, .ask-quote) { border-radius: 2px; border-color: var(--mt-border); background: #fff; }
+html[data-theme="mint"] .ask-quote { border-left-color: var(--mt-indigo); }
+html[data-theme="mint"] .ext-link { color: var(--mt-indigo); }
+html[data-theme="mint"] .status.on { color: var(--mt-ok); } html[data-theme="mint"] .status.off { color: var(--mt-bad); }
+html[data-theme="mint"] ::selection { background: rgba(26, 154, 142, .3); }
+html[data-theme="mint"] :is(button, input, select, textarea) { border-radius: 2px; }
+html[data-theme="mint"] :is(.vault-lock, .vault-bar, .secret, .add-panel, .mail, .mail-form) :is(input, select, textarea) { background: #fff; border: 1px solid var(--mt-border-2); }
+html[data-theme="mint"] :is(.vault-lock, .vault-bar, .secret, .add-panel, .mail) input:focus, html[data-theme="mint"] :is(.mail, .secret) :is(select, textarea):focus { box-shadow: 0 0 0 3px rgba(26, 154, 142, .25); border-color: var(--mt-teal); background: #fff; }
+html[data-theme="mint"] :is(.vault-lock, .vault-bar, .secret, .mail, .cal) button, html[data-theme="mint"] .ck { background: #fff; border: 1px solid var(--mt-border-2); color: var(--mt-fg); }
+html[data-theme="mint"] :is(.vault-lock, .vault-bar, .secret, .mail, .cal) button:hover:not(:disabled), html[data-theme="mint"] .ck:hover { background: var(--mt-card-2); }
+html[data-theme="mint"] :is(.vault-lock .primary, .mail button.primary) { background: var(--mt-indigo); color: #fff; border: 0; }
+html[data-theme="mint"] .ck.op { background: var(--mt-teal); color: #fff; border: 0; }
+html[data-theme="mint"] .calc-screen { background: var(--mt-indigo); color: #fff; border-radius: 2px; }
+html[data-theme="mint"] .mail-row.on, html[data-theme="mint"] .mail-folders button.on { background: rgba(26, 154, 142, .18); }
+html[data-theme="mint"] .mail-row:hover { background: var(--mt-card-2); }
+
+/* ---- panneaux flottants, menu « + », nuancier ---- */
+html[data-theme="mint"] :is(.add-panel, .pal-pop, .bgp, .llmp) { background: var(--mt-card); color: var(--mt-fg); border: 0; border-top: 4px solid var(--mt-teal); border-radius: 2px; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 16px 40px rgba(26, 100, 100, .28); animation: none; }
+html[data-theme="mint"] .pal-bar { background: var(--mt-head); color: var(--mt-teal); border-radius: 0; }
+html[data-theme="mint"] :is(.add-panel h3, .pal-label) { color: var(--mt-teal); border-bottom: 2px solid var(--mt-teal); padding-bottom: 3px; opacity: 1; }
+html[data-theme="mint"] :is(.add-item, .pal-reset, .row-name, .row-btn) { background: #fff; color: var(--mt-fg); border: 1px solid var(--mt-border); }
+html[data-theme="mint"] :is(.add-item, .row-name):hover { background: var(--mt-card-2); border-color: var(--mt-border-2); }
+html[data-theme="mint"] .row-btn.plus:hover:not(:disabled) { background: var(--mt-teal); border-color: var(--mt-teal); color: #fff; }
+html[data-theme="mint"] .row-btn:not(.plus):hover:not(:disabled) { background: var(--mt-bad); border-color: var(--mt-bad); color: #fff; }
+html[data-theme="mint"] .add-bubble { background: var(--mt-indigo); color: #fff; border: 0; box-shadow: 0 8px 20px rgba(62, 59, 124, .45); }
+html[data-theme="mint"] .add-bubble:hover { background: #2f2c66; transform: scale(1.06); }
+html[data-theme="mint"] .llmp-choices label { background: #fff; border-color: var(--mt-border); }
+html[data-theme="mint"] .llmp-choices label.on { background: var(--mt-card-2); box-shadow: 0 0 0 2px var(--mt-teal); }
+html[data-theme="mint"] ::-webkit-scrollbar-thumb { background: #8fcac5; background-clip: padding-box; }
+html[data-theme="mint"] ::-webkit-scrollbar-thumb:hover { background: var(--mt-teal); background-clip: padding-box; }
+html[data-eco="on"][data-theme="mint"] :is(.bgp, .add-panel, .pal-pop) { background: var(--mt-card) !important; }
+
+/* Palette des graphiques (DataChart) */
+html[data-theme="mint"] { --dc-1: #1a9a8e; --dc-2: #3e3b7c; --dc-3: #f0a24a; --dc-4: #d6455d; --dc-5: #6b66c9; --dc-6: #57c7bd; --dc-7: #e3b93c; --dc-8: #9a7bd0; --dc-gap: var(--mt-card); }
+
+/* Menu latéral */
+html[data-theme="mint"] { --sb-bg: var(--mt-card); --sb-fg: var(--mt-indigo); --sb-muted: var(--mt-muted); --sb-hover: var(--mt-head); --sb-accent: var(--mt-teal); --sb-line: var(--mt-border); }
+
+/* ---- menu « + » en mode fusion ---- */
+html[data-theme="mint"] { --sbf-fill: var(--mt-card); }
+html[data-theme="mint"] .sbf { --sbf-lc: var(--mt-border-2); }

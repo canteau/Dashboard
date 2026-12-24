@@ -1,0 +1,40 @@
+# Fichiers de configuration avec données sensibles
+confluence_config.json
+config/confluence_config.json
+config/.env
+config/claude_desktop_config.json
+
+# Environnements virtuels Python
+venv/
+env/
+python_embed/
+*.pyc
+__pycache__/
+
+# Logs (Windows et Linux)
+logs/
+*.html
+
+# Build artifacts (non utilisés - le projet n'utilise plus PyInstaller)
+# Ces entrées sont conservées au cas où quelqu'un essaierait de builder localement
+build/
+dist/
+*.spec
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# MacOS
+.DS_Store
+
+# Backup files
+*.bak
+*~
+.env

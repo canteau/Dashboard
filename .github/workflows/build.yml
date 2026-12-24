@@ -1,0 +1,70 @@
+name: Build
+
+# Étiquette v* (ex. v0.2.1) : construit le .deb et le MSI, puis les publie dans une Release.
+# Lancement manuel possible : les paquets sont alors seulement disponibles comme artefacts.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Dépendances
+        run: sudo apt-get update && sudo apt-get install -y rsync dpkg-dev fakeroot
+      - name: Front
+        working-directory: frontend
+        run: npm ci
+      - name: Paquet .deb
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then bash ./packaging/build-deb.sh --version "${GITHUB_REF_NAME#v}"; else bash ./packaging/build-deb.sh; fi
+      - uses: actions/upload-artifact@v5
+        with:
+          name: deb
+          path: dist-deb/*.deb
+
+  msi:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - name: WiX v4
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 6.0.2
+          wix extension add --global WixToolset.Util.wixext/6.0.2
+      - name: Paquet MSI
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") { ./packaging/windows/build-msi.ps1 -Version $env:GITHUB_REF_NAME.TrimStart("v") } else { ./packaging/windows/build-msi.ps1 }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: msi
+          path: dist-msi/*.msi
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [deb, msi]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: paquets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: paquets/*
+          generate_release_notes: true

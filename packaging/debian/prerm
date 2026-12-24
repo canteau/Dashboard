@@ -1,0 +1,10 @@
+#!/bin/bash
+# Arrête une Gateway encore en route (sinon elle garde le port 8000 et les fichiers ouverts).
+set -e
+case "$1" in remove|upgrade|deconfigure)
+  DIR="${DASHBOARD_DIR:-/opt/dashboard}"
+  for pid in $(ss -ltnpH "sport = :8000" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2); do
+    if [ "$(readlink -f /proc/$pid/cwd 2>/dev/null)" = "$DIR/gateway" ]; then kill "$pid" 2>/dev/null || true; fi
+  done ;;
+esac
+exit 0

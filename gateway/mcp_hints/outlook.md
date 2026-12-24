@@ -1,0 +1,2 @@
+- Dossier par défaut : la boîte de réception (Inbox) si l'utilisateur n'en précise pas.
+- « non lus » : outlook_list_messages avec unread_only = true.

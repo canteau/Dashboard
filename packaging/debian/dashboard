@@ -1,0 +1,13 @@
+#!/bin/sh
+# Lanceur du Dashboard installé par le paquet .deb.
+DIR="${DASHBOARD_DIR:-/opt/dashboard}"
+case "${1:-}" in
+  -V|--version) echo "dashboard $(cat "$DIR/VERSION" 2>/dev/null)"; exit 0 ;;
+esac
+if [ ! -w "$DIR/gateway/data" ]; then
+  echo "Le dossier $DIR/gateway/data n'est pas accessible en écriture pour $(id -un)." >&2
+  echo "L'application garde ses données (tuiles, coffre, réglages) dans son dossier : donne-le à ton compte avec" >&2
+  echo "  sudo chown -R $(id -un) $DIR" >&2
+  exit 1
+fi
+exec "$DIR/frontend/node_modules/electron/dist/electron" "$DIR/frontend" "$@"

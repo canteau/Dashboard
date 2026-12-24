@@ -1,0 +1,3 @@
+# Le contexte de build ne contient que ce qui sert a l'image (le code est monte a l'execution)
+*
+!packaging/docker/entrypoint.sh

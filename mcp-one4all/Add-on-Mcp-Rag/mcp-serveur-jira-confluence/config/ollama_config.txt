@@ -1,0 +1,23 @@
+# Configuration Ollama pour Confluence MCP
+# Format: cle=valeur
+# Les lignes commençant par # sont des commentaires
+
+# Threads CPU pour l'inférence
+# auto = utilise tous les cœurs sauf 2 pour le système
+# OU spécifier un nombre (ex: 8)
+OLLAMA_NUM_THREADS=auto
+
+# Parallélisme et modèles
+OLLAMA_NUM_PARALLEL=4
+OLLAMA_MAX_LOADED_MODELS=1
+OLLAMA_NUM_GPU=0
+
+# Optimisations mémoire
+OLLAMA_MAX_QUEUE=128
+OLLAMA_KEEP_ALIVE=5m
+
+# Logs (0=désactivé, 1=activé)
+OLLAMA_DEBUG=0
+
+# Port et host
+OLLAMA_HOST=127.0.0.1:11434

@@ -1,0 +1,7 @@
+{
+  "base_url": "https://jira.example.com",
+  "email": "prenom.nom@example.com",
+  "api_token": "",
+  "default_limit": 50,
+  "mcp_port": 8100
+}

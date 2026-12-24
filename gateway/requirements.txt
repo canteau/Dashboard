@@ -1,0 +1,6 @@
+mcp>=1.0,<2
+httpx
+jsonschema
+llama-cpp-python
+psutil
+cryptography

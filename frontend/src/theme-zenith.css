@@ -1,0 +1,101 @@
+/* ================= Thème « Zenith » : sombre, plat, cartes unies à bordure fine (esprit shadcn / tableaux de bord pro) =================
+   Actif quand <html data-theme="zenith">. Chargé après style.css : surcharge le thème « Liquid Glass ».
+   Palette : fond quasi noir, cartes gris foncé, bordures fines, texte clair ; accents bleu / émeraude / ambre / violet / rose.
+   La couleur « Fond » choisie dans le nuancier d'une tuile devient son filet d'accent supérieur ; le texte reste clair. */
+html[data-theme="zenith"] {
+  --zn-bg: #0a0a0b; --zn-card: #17171a; --zn-card-2: #1e1e22; --zn-border: #2c2c31; --zn-border-2: #3a3a41;
+  --zn-fg: #f4f4f5; --zn-muted: #9a9aa3; --zn-primary: #4361ee; --zn-primary-fg: #fff;
+  --zn-ok: #10b981; --zn-warn: #f59e0b; --zn-bad: #f43f5e; --zn-violet: #a855f7;
+  --lc: var(--zn-primary); --lc2: var(--zn-violet);
+  color-scheme: dark;
+}
+html[data-theme="zenith"] body { background: var(--zn-bg) !important; color: var(--zn-fg); font-family: "Geist", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+/* ---- cartes ---- */
+html[data-theme="zenith"] .tile {
+  background: var(--zn-card); color: var(--zn-fg); border: 1px solid var(--zn-border); border-radius: 12px;
+  backdrop-filter: none; -webkit-backdrop-filter: none; animation: none;
+  box-shadow: inset 0 3px 0 var(--tile-bg, transparent), 0 1px 2px rgba(0, 0, 0, .5); transition: border-color .15s, box-shadow .15s;
+}
+html[data-theme="zenith"] .tile::before { display: none; }
+html[data-theme="zenith"] .tile:hover { transform: none; border-color: var(--zn-border-2); box-shadow: inset 0 3px 0 var(--tile-bg, transparent), 0 6px 20px rgba(0, 0, 0, .55); }
+html[data-theme="zenith"] .tile-head { background: transparent; border-bottom: 1px solid var(--zn-border); border-radius: 12px 12px 0 0; padding: 12px 16px 10px; }
+html[data-theme="zenith"] .tile-title { font-weight: 600; letter-spacing: .01em; color: var(--zn-fg); }
+html[data-theme="zenith"] .tile-body { border-radius: 0 0 12px 12px; }
+html[data-theme="zenith"] .tile-zoom { color: var(--zn-muted); }
+html[data-theme="zenith"] .tile-resize { background: linear-gradient(135deg, transparent 52%, var(--zn-border-2) 52%); border-radius: 0 0 12px 0; opacity: 1; }
+html[data-theme="zenith"] .tile-close, html[data-theme="zenith"] .tile-btn { color: var(--zn-muted); opacity: 1; }
+html[data-theme="zenith"] .tile-close:hover, html[data-theme="zenith"] .tile-btn:hover { background: var(--zn-card-2); color: var(--zn-fg); }
+html[data-theme="zenith"] .tile-title-input { background: var(--zn-card-2); color: var(--zn-fg); border-color: var(--zn-primary); box-shadow: 0 0 0 2px rgba(67, 97, 238, .3); }
+
+/* ---- listes, blocs ---- */
+html[data-theme="zenith"] .item { background: var(--zn-card-2); border: 1px solid var(--zn-border); border-left-width: 3px; border-radius: 10px; box-shadow: none; }
+html[data-theme="zenith"] .item.clickable:hover { background: #26262b; transform: none; }
+html[data-theme="zenith"] .item.high { border-left-color: var(--zn-bad); } html[data-theme="zenith"] .item.medium { border-left-color: var(--zn-warn); } html[data-theme="zenith"] .item.low { border-left-color: var(--zn-primary); }
+html[data-theme="zenith"] .item p, html[data-theme="zenith"] .muted { color: var(--zn-muted); opacity: 1; }
+html[data-theme="zenith"] .err { color: #fb7185; }
+html[data-theme="zenith"] .tile-body h4, html[data-theme="zenith"] .ask-label { color: var(--zn-muted); opacity: 1; letter-spacing: .06em; }
+html[data-theme="zenith"] pre.long, html[data-theme="zenith"] .sys-card, html[data-theme="zenith"] .creds, html[data-theme="zenith"] .ask-quote { background: var(--zn-card-2); border-color: var(--zn-border); color: var(--zn-fg); }
+html[data-theme="zenith"] .ask-quote { border-left-color: var(--zn-primary); }
+html[data-theme="zenith"] .sys-spark { background: #101013; color: var(--zn-primary); }
+html[data-theme="zenith"] .detail > div { border-bottom-color: var(--zn-border); }
+html[data-theme="zenith"] .cal-ev.live { background: rgba(16, 185, 129, .14); border-left-color: var(--zn-ok); }
+html[data-theme="zenith"] .cal-day.today h4 { color: #7b93ff; }
+html[data-theme="zenith"] .creds-ok { color: var(--zn-ok); }
+html[data-theme="zenith"] .status.on { background: var(--zn-ok); color: var(--zn-ok); } html[data-theme="zenith"] .status.off { background: var(--zn-bad); color: var(--zn-bad); }
+
+/* ---- champs et boutons (sombres) ---- */
+html[data-theme="zenith"] :where(input, select, textarea):where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])) {
+  background: #101013 !important; color: var(--zn-fg) !important; border: 1px solid var(--zn-border) !important; border-radius: 8px !important; box-shadow: none;
+}
+html[data-theme="zenith"] :is(input, select, textarea):focus { border-color: var(--zn-primary) !important; box-shadow: 0 0 0 2px rgba(67, 97, 238, .3) !important; }
+html[data-theme="zenith"] ::placeholder { color: #6d6d76 !important; }
+html[data-theme="zenith"] :where(button:not(.tile-close):not(.tile-btn):not(.pal-sw):not(.pal-x):not(.row-name):not(.row-btn):not(.add-bubble)) {
+  background: var(--zn-card-2) !important; color: var(--zn-fg) !important; border: 1px solid var(--zn-border) !important; border-radius: 8px !important; box-shadow: none; transform: none;
+}
+html[data-theme="zenith"] :where(button:not(.tile-close):not(.tile-btn):not(.pal-sw):not(.pal-x):not(.row-name):not(.row-btn):not(.add-bubble)):hover:not(:disabled) { background: #2a2a30 !important; border-color: var(--zn-border-2) !important; }
+html[data-theme="zenith"] :is(.primary, .llmp-save, .creds button[type="submit"], .add-panel form button, .cal-seg button.on, .sys-sort.on, .sys-view button.on, .bgp button.on, .vault-lock .primary, .ask .primary) {
+  background: var(--zn-primary) !important; color: var(--zn-primary-fg) !important; border-color: var(--zn-primary) !important;
+}
+html[data-theme="zenith"] button:disabled { opacity: .45; }
+
+/* ---- panneaux flottants, menu « + », nuancier ---- */
+html[data-theme="zenith"] :is(.add-panel, .pal-pop, .bgp, .llmp) {
+  background: var(--zn-card); color: var(--zn-fg); border: 1px solid var(--zn-border-2); border-radius: 12px; backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .65); animation: none;
+}
+html[data-theme="zenith"] .pal-bar { background: var(--zn-card-2); color: var(--zn-muted); border-radius: 12px 12px 0 0; }
+html[data-theme="zenith"] .pal-x { color: var(--zn-muted); background: none !important; border: 0 !important; } html[data-theme="zenith"] .pal-x:hover { color: #fb7185; }
+html[data-theme="zenith"] :is(.add-panel h3, .pal-label) { color: var(--zn-muted); }
+html[data-theme="zenith"] :is(.add-item, .pal-reset) { background: var(--zn-card-2); color: var(--zn-fg); border-color: var(--zn-border); }
+html[data-theme="zenith"] .add-item:hover { background: #2a2a30; }
+html[data-theme="zenith"] .row-name { background: var(--zn-card-2); color: var(--zn-fg); border: 1px solid var(--zn-border); border-radius: 8px; }
+html[data-theme="zenith"] .row-name:hover { background: #2a2a30; border-color: var(--zn-border-2); }
+html[data-theme="zenith"] .row-btn:hover:not(:disabled) { background: #2a2a30; color: var(--zn-fg); border-color: var(--zn-border-2); }
+html[data-theme="zenith"] .row-btn.plus:hover:not(:disabled) { background: rgba(16, 185, 129, .18); border-color: var(--zn-ok); color: var(--zn-ok); }
+html[data-theme="zenith"] .row-btn:not(.plus):hover:not(:disabled) { background: rgba(244, 63, 94, .18); border-color: var(--zn-bad); color: var(--zn-bad); }
+html[data-theme="zenith"] .row-btn { background: var(--zn-card-2); color: var(--zn-fg); border-color: var(--zn-border); }
+html[data-theme="zenith"] .add-bubble { background: var(--zn-primary); color: #fff; border: 0; backdrop-filter: none; box-shadow: 0 6px 20px rgba(67, 97, 238, .45); }
+html[data-theme="zenith"] .add-bubble:hover { background: #3651d6; transform: scale(1.06); }
+html[data-theme="zenith"] .llmp-choices label { background: var(--zn-card-2); border-color: var(--zn-border); }
+html[data-theme="zenith"] .llmp-choices label.on { background: #20233a; box-shadow: 0 0 0 2px var(--zn-primary); }
+html[data-theme="zenith"] .pal-sw { border-color: var(--zn-border-2); }
+html[data-theme="zenith"] .bgp-preview { border-color: var(--zn-border); opacity: .55; }
+
+/* ---- ascenseurs ---- */
+html[data-theme="zenith"] ::-webkit-scrollbar-thumb { background: #3a3a42; background-clip: padding-box; }
+html[data-theme="zenith"] ::-webkit-scrollbar-thumb:hover { background: #55555f; background-clip: padding-box; }
+
+/* Transparence (menu Thème) */
+html[data-transp][data-theme="zenith"] .tile { background: color-mix(in srgb, var(--zn-card) calc(var(--to) * 1%), transparent); }
+html[data-transp="on"][data-theme="zenith"] .tile { backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); }
+
+/* Palette des graphiques (DataChart) */
+html[data-theme="zenith"] { --dc-1: #4c6ef5; --dc-2: #2fbf9b; --dc-3: #f5b800; --dc-4: #9775fa; --dc-5: #f06595; --dc-6: #22b8cf; --dc-7: #ff922b; --dc-8: #94d82d; --dc-gap: var(--zn-card); }
+
+/* Menu latéral */
+html[data-theme="zenith"] { --sb-bg: var(--zn-card); --sb-fg: var(--zn-fg); --sb-muted: var(--zn-muted); --sb-hover: var(--zn-card-2); --sb-accent: #6b86ff; --sb-line: var(--zn-border); }
+
+/* ---- menu « + » en mode fusion ---- */
+html[data-theme="zenith"] { --sbf-fill: var(--zn-card); }
+html[data-theme="zenith"] .sbf { --sbf-lc: #3a4a8f; --sbf-gc: rgba(67, 97, 238, .35); --sbf-gr: 6px; }

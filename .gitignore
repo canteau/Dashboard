@@ -1,0 +1,40 @@
+node_modules
+dist
+__pycache__
+.venv
+models/
+*.gguf
+.gw.*
+# identifiants : jamais versionnés (seuls les *.example.json le sont)
+mcp-one4all/**/config/*.json
+!mcp-one4all/**/config/*.example.json
+mcp-one4all/**/config.json
+mcp-one4all/**/ssh-config.json
+gateway/data/vault.enc
+gateway/data/llm.json
+gateway/data/mcp_cache.json
+gateway/data/mcp_profiles.json
+gateway/data/electron-profile/
+gateway/data/backups/
+gateway/data/mail_accounts.json
+gateway/data/mail/
+dist-deb/
+
+dist-msi/
+
+# données personnelles d'exécution (jamais publiées)
+gateway/data/
+*.enc
+*.enc.bak
+Capture d’écran*.jpg
+.claude/
+.~lock.*
+
+# consignes pour assistants IA : jamais publiées
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.cursor/
+copilot-instructions.md
+mcp-one4all/.github/

@@ -1,0 +1,1407 @@
+{
+ "launch.sh": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 957,
+  "sha256": "bc11e9e3825630846c706c5943eeb8fe690f7343a95f8bd41ffa30642644e850"
+ },
+ "launch.bat": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 1108,
+  "sha256": "3239c808ae5bad6695eeb4ba1a039c2009b24d1eb5a867baf8a7ca3744b0e3e3"
+ },
+ "install.sh": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 7429,
+  "sha256": "ba27b0a05ebd3565bad9f6a8c58c325fb849191e121125607daf8a6b62215537"
+ },
+ "install.ps1": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 7647,
+  "sha256": "833d8323eee56bf3cb55ebe3015c7017f4b94882a457a8509d7c342d2fc09850"
+ },
+ "VERSION": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 6,
+  "sha256": "71015c979ccb0fc8a0be7ca0ae83046ab045cdc2c8faa09fb2f0f7e440f9b4a6"
+ },
+ ".gitignore": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 755,
+  "sha256": "eb99b35fe82cfd29befa719cf58c27ca780e1d54ca075aed4fd96ee670e51326"
+ },
+ ".dockerignore": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 129,
+  "sha256": "6639ff6c6e47ce51658b833e4b4f3eee5537f08bf8ce2817ac01d284139cde6b"
+ },
+ "Dockerfile": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 1338,
+  "sha256": "4be196d3d820ffc74eee653d9da001afa669a5d7485fa1b46843affbba02c4cd"
+ },
+ "README.md": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 5145,
+  "sha256": "f6ee6763c39e12f1f9022a8f5c46d1ecaaba2dd262c814d4ccb51e1ead35326f"
+ },
+ "docs/AJOUTER_UN_MCP.md": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 6512,
+  "sha256": "cd30e7d39b894a3e24ac7b164e9d94c589d20afb18c27c6081788ccac35b211e"
+ },
+ "docs/ARCHITECTURE.md": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 6158,
+  "sha256": "d124e81201d0d57f104ac6f1a49ad18af251531e3d91d0600074b6ea69b13d5b"
+ },
+ "docs/MCP_PROFESSIONNELS.md": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 8292,
+  "sha256": "923f446f7b3db2a4b4cc17546a084becb491202a45deeff6eda06bd719d7aed1"
+ },
+ "packaging/build-deb.sh": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 7243,
+  "sha256": "eb88f9570da8fdd492f5710a5f06f0e68dc77067cb85327c43ff4b8eafa7be85"
+ },
+ "packaging/debian/control.in": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 950,
+  "sha256": "94cbc50e09136a5d2d8c382c64d271fa05645a0530c53e3e9b4e443badcea1ad"
+ },
+ "packaging/debian/dashboard": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 587,
+  "sha256": "07d1053f263502435ae0c7fdba41fe2d2fbd29d1054d384caf6aa0eba3d05d70"
+ },
+ "packaging/debian/dashboard.desktop": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 212,
+  "sha256": "e454f54c9134b29b7dcefe459c713646e39b3944adb01838ffd0ce3661d9dcf1"
+ },
+ "packaging/debian/dashboard.svg": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 706,
+  "sha256": "794cb76d0958620031436f124f419fb3da14178ccd3155e92832992f400d1568"
+ },
+ "packaging/debian/postinst": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 4982,
+  "sha256": "94a6abc9bf14c5f504ebba9c374dbe0d38bb94a6ce3cf9b7a01f48c3d0819c03"
+ },
+ "packaging/debian/postrm": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 1248,
+  "sha256": "bce2cffecccf8cb00a701ad5aa7e71baf149a9e8e6a50ac4a17c395b731e473c"
+ },
+ "packaging/debian/prerm": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 427,
+  "sha256": "2369fc5ee1a838805c78d32218d5a6ecd9e5d6b57e499e22298f44d2a94e5c27"
+ },
+ "packaging/docker/entrypoint.sh": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 1398,
+  "sha256": "53145047e7c481829f48603a9c27c5435567ac376c3baab4f7ae0837453fea4c"
+ },
+ "packaging/windows/README.md": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 3670,
+  "sha256": "23b5f64278a37bfb969e980b909f8204a262b98aaadae942f845d643a5e2946d"
+ },
+ "packaging/windows/build-msi.ps1": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 9290,
+  "sha256": "48758ce040441dc0ce36a2b356d9d6ee199f6c9700a0561061b615b6a7be475e"
+ },
+ "packaging/windows/build-msi.sh": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 8008,
+  "sha256": "2c0c2c3cd17a586b0e27acdb977da007e6f4fb7c3d81d14d9a4b259892993b7e"
+ },
+ "packaging/windows/dashboard.cmd": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 813,
+  "sha256": "94252e30964a57f2093a6fa6f7f6b9bd878d6ab97891176946d0391ffc53a781"
+ },
+ "packaging/windows/dashboard.wixl.wxs": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 3034,
+  "sha256": "2098576d3e4ae0318028906f2ef2a73833b88a5aa110dfb38de589e258e04721"
+ },
+ "packaging/windows/dashboard.wxs": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 3696,
+  "sha256": "a93fa8d43bee4ca39cf55fae75b009f4855c312afcb52f164e4acf6519926776"
+ },
+ "packaging/windows/first-run.ps1": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 8700,
+  "sha256": "dd1813db4cd9a8e8b8584e2399f80eda49e2bddfc4cb834c5777267700046b60"
+ },
+ "gateway/download_model.py": {
+  "zone": "02-gateway",
+  "bytes": 1442,
+  "sha256": "dea94a8346c2d574e290509e6de6536fd2db4d44a6535fbfe2ed4f5778d2b135"
+ },
+ "gateway/gpu_stats.py": {
+  "zone": "02-gateway",
+  "bytes": 3010,
+  "sha256": "bbf917f1b06cc0d8a3e3a9f82ca85a772a21d95b456e2d2a3ba4972f84d0f1f3"
+ },
+ "gateway/health.py": {
+  "zone": "02-gateway",
+  "bytes": 4878,
+  "sha256": "21bec2c0b791d53fcea86cd7959af3b61d6f85b0f44bf0ecbb8ec491e45bc8c3"
+ },
+ "gateway/injection_guard.py": {
+  "zone": "02-gateway",
+  "bytes": 9080,
+  "sha256": "1e5f7f08fb0e6ea5da5245ba8ca05d425abf1731eb69d0c6106760c59dccfcec"
+ },
+ "gateway/llm.py": {
+  "zone": "02-gateway",
+  "bytes": 8278,
+  "sha256": "05a401076c06af66e1799a966b1bdeadeb05bfe537ab4473697e61f4d000bfc3"
+ },
+ "gateway/llm_activity.py": {
+  "zone": "02-gateway",
+  "bytes": 2372,
+  "sha256": "5562df3735b762ecc99533827de676813847034cd2aef6002430be560cbab623"
+ },
+ "gateway/llm_config.py": {
+  "zone": "02-gateway",
+  "bytes": 14698,
+  "sha256": "a9d20c53d1bcfaa3bee6e11fb0cccf7195716e905d60b5ae6ca21aaf217c06e6"
+ },
+ "gateway/mailclient.py": {
+  "zone": "02-gateway",
+  "bytes": 20094,
+  "sha256": "2b67a78812c70e72af7c22151f463ba82d728594c9389ecab8499ee1d4ba2ea2"
+ },
+ "gateway/mails.py": {
+  "zone": "02-gateway",
+  "bytes": 3166,
+  "sha256": "ee574089432164e5f7777b1ec1bac5448cbcad9a5264f64839acfc8fc3217bdc"
+ },
+ "gateway/mcp_catalog.py": {
+  "zone": "02-gateway",
+  "bytes": 2146,
+  "sha256": "837690702c214abd9a0958dc308ca20b82b9515ca5659a1fb787380c4a6c84f9"
+ },
+ "gateway/mcp_chat.py": {
+  "zone": "02-gateway",
+  "bytes": 17273,
+  "sha256": "3d7f724356d51b08d4836da66904c75b812b6bd5f0610bff60706df1d6c3cb28"
+ },
+ "gateway/mcp_credentials.py": {
+  "zone": "02-gateway",
+  "bytes": 8476,
+  "sha256": "6ca79edbd8cf3c6422130ef4276f10e427b4633bfe7c6882829304eed696777f"
+ },
+ "gateway/mcp_hints/confluence.md": {
+  "zone": "02-gateway",
+  "bytes": 737,
+  "sha256": "c920ea193a58f40aa3f765981d8a8f53e8245750bf2e55e5591d49646db84f7f"
+ },
+ "gateway/mcp_hints/jira.md": {
+  "zone": "02-gateway",
+  "bytes": 506,
+  "sha256": "6b128952298bec04d88dc8e469f4a1882668b184bd8321a5284eaf0483a3d297"
+ },
+ "gateway/mcp_hints/outlook.md": {
+  "zone": "02-gateway",
+  "bytes": 157,
+  "sha256": "f073c783a1ebe7888aab9499d34e048757f361436764d52158e63ad6049b4494"
+ },
+ "gateway/mcp_manager.py": {
+  "zone": "02-gateway",
+  "bytes": 16123,
+  "sha256": "56a6d24754b2abfd1e4125b571dbd1de969c615165bf925b968116c61991f366"
+ },
+ "gateway/mcp_paths.py": {
+  "zone": "02-gateway",
+  "bytes": 1062,
+  "sha256": "3ebf0e4c14e38319c30a3e60721f4c46c040b089b549d115cf7b7fb73e999b74"
+ },
+ "gateway/mcp_runtime.py": {
+  "zone": "02-gateway",
+  "bytes": 18477,
+  "sha256": "cf381c98b9a46c820b9d3fbf338fa0bd489bed0f13c6b6df67e88107a6a09dc0"
+ },
+ "gateway/outlook_calendar.py": {
+  "zone": "02-gateway",
+  "bytes": 2064,
+  "sha256": "0c8fa5e38d954e3669ede2db868f12ac7844faf58e2cf7fcfb46b939c8cd9301"
+ },
+ "gateway/requirements.txt": {
+  "zone": "02-gateway",
+  "bytes": 66,
+  "sha256": "83eefd114c74835e067670a31ec6e077fd2abe3b17041f6b632b66f2dbcda947"
+ },
+ "gateway/runner.py": {
+  "zone": "02-gateway",
+  "bytes": 13760,
+  "sha256": "38e96f014ac52bfee81a8d265347334d570e362fe5bd60e389a8425aeb12f4ca"
+ },
+ "gateway/server.py": {
+  "zone": "02-gateway",
+  "bytes": 21707,
+  "sha256": "c990864a5d8adbd9debe6d34640be180b28f7591dfe62eeb6c28fd171ac41ecc"
+ },
+ "gateway/skill_generator.py": {
+  "zone": "02-gateway",
+  "bytes": 5621,
+  "sha256": "5f4488908b8fa91aea6c01273534721fbdd768c0ee641ed41578b2313210e437"
+ },
+ "gateway/skill_prompts.py": {
+  "zone": "02-gateway",
+  "bytes": 1811,
+  "sha256": "75654e4402d40586fe4a010708607e0c904cda22e586db2f2a333f4c7d0674f3"
+ },
+ "gateway/skills/alerts-digest/SKILL.md": {
+  "zone": "02-gateway",
+  "bytes": 1135,
+  "sha256": "3a339f84d561a17528b2f3b195a81b80c2cb4eeeaa9bc13afec0ea4e881fc566"
+ },
+ "gateway/skills/alerts-digest/schema.json": {
+  "zone": "02-gateway",
+  "bytes": 438,
+  "sha256": "7211a6fa86014c8d1a1e5e1191fb05c3cebef6e78a8d061149559d3b324cff00"
+ },
+ "gateway/skills/alerts-digest/scripts/.keep": {
+  "zone": "02-gateway",
+  "bytes": 0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "gateway/skills/containers-health/SKILL.md": {
+  "zone": "02-gateway",
+  "bytes": 1196,
+  "sha256": "8500aeef9fda2227e48567c855c0b2e22ade83cdd44d58d7e430662c7b010e8d"
+ },
+ "gateway/skills/containers-health/schema.json": {
+  "zone": "02-gateway",
+  "bytes": 438,
+  "sha256": "7211a6fa86014c8d1a1e5e1191fb05c3cebef6e78a8d061149559d3b324cff00"
+ },
+ "gateway/skills/containers-health/scripts/.keep": {
+  "zone": "02-gateway",
+  "bytes": 0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "gateway/skills/mail-prioritizer/SKILL.md": {
+  "zone": "02-gateway",
+  "bytes": 1086,
+  "sha256": "f961e9bc3d4857525f65b048b8df5db41a1cd88c02c88fb96a2f8e16a48f9266"
+ },
+ "gateway/skills/mail-prioritizer/schema.json": {
+  "zone": "02-gateway",
+  "bytes": 438,
+  "sha256": "7211a6fa86014c8d1a1e5e1191fb05c3cebef6e78a8d061149559d3b324cff00"
+ },
+ "gateway/skills/mail-prioritizer/scripts/clean_html.py": {
+  "zone": "02-gateway",
+  "bytes": 313,
+  "sha256": "5af507e36f62d0ca1d98d47887af1adbe2b881b2fa8b05097bd2baf7957fc530"
+ },
+ "gateway/skills/mail-prioritizer/scripts/prioritize.py": {
+  "zone": "02-gateway",
+  "bytes": 1023,
+  "sha256": "c0180a1a73d5c2b29d0fb80f774abad8c5974dfd1b903419128f53809359e3ea"
+ },
+ "gateway/sounds.py": {
+  "zone": "02-gateway",
+  "bytes": 1473,
+  "sha256": "b3996b6b0e3fc160a8133b8b2d709259fab48f9fd29d0bb78bbfb4363222a41b"
+ },
+ "gateway/tools/import_google_csv.py": {
+  "zone": "02-gateway",
+  "bytes": 1828,
+  "sha256": "b557eea2fe3ee1bb19af47294f7f682b3c4736160719648049aaeda2c02d9f01"
+ },
+ "gateway/vault.py": {
+  "zone": "02-gateway",
+  "bytes": 10738,
+  "sha256": "0c6c467c33d053414c5a2aea5c515833f0a869234c72cc9a7babc2fd24f6580d"
+ },
+ "gateway/weather.py": {
+  "zone": "02-gateway",
+  "bytes": 1681,
+  "sha256": "3f225beb2497982bca496d8404ae90fe4c115e82cc9bfef4107e8e9a91d015cd"
+ },
+ "frontend/electron/i18n-main.cjs": {
+  "zone": "03-frontend-electron",
+  "bytes": 5592,
+  "sha256": "34b8caf0d8cf5a24553915789ab6177c0bef410d2e1297109f618f8b887fca63"
+ },
+ "frontend/electron/main.cjs": {
+  "zone": "03-frontend-electron",
+  "bytes": 34037,
+  "sha256": "720aafde0bb293d624077a36a231e11bf8b7977afeba37c3b3bb3e15f941de69"
+ },
+ "frontend/electron/preload.cjs": {
+  "zone": "03-frontend-electron",
+  "bytes": 3046,
+  "sha256": "8ef779937693e373d3248670233ffd1f720cac2eee707bca5beb404120571bb4"
+ },
+ "frontend/index.html": {
+  "zone": "03-frontend-electron",
+  "bytes": 193,
+  "sha256": "0a141e78e7bdb2d3dc1a543d4c0ad8b1ab34658b281890d9af955db1d3049d32"
+ },
+ "frontend/package.json": {
+  "zone": "03-frontend-electron",
+  "bytes": 665,
+  "sha256": "ad94b28199191713a4a56ce495500ec18a353644ef7fc996ee149e8561f99ac8"
+ },
+ "frontend/vite.config.js": {
+  "zone": "03-frontend-electron",
+  "bytes": 364,
+  "sha256": "66889938301182e673d9ba59bbb11c44a2601e2f66b29a8fc0c4fd57e7115fa7"
+ },
+ "frontend/scripts/mock-api.cjs": {
+  "zone": "03-frontend-electron",
+  "bytes": 17649,
+  "sha256": "f26e573fedc13a11313be1163ff8f13d7d2b0242dd966343b898c0f048ff8999"
+ },
+ "frontend/scripts/screenshots.cjs": {
+  "zone": "03-frontend-electron",
+  "bytes": 6808,
+  "sha256": "d0576559fb2f24fb574b332de213deb773ec9ac26eb4c32c2f5576f1340e5b07"
+ },
+ "frontend/scripts/vite.shot.config.mjs": {
+  "zone": "03-frontend-electron",
+  "bytes": 410,
+  "sha256": "0adc7685ec9217809c4401849d5c0f1eeab41532f6f4153001fa7b038284b969"
+ },
+ "frontend/src/AlertButton.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 7954,
+  "sha256": "dfcf5a2facee03effa611a3f6c0fd540711edc590af654bc0c4fa117318d3bf7"
+ },
+ "frontend/src/App.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 24047,
+  "sha256": "db383479a31511a3b1f342b5179f67e31bebdf9d32b2eca87347a77d742d87a7"
+ },
+ "frontend/src/BackgroundPanel.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 4434,
+  "sha256": "a570d16f4f48d9fd1e8fe00ce5216be53baf187c29081ce316c4839aa1a26677"
+ },
+ "frontend/src/CalcTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2675,
+  "sha256": "43db9c16337013f830560c9976c2c2f9e276c043023b1de185b502fb688c396b"
+ },
+ "frontend/src/CalendarTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 14734,
+  "sha256": "4e29d1614ac13e22b9a08ec300059acd716e1611720679d7c249c6ea4cdf4262"
+ },
+ "frontend/src/ClockTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 7286,
+  "sha256": "40c26cde2dabcdba14395055789fb312214233c5e94cc567cb8e8c464b5cff80"
+ },
+ "frontend/src/DataChart.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 17472,
+  "sha256": "124397e2f8e89bf8c2d272f9ea3615d7581e3a6dc924c9232bd0fb5d172650a8"
+ },
+ "frontend/src/DetailTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2095,
+  "sha256": "440be5fd584e56315bc4d9cd8455c9b5374d4798ca2b83bea8a5b0daafc8f0dd"
+ },
+ "frontend/src/Flag.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 788,
+  "sha256": "660bb685df377173fd1fd084cab053eb3f46a251318e4daf40ccab74adfd2d4a"
+ },
+ "frontend/src/HealthTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 4792,
+  "sha256": "dc17094374a40c77245a90bfbf99088484b9af5e84a0d642503e39efbc3d8195"
+ },
+ "frontend/src/InfoPanel.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 3963,
+  "sha256": "3ae43256ffa0424e2d1c34dc69f78e7207e0c4cfe79940c5f391252c6fc2f40c"
+ },
+ "frontend/src/LauncherTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 5936,
+  "sha256": "5bce81add7893b636f9784572a1bc39731922957ca69fe163884af1deda47a7b"
+ },
+ "frontend/src/LlmActivityTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 5866,
+  "sha256": "eb06262465e55c4caad0a2933ef11b08b9f86a196e8da5561875ebdbc970de41"
+ },
+ "frontend/src/LlmPanel.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 18352,
+  "sha256": "b75013bed188c63c186abda061c6c2f36e3b9645b58d6bcd5b806d64aaaa9c03"
+ },
+ "frontend/src/MailTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 17832,
+  "sha256": "b3f242a6cfd105cb94b3352670a655be0df741c67e942c4bf8f8b0a55d398f0c"
+ },
+ "frontend/src/McpAddTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 8333,
+  "sha256": "3717509fcfde2a521ebf9e0087a021974675cbebd6e662b613f2cbe02fbf25e2"
+ },
+ "frontend/src/McpTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 21178,
+  "sha256": "6a49cf658d61e689aad84d17bf7932eb1cbbd2e22bee31c9c8e69c6144b0e28d"
+ },
+ "frontend/src/NoteTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 420,
+  "sha256": "a927f0cf09515b14a9d84072ccc403ac6c7c4db71f70c9c0865640798002b4c6"
+ },
+ "frontend/src/PalettePicker.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 4844,
+  "sha256": "d802fcaf12087361f4f9d70a84a4e1b47f8a9be8c4938f2061a5297f8f7e80c6"
+ },
+ "frontend/src/SearchPalette.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 4651,
+  "sha256": "7c15504bb5a84d25a9cbd3805037f61c7cbd05c233db36fad398e73a66e156a5"
+ },
+ "frontend/src/SecretTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 5140,
+  "sha256": "60ad735f29acbebea68c92a15e1a0413edff87ad281f7f633bd351dc4a393c94"
+ },
+ "frontend/src/Sidebar.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 27949,
+  "sha256": "d856e6217451282826fcaeef484e6ec635ac93384fb723e450229c8afb452d56"
+ },
+ "frontend/src/SkillGenTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 5455,
+  "sha256": "c1da3a87e6f31b136184a9183fdbd1db34d0aa4ac5b314953657bda76049eb52"
+ },
+ "frontend/src/SkillTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 9095,
+  "sha256": "71a6f4bc100f3c7f0ec2bb09d9333d467d3a5393d340f394592d7d39780283ed"
+ },
+ "frontend/src/SystemTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 7908,
+  "sha256": "5221930c7dc08740c42af4daf98de63f580fad54194eb65663c3b9bc9f337c2c"
+ },
+ "frontend/src/TerminalTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2498,
+  "sha256": "234979942b7cc00045e57d7d218f36d5c27ebb91bc1eb2113204f407cfdfc37a"
+ },
+ "frontend/src/Tile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 11494,
+  "sha256": "8b30632b50b9c4dda353087ebb05f2ae69ebe89765042a1fc7a0b0996372bf5d"
+ },
+ "frontend/src/UnlockGate.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 3428,
+  "sha256": "2e0102400171381e79954a9bdafa005492780195954e8e5eeb565df6183ef100"
+ },
+ "frontend/src/VaultNotice.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2164,
+  "sha256": "3b5fda1ad710c20e844730fef20976bba09580170255c6033cda0b2d43ef3135"
+ },
+ "frontend/src/VaultTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 5163,
+  "sha256": "4c563fe6a6886a4fb4889a9dc4c282ab0400bf702a456f1fce3fba677a08afc2"
+ },
+ "frontend/src/WaveBackground.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 3643,
+  "sha256": "536caf0c26794abadc39ef5c5adef07e25166504d62c751fa8e5f9ffe0711b68"
+ },
+ "frontend/src/WeatherTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 7315,
+  "sha256": "1317067e3365ee5f8c558d99cca6b82c42632c28badf446bf0eeae3f1164a648"
+ },
+ "frontend/src/WebTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2844,
+  "sha256": "f4f438914501c7bc4081495f1d9d7af8348f18ba28f597c5180bd0552a2f449c"
+ },
+ "frontend/src/alertRules.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 1202,
+  "sha256": "7dd51a1815944ec4ddcaf52e5bf9fb4b4eda7c6f10064acabaab7815bc068f57"
+ },
+ "frontend/src/align.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2906,
+  "sha256": "48c06722c82ec69a4ed52325d64ba13ceaff5f168394bfb8c319247d9292890f"
+ },
+ "frontend/src/api.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 9425,
+  "sha256": "aaec56546fa02d4266d47398361d6ef626cea914fd40ff68922df77dd2fa5d28"
+ },
+ "frontend/src/colors.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 1909,
+  "sha256": "f02cb2a20b499bd89cf300adeac49b505ae12be998436b663a023b40d8ed3b72"
+ },
+ "frontend/src/i18n.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 3014,
+  "sha256": "ea102df882842c301a54c26b3013c583553d4c0919e390df3f090b9e3b0cdcc7"
+ },
+ "frontend/src/infoContent.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 69547,
+  "sha256": "ce286ec2b00861a4fbe45d8fb85281d9f513b9c28de1bfcea84d837300d9909e"
+ },
+ "frontend/src/landmarks.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 4180,
+  "sha256": "3f4a77ad933ddd70170eda5033dc343c920a8535092c00a6d89286789187b790"
+ },
+ "frontend/src/launcherIcons.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 5251,
+  "sha256": "d514107e0e50079b92a00296de7202332b92239d2e500ac930f86df132ceeeff"
+ },
+ "frontend/src/links.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 1635,
+  "sha256": "8ca53c4d0f38563aa6e55f11af51f5f68cbb07437c9639d2636b3c9c4abeaf3e"
+ },
+ "frontend/src/llmQueue.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 369,
+  "sha256": "6c49cdb424ae97aad6026e672d2017ae6111dfca6e1d0984870cdb09b0bea7c7"
+ },
+ "frontend/src/locales/en/core.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 4536,
+  "sha256": "1081f4b677f849b84d5df1be4209cbb22752aac754667f05c6edfb3a40145a28"
+ },
+ "frontend/src/locales/en/g1.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 10681,
+  "sha256": "d19eb601d1fa3e5ede1881f22900effb488eb0f00b88bd4fa64daa1b5c83201e"
+ },
+ "frontend/src/locales/en/g2.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 9260,
+  "sha256": "2ae69c95dcd8ae9cbb68f004ad1698041fc54487fa18ea9db2c99c843d073408"
+ },
+ "frontend/src/locales/en/g3.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 10700,
+  "sha256": "d487712fc4e05916d667b2c85ac576ad9ce0743c7ef1405dd4993739b7ecb3fb"
+ },
+ "frontend/src/locales/en/g4.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 14693,
+  "sha256": "96ca20c8ccb3175c436af468dcdc817824a1c06e25601bf30d531edaee1bad4c"
+ },
+ "frontend/src/locales/en/index.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 437,
+  "sha256": "b76fe5d3905681ea3d10d7dab69af7c2eecd7dd2173252d68c216c9b71ed44ee"
+ },
+ "frontend/src/locales/en/info.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 479,
+  "sha256": "b5b700daaab6bad7196a71bc23c28c08c11bae8b3ada94cbe2951d853e232c42"
+ },
+ "frontend/src/main.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 452,
+  "sha256": "6d939318efb0882a58c97520a4d493faca91389a4317d3f73405ed68bab0609c"
+ },
+ "frontend/src/notify.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2157,
+  "sha256": "48b45cfddbb93344c303c0befae50fd2ddb7c385498198520b50f0cc2902f209"
+ },
+ "frontend/src/refreshDefault.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 826,
+  "sha256": "056685db07f4ff596265d27a71a1b32b5fbce22d7aec6b7a5e472092bf476574"
+ },
+ "frontend/src/refreshPulse.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 317,
+  "sha256": "f62da352005a8d122419575fd9bd910c49c912cadf5c6cecd194310680d4f315"
+ },
+ "frontend/src/sound.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 4700,
+  "sha256": "5d1f777bd8bacaf0c83fb65f35fe2c158f64034e17e27889081f21dbfc0b5f55"
+ },
+ "frontend/src/totp.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2099,
+  "sha256": "f0a6a3088af742cc320d5eb8d40085a8715b9f18151e75dd785b1b14cb3d4dea"
+ },
+ "frontend/src/useLlm.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 1184,
+  "sha256": "8ee58a7194d7c9ed346baa50aed25dd3da7731a7c68354d80a119d2f88916e5b"
+ },
+ "frontend/src/weatherIcons.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 3278,
+  "sha256": "6bc261c65de6c6befd9bfbb8e1d3bbe35ba409c5883ec537ab35024ef3fd590f"
+ },
+ "frontend/src/style.css": {
+  "zone": "05-frontend-src-css",
+  "bytes": 96683,
+  "sha256": "9cd4fbf24caf16abcaada474e62faccdd632eca72d8e93a13644f37e1513130f"
+ },
+ "frontend/src/theme-ember.css": {
+  "zone": "05-frontend-src-css",
+  "bytes": 17345,
+  "sha256": "2f156a9200424c5dcee2738b40fd4f20c2d79bdee6d6f3e5170bf71c9c198c39"
+ },
+ "frontend/src/theme-lightning.css": {
+  "zone": "05-frontend-src-css",
+  "bytes": 9813,
+  "sha256": "2897b7c5bfc4f6e06fd6b94b0f8b6e87ae02ef8a61358230b887b12e75145e53"
+ },
+ "frontend/src/theme-mint.css": {
+  "zone": "05-frontend-src-css",
+  "bytes": 7821,
+  "sha256": "0e47199225d37c70d568f8ba6e5a35454ab455fb00291e64c3d97262d42927be"
+ },
+ "frontend/src/theme-zenith.css": {
+  "zone": "05-frontend-src-css",
+  "bytes": 9595,
+  "sha256": "7e65aee12f36f5b7b3e07a2d7ea46abf6331143b9176152bb8cd465592ecdfa1"
+ },
+ "mcp-one4all/.github/agents/mcp-onboarder.agent.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 4348,
+  "sha256": "f08012a0109fb4b6b9ac9a129885e139d92e972ab2b86b97192e4a35e631adff"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/.shared/confirm_popup.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 5434,
+  "sha256": "a96e0ac0dd841e60682aea691d7be91886fd4cc0ddeec0339af5c88fe5be8baa"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/.shared/credential_popup.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 15599,
+  "sha256": "878ac6f8a0c47beaf7592c21e40342a627c004a6f8d9189718de6d1b90125fae"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/.shared/dash_common.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 2675,
+  "sha256": "d32adc8b12734101c2d23feed7732f61bec5d1d348d43079ba89f7109b101ce2"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/.shared/mcp_compat.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 3711,
+  "sha256": "2feed936b954a2c9205962955ab56ebec57fa09845fc83e957728a8d1c0c3120"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/McpUI/docs/mcp-desktop-control-spec.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 10632,
+  "sha256": "7ec3601dfbea20b1822e009d8fa6d72b92de568a864024d0a7afc0f82e1dea19"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/McpUI/docs/vision-agent-setup.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 4461,
+  "sha256": "a3af0f8d71264469049d107b1d79dfe46db7f9f60ab642dec9a9b707d204bbe0"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/McpUI/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 211,
+  "sha256": "7f0e950ad15383df0e60f24882577dcf7c38b369e1f93200372c98cfeca656d3"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/McpUI/pyproject.toml": {
+  "zone": "06-mcp-one4all",
+  "bytes": 601,
+  "sha256": "9816d5d742b41c937ca15af263cb03e42ed59914158e120f97c68184175f82ed"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/McpUI/src/mcp_desktop_control/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 49,
+  "sha256": "e2dfdcaf386b2ee9befa8ca8c14331b63053cd4b56a7ba114c5db67b012f246e"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/McpUI/src/mcp_desktop_control/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 8786,
+  "sha256": "0d7a28ed4c28a3277ae578fc5e67906ee7d7f4c2de3a591cf8c42b973ca0b732"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/McpUI/src/mcp_desktop_control/vision_agent.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 11070,
+  "sha256": "b4d82a9858aafe5d5d3a5d7c776b92d65aa5bc9b95675b38b69fff2949bdccf0"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-containers/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 140,
+  "sha256": "b030c385b27ce93f1d7b37aeadd607937707bc2eac7d0fb382cbd9c881e4644d"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-containers/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 13,
+  "sha256": "9175a137b2112291cacbfa897f69acc983870aa79bb85c058a900211a3a2ad5f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-containers/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 5258,
+  "sha256": "f3c694e566a2a5daf962659f26ce3cce506244aa171c5ac1c9d76a1bf236ff0a"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-gitlab/.gitignore": {
+  "zone": "06-mcp-one4all",
+  "bytes": 31,
+  "sha256": "00e4be9e142598af580c0277277d6309b9eae8d0c8d28d38e53738ed6e428d66"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-gitlab/config.json.example": {
+  "zone": "06-mcp-one4all",
+  "bytes": 85,
+  "sha256": "350c31bbb81623089ffaceee740ce33b54393fe4e5e72519fd4266e53aa488e1"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-gitlab/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 136,
+  "sha256": "f589f9f7170816e3e586770d6bbb68d6de8e8c9fc4ab10a15af81d70d892fcda"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-gitlab/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 12597,
+  "sha256": "2be68d364ba0882d8618bde9166d7d72b23a4a36d0042d18a6bb6f69d5c4af7d"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-meteo/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 135,
+  "sha256": "b424e70577d57d27d1e41ef48aa92ccceb7fbe9d24c49545b57e9d3e180d8147"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-meteo/meteo_core.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 4460,
+  "sha256": "ebd1abc2186db41a7b5841f1b8f72bcc362db87b3598bcfc106b631ec9f54a69"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-meteo/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 13,
+  "sha256": "9175a137b2112291cacbfa897f69acc983870aa79bb85c058a900211a3a2ad5f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-meteo/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 1489,
+  "sha256": "c347b52fa233ecc6ee28bb03af3c7e674e12ae0b1952aecf7cf5f418b9fb32b9"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-opensearch/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 140,
+  "sha256": "5160f5df64bf7e703bc0b3ca7d97a60c6b9c2a2a718381f6cb7909feb83e7b7c"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-opensearch/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 13,
+  "sha256": "9175a137b2112291cacbfa897f69acc983870aa79bb85c058a900211a3a2ad5f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-opensearch/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 3658,
+  "sha256": "0e9b7d0fb57121c792cc499434169b87dab6a00862eb0e4be1eceb588d6d02fe"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-outlook/.gitignore": {
+  "zone": "06-mcp-one4all",
+  "bytes": 63,
+  "sha256": "f686a26fa02695dc9191be9c3f42a73de5818f6bf6e8b516ce0c1b923d6bebb5"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-outlook/config/exchange_mail_config.example.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 176,
+  "sha256": "9fe9d49ebae7f4346ff2682432972cb7194f0bfd20db81d7850e501f5ff19224"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-outlook/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 137,
+  "sha256": "c916753290db41f9f09f41aa5df440d5d52b13797ea098cda185f0b141ae137c"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-outlook/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 69,
+  "sha256": "fea104b881c10735c1d464b68485f2b4b10dbf2c3ed483d6911286e949b1d99b"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-outlook/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 28388,
+  "sha256": "2b1283d8c798a9e4a58e806d42a3a89e603f3cdc8ad3e5cadb0e7182fb88fd13"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-prometheus/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 140,
+  "sha256": "d28aa4f1afed89a762cfde588878334eab6f428b22e97ef33e266da1b96ee9d6"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-prometheus/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 13,
+  "sha256": "9175a137b2112291cacbfa897f69acc983870aa79bb85c058a900211a3a2ad5f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-prometheus/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 3087,
+  "sha256": "a2f04dbc9161d8f04038078f627c7029e634227d1d408fdc76b70abfacb487b4"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/.gitignore": {
+  "zone": "06-mcp-one4all",
+  "bytes": 550,
+  "sha256": "b0b188e1030018059987fd74e2a183ddf9a97efa716d8c443885d93eeb2d80ee"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/COMPARAISON_SCRIPTS_OS.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 8921,
+  "sha256": "d61767d343fbf4b9c6e356e743da25cd3bfda5ef76991d3e5c529f3468816695"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/DEPLOIEMENT_MCP.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 19184,
+  "sha256": "d7d4822625f280aab2d3329dc3d8a91b0c44f5842b51ee9307651586ec4a4ddd"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/FIX_COPILOT_DETECTION.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 6565,
+  "sha256": "11740a458f2bfb99d31ce794a2c2f7437c74e65cc79d0bf5e2323f83ae343664"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/FIX_IMPORT_CORE.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 2267,
+  "sha256": "58a5ec617d2f042063070fa62a7661bc5102a9049221df4701857aee15aa2d01"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/FIX_TRI_PAGES_CREATEUR.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 6223,
+  "sha256": "78cf49b365f2317c0917f454d9176983e8b060d3eb943cc3e28bcc224bcc4e31"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/FIX_TRI_PAGES_CREATEUR_V2.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 7345,
+  "sha256": "3ccc245981c1b3424c2a50cc5c94f0d726c118306ea4758022c645501c73cb99"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/PLAN_REFACTORISATION.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 14981,
+  "sha256": "5273e962aa4058b4701486ceb339da174f04b9f7ef8c3eb5984145a18ac02312"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/PURGE_PROCESSUS_MCP.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 13313,
+  "sha256": "f432bbba73b62dad3e4422ab2d4f4074804d332713060311754d580a7fba3d83"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/REFACTORING_URL_PARSER.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 7867,
+  "sha256": "750b0e280f9e05048fae6e463fed3b5906bd0653599ac5a9da1373c9feb550e3"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/TESTS_REFACTORING.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 4066,
+  "sha256": "0b3bd89fa59da71b50acfbb31514b4b155452618f1366a0dbda4fa334aab514f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/activate.bat": {
+  "zone": "06-mcp-one4all",
+  "bytes": 334,
+  "sha256": "d472f0dc1ac669615143afe17aadfa88f4e4a9efbc65ed9dd51594aecf050ed3"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/activate.sh": {
+  "zone": "06-mcp-one4all",
+  "bytes": 131,
+  "sha256": "e26d583c654bdf2ad0f0a7723eddc53134e353f20860a50e481f563f15cb020a"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/config/.env.example": {
+  "zone": "06-mcp-one4all",
+  "bytes": 594,
+  "sha256": "187aa55474e135306dee2f17024c537e0bcd3d521fa31a56a8729789e7af08bf"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/config/confluence_config.example.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 150,
+  "sha256": "4525031ab018f4d3150dc8ec1d465a263ff94af512875eda3ceadb51919b0f93"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/config/jira_config.example.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 144,
+  "sha256": "fd16b5b1664d7cd4f08ec779fdd1917c3dc27e0c7af5a0e2ce258b64deda4820"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/config/ollama_config.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 522,
+  "sha256": "ddf98d149c2fe42c24502e486fb69b46b80ddf2da0f00ecdb597f5de2f4bf769"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/config/prompts/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 58,
+  "sha256": "b79e7dece2baa7d52f3601a87f76b8c5096d5dfb6460c1cf90076fa8de62f523"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/config/prompts/copilot_prompts.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 681,
+  "sha256": "a1115da5ddff9fd5fc7cc10d88192a0f61392643fafe2b9a7071a70a3a262255"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/config/prompts/gradio_prompts.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 40195,
+  "sha256": "49743ea2b92839d3763dacba07986b67a0bf12c4e4a858908ece73321ec84c19"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/debug_espaces.sh": {
+  "zone": "06-mcp-one4all",
+  "bytes": 5192,
+  "sha256": "b259a1b414a459e30c15b8fd5c2c7df3414d39b192c61285db4beb5ef1eb70b4"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/docs/CORRECTIONS.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 9705,
+  "sha256": "80226505b24e8c79de3f2fade9d6b97eccf58184fd3e48d669c6fd6264db8293"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/docs/OUTIL_PARSE_URL.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 12676,
+  "sha256": "2b375e64dcbe8d1142fd60eaef111aed146f0f869459d1890eca4ba1a0b7e8ef"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/docs/RECHERCHE_ESPACES.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 9376,
+  "sha256": "290c78e666a5c4d63b61759d39ad6e5b2f9032a47cae6026f5bf349b6962059c"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/auth_retry.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 5448,
+  "sha256": "5b335ef7b2ca6c3e62921c4c3f1a2a727754dc703c8849a40107f41a8399cb5d"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/confluence_mcp_server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 46602,
+  "sha256": "cb44e7900d58a26b22a479a3cd2b1ecce297156be490fc83c46b0302e65ca52b"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/confluence_media_tools.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 15027,
+  "sha256": "7f6759afc6eafbb219241dcef9496d5499804957d03f8907f4033b01d72970a0"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/jira_mcp_server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 18684,
+  "sha256": "0c5a123d11a92f9a8c593eed08085f53cf2789abf76f67ef2173cd31a3edfc71"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 284,
+  "sha256": "9819d1916d0f4523c44d920656f3dce93d20e02a2228879d828e893addf143f4"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/AGENT_LOCAL.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 7581,
+  "sha256": "63be9bcafdc6b3e42322f20b38f1add4ada717c5edcec23a400e30849e922321"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/GRADIO.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 5574,
+  "sha256": "24f6f924afbad0e1684f2cc7e546db27617ca4ffc8f43300c5dec0593c737d64"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/WARNINGS.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 3181,
+  "sha256": "ceb5df0a1ad8e95f4c9d6806d570e2539acbf9d04a4229f2c2564f452da848d8"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/confluence_http_server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 31309,
+  "sha256": "95527aa97fee9f1bde9c3310f73a158fdd75c9d11aa2e052bb23822ed9654c99"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/copilot_local_agent.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 13917,
+  "sha256": "702a8ff88bcbb419aba7cf5f3895ef48093dde14be0435baa59a4db3b6526853"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/core/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 668,
+  "sha256": "19fe2185f65856cd5ee80eda1cd5989a11e149141031f486659b12045f241558"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/core/agents/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/core/config/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/core/config/settings.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 9554,
+  "sha256": "686b1284583a289580992150eeaf847e1ce98b118644b0641a640cb324aa25e1"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/core/mcp/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/core/mcp/mcp_client.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 11511,
+  "sha256": "81485448766f78b48560d5aa2626ea9b797b5c6013e00966380faa6cd01ea377"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/core/prompts/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/core/utils/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/core/utils/url_parser.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 4288,
+  "sha256": "b8dc0155c51931988e7d4a28e9af6204258902f2cf3addab2c69c68b92bbeb91"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/deps/req_python_deps.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 429,
+  "sha256": "6f89dd0091cc621e56365c6f874ecedac2968c4714cea77471e7c07f962b3ee6"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/deps/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 2165,
+  "sha256": "4e8d972d8a889a36a8c0c30a6999b59df79bda809bfcd9bb11ac1dc9bcabcd3a"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/python_prg/gradio_unified_agent.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 92714,
+  "sha256": "7666406ff496a5de1c03dcdf8ddaad07eea6ed6cf104df64336f94617d1a1dae"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/COMMANDES.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 4165,
+  "sha256": "848a27711f1c62d62d7c3f924a86ad0ef6126e087cf5858854e428b569d4b727"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/COPILOT.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 4573,
+  "sha256": "85d5986a4c6d5747b7e414cb3168063b2c1f8029d520f45277afeaeb5216fb9c"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/COPILOT_WRAPPER_GUIDE.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 4396,
+  "sha256": "2a456c7adb82a0c6906af0a456de767377a09eea7fb02fb2af14fedf1aec1aaa"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/INSTALL.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 5686,
+  "sha256": "6f447526dcaf7d6f9253fc2a3f642713bbbaf0cd3d05b56ec8a15ef17ba7f35f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/OLLAMA.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 4734,
+  "sha256": "2908810b55eda01a2cd99aa7facfb9e295e33613ca0452a28019ded9123911d6"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/QUICKSTART.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 3099,
+  "sha256": "18694510b862056ef6a217df20bcd5051b5d5ef7083541ce463816f0f8fa1369"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/RUN.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 6022,
+  "sha256": "21557892403469c1564ceb583d80f41305ebcfb165a8df927504807e15893fc3"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/linux/activate.sh": {
+  "zone": "06-mcp-one4all",
+  "bytes": 96,
+  "sha256": "8903a3157d2774195db20b78f3052d4cc398d5c8de2b2ebe45bcd97d68513398"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/linux/copilot_local.sh": {
+  "zone": "06-mcp-one4all",
+  "bytes": 3221,
+  "sha256": "dd92b4f6ec4f4917aeb6948fa25efba909538d3d181e67951237941b7a7bc08b"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/linux/mcp_cli.sh": {
+  "zone": "06-mcp-one4all",
+  "bytes": 11183,
+  "sha256": "9aeb52fdef275240b911fef2dd8ec76e8ba0de112922420bee74ac9058ec68a9"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/linux/ollama.sh": {
+  "zone": "06-mcp-one4all",
+  "bytes": 12284,
+  "sha256": "e03fc76ba4a560332877745b76ee2fdc70df8a51bad0b2c6e582e3ef042c71bb"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/linux/run.sh": {
+  "zone": "06-mcp-one4all",
+  "bytes": 16599,
+  "sha256": "ef7fc02b639f6f9006a50a272bc4b2abe1f506a1094326329beb80cb49b2934f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/linux/setup.sh": {
+  "zone": "06-mcp-one4all",
+  "bytes": 22578,
+  "sha256": "e2ec8171fbf090bd428e576ea8d3087d7a1cff0efe6fa90288c789a3bcbc5db8"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/mcp_cli.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 11673,
+  "sha256": "81663eaa4ca86168f27ba082e3d99b9ebcbfe6206b600d688b979111aa38e53a"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/windows/activate.bat": {
+  "zone": "06-mcp-one4all",
+  "bytes": 506,
+  "sha256": "b77d71b594ca97aed0f68036122bac7751288e836dee64ce454823c061c74dac"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/windows/mcp_cli.bat": {
+  "zone": "06-mcp-one4all",
+  "bytes": 509,
+  "sha256": "5307557b3241b5fd125bc039547d0d217c1992bdc71dbdfc3df743fb3d104da9"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/windows/mcp_cli.ps1": {
+  "zone": "06-mcp-one4all",
+  "bytes": 16273,
+  "sha256": "8d4756b8791e71f874a6cf80037f9db79a4e821c94526f2540e41477d5e00226"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/windows/run.bat": {
+  "zone": "06-mcp-one4all",
+  "bytes": 508,
+  "sha256": "75059a838929c4da36a5571e0dd1abfdd70a7b2720e85d2e92e14a5afdf17883"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/windows/run.ps1": {
+  "zone": "06-mcp-one4all",
+  "bytes": 28128,
+  "sha256": "fec41a0c9fe8dabe17ec6fa6088ac90a2973112543543848a15efc3ab1fe16cc"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/windows/setup.bat": {
+  "zone": "06-mcp-one4all",
+  "bytes": 1371,
+  "sha256": "f7fe3412e08a8d3dfa0dc3f78dcace9e48ba53903156a62cd40449d83a10e201"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/setup_os/windows/setup.ps1": {
+  "zone": "06-mcp-one4all",
+  "bytes": 39045,
+  "sha256": "07b9aa3e0ebbdebc60949a76a3b4d2ee01da46b666d7de9415a8acc7b0ce7f91"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-slack/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 135,
+  "sha256": "cd8b70a97ac895e57f81aaacc5f596e71735c3b12c416e79aca444e1ef1b042f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-slack/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 13,
+  "sha256": "9175a137b2112291cacbfa897f69acc983870aa79bb85c058a900211a3a2ad5f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-slack/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 3153,
+  "sha256": "c96d2d6f2a353475a4231649285f56a7afc0b36ce5ccb0a0491b8b8c45f5a2b1"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-sql/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 133,
+  "sha256": "bedd3b6d66089c4e2dd3fd2a305e6db4bdc66826a7c286b4eef5964841854ba1"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-sql/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 28,
+  "sha256": "57918a9689741e7c262d668b1e01d0aad6840d96f53f1fb9987414bbc4f1268a"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-sql/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 5315,
+  "sha256": "94377d3bff993de61622ee099eed184260508fb1b26e0197e65af7dcda5df27b"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-ssh/.gitignore": {
+  "zone": "06-mcp-one4all",
+  "bytes": 72,
+  "sha256": "f1bacd5054dbb815f226569ece2ee4ba04b6ac634a17f0e319af9cced4b52532"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-ssh/config/ssh-config.example.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 229,
+  "sha256": "6fa210ba64952296ce738bc50f35b0efefe469b33aecd65fb5a0f40e4967ffdb"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-ssh/dialogs.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 8664,
+  "sha256": "af1f9fff08e69fb07d393b94dd783d7d3f66d66fe7f0690a3ae4df5b7c8dfb4f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-ssh/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 133,
+  "sha256": "5e2a8781fb49059ebb8059ff0e2a13b16ca1411dba0828fb1611950f0e992efa"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-ssh/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 34,
+  "sha256": "297d6b507b5c0bb5be7df0ee57d2a3f0c3674e5285c5d9449fe68fae2bfacae5"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-ssh/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 27004,
+  "sha256": "20d8deb907c5a393090f08808d532111da66541f6a76573e906d529219282c15"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/config/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/config/settings.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 2469,
+  "sha256": "b4ac315e10bbdbbfd02c645fdb2aa307063572f0d1dd28adf2a1a13133e8bba9"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/core/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/core/orchestrator.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 6782,
+  "sha256": "1651a33bf572d0419f25ea9ddb81af8476fa5fcffdf50b71e520fde36a215ffb"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/core/registry.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 12268,
+  "sha256": "26a83d9c843935645a7a9a45e6b1439b7becac65dfeee5268d08ee778b8b85b6"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/main.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 7557,
+  "sha256": "7fdfa4326f903f11320421180f9977be7858a09ca06e1d7aa8e669b618253b7e"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 205,
+  "sha256": "39a9cbea2a50b7b06c9347d8b486df7bbe3420217f59cb294719c9c9bcfc02da"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/mcp_server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 5245,
+  "sha256": "1130d01aed7b9a5a5b45680f814ca718720b899b84999ca36c10eea5572e3393"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 438,
+  "sha256": "b1bf8b903e6dc87c69ea698bc6842d75c2e51328778e60385256f95f1e60828b"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/tools/__init__.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/tools/rag_tools.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 10342,
+  "sha256": "0c03c886b57f075a721c2fd3cd1cc0ede38e0eddfcef5cc4c3ef84d99163b423"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/requirements-fastmcp3.lock.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 2275,
+  "sha256": "cf0a17e2ac907608722bc84ed5db3ca005ebadd2e207ff25d0a0a8f5e4b7aa51"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/requirements-fastmcp4.lock.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 2292,
+  "sha256": "266d53b9371403f8b7d6b93eac468276713dee5c97193a5b00fc5fd020164ab1"
+ },
+ "mcp-one4all/DOCUMENTATION.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 12740,
+  "sha256": "3a61918208754cd941fd735a5b94c86cba6e7a4e43c9a57851f001f989029f0d"
+ },
+ "mcp-one4all/gateway/README.md": {
+  "zone": "06-mcp-one4all",
+  "bytes": 3353,
+  "sha256": "d748bcfc40f28c1861bd0815056bfb92edeff16bc7919d0177429b08e25ebd29"
+ },
+ "mcp-one4all/gateway/check_failures.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 9541,
+  "sha256": "042f8060282c90a86e9aed033530863b0877d51be9cd727bc89a19698a3a615e"
+ },
+ "mcp-one4all/gateway/check_protocol.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 3589,
+  "sha256": "38df8267d6f570ac1adfe318e2caa9a0a5cd678403f54d929af733b254d052f0"
+ },
+ "mcp-one4all/gateway/check_windows_compat.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 12673,
+  "sha256": "5717611081050d24b9f39ccac1616771d38d91db0dca04f1f69ee7bfa62187c3"
+ },
+ "mcp-one4all/gateway/child_sleep.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 8676,
+  "sha256": "8d0583e048ae9aa8f13e405c74d9fe562ec6d1bb31f37e9dc3ed8539a8f7d480"
+ },
+ "mcp-one4all/gateway/exposure.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 342,
+  "sha256": "28ca23510a3014e3026230d1512f43034d5ee70edd82bdc8a58fc0af83e126db"
+ },
+ "mcp-one4all/gateway/exposure_ctl.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 18141,
+  "sha256": "5b7a99b82e329e51534b1e12587df99997ea08e33a60340d7a37654d3494428d"
+ },
+ "mcp-one4all/gateway/exposure_gate.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 9202,
+  "sha256": "2844b853f540842a008831cfaf2c9d19f994c0e32c7a3ac9681137cc6d8064f5"
+ },
+ "mcp-one4all/gateway/gateway_server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 31017,
+  "sha256": "7d6089fbeaeb827ff15c14caf610413b0493846f3a5839d044ebc38e641e5241"
+ },
+ "mcp-one4all/gateway/injection_guard.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 8163,
+  "sha256": "f116bffc33ad33d9faa1f14b7dc9593e9b49eb16a43869984f7ec4c51711f5a6"
+ },
+ "mcp-one4all/gateway/install_all.ps1": {
+  "zone": "06-mcp-one4all",
+  "bytes": 2318,
+  "sha256": "d5c67c675144804e246f270aca440505cb74d8f446f615da025d46db9d5d6a94"
+ },
+ "mcp-one4all/gateway/install_all.sh": {
+  "zone": "06-mcp-one4all",
+  "bytes": 1912,
+  "sha256": "a1d3bda74ccf858fae3cd3d7fbca72dbf800cef4d425d85cfb13f463d5707df4"
+ },
+ "mcp-one4all/gateway/install_config.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 4084,
+  "sha256": "6ccbcdb92620788bd2c24e9011a26e582569ca1864612b5f1fb27f1a2120e05b"
+ },
+ "mcp-one4all/gateway/launcher_source.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 2935,
+  "sha256": "ed9bed187ab4b16dcadfa2d7548d2801e9c9d63f7585b2908cfdcb52fe4b4496"
+ },
+ "mcp-one4all/gateway/onboarding.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 10216,
+  "sha256": "a4eac17a43a25e754ec60ccc460aa43b926043345362904519449848130dd95e"
+ },
+ "mcp-one4all/gateway/relocate_venv.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 5005,
+  "sha256": "df8c404577607964c27849897f4c6b9b67838bee7497994e72394d93c50e9f4b"
+ }
+}

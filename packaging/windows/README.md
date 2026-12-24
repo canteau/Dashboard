@@ -1,0 +1,52 @@
+# MSI Windows du Dashboard
+
+Préparé sous Linux, **non testé sous Windows** : à construire et valider sur une machine Windows x64.
+
+## Construire depuis Linux (Docker, rien à installer sur la machine)
+
+```bash
+docker build -t dashboard-build .          # image de construction (~420 Mo : Node 20, wixl, Python, rsync, dpkg)
+docker run --rm -v "$PWD:/src" --user "$(id -u):$(id -g)" dashboard-build msi --bump patch   # → dist-msi/Dashboard-<version>-x64.msi
+docker run --rm -v "$PWD:/src" --user "$(id -u):$(id -g)" dashboard-build deb --bump patch   # → dist-deb/ (frontend/node_modules déjà installé)
+```
+
+Le MSI est construit par **wixl** (msitools) car WiX v4 refuse de tourner sous Linux (testé : il échoue sans message). Le conteneur télécharge
+les dépendances du front et le binaire **Electron pour Windows** dans un dossier temporaire (`frontend/node_modules` Linux n'est jamais touché).
+`dashboard.wixl.wxs` (schéma WiX v3 reconnu par wixl) remplace `dashboard.wxs` : même installation par utilisateur et mêmes raccourcis, mais
+**sans nettoyage des venv à la désinstallation** (limite de wixl) et sans validation ICE. C'est un paquet MSI 64 bits qui installe l'application x64
+(sans conséquence : tout va dans `%LOCALAPPDATA%`). **Non testé sous Windows** : à installer sur une machine Windows avant diffusion.
+
+## Construire sous Windows (WiX v4, dossier du projet)
+
+```powershell
+winget install OpenJS.NodeJS.LTS Microsoft.DotNet.SDK.8
+dotnet tool install --global wix
+wix extension add --global WixToolset.Util.wixext
+.\packaging\windows\build-msi.ps1 -Bump patch      # → dist-msi\Dashboard-<version>-x64.msi
+```
+
+Options : `-Version X.Y.Z`, `-NoBuild` (réutilise `frontend\dist`). Avant : `cd frontend; npm ci` **sous Windows**
+(il faut `electron.exe` et le binaire `node-pty` Windows ; ne copie pas un `node_modules` venant de Linux).
+
+## Ce que fait l'installation
+
+- **Par utilisateur**, sans droits administrateur : `%LOCALAPPDATA%\Programs\Dashboard` (l'application y écrit ses données).
+- Raccourcis **Menu Démarrer** et **Bureau** (icône `dashboard.ico`) → `dashboard.cmd`.
+- **Python embarqué** : le MSI livre Python 3.12.8 (embeddable python.org, SHA-256 vérifié, `python312._pth` retiré) + pip dans
+  `python\` ; les venv (`gateway\.venv`, `mcp-one4all\Add-on-Mcp-Rag\.venv`) sont fabriqués APRÈS l'installation par `first-run.ps1` (copie du runtime dans `.venv\Scripts`, marqueur `.embedded`).
+  Aucun Python système requis. Le module `venv` n'existe pas dans l'embeddable : un « venv propre » d'un MCP ajouté clone ce Python (`_clone_embedded`).
+- **Premier lancement** (`first-run.ps1`, console visible) : installe les dépendances dans les 2 environnements avec ce Python
+  (llama-cpp-python en roue CPU précompilée ; connexion Internet requise), télécharge le modèle 1.5B, pose `.setup-done`.
+- **Désinstallation** : supprime l'application et les deux venv ; **garde** `gateway\data` (tuiles, coffre, comptes) et `gateway\models`.
+- Mise à jour : installer un MSI de version supérieure (`MajorUpgrade`).
+
+## Contenu et garde-fous
+
+Identique au `.deb` : jamais `gateway\data`, modèles, venv, configs MCP réelles, skills générés, MCP ajoutés par l'utilisateur
+(`build-msi.ps1` échoue si l'un d'eux se retrouve dans le dossier préparé). Pas de SmartScreen « éditeur vérifié » sans signature :
+signer le MSI avec `signtool` si besoin.
+
+## Fichiers
+
+`build-msi.ps1` (préparation + `wix build`), `dashboard.wxs` (définition WiX v4), `dashboard.cmd` (lanceur), `first-run.ps1`
+(installation des dépendances), `dashboard.ico` (générée depuis `packaging/debian/dashboard.svg`).

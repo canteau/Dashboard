@@ -1,0 +1,3 @@
+[console_scripts]
+mcp-desktop-control = mcp_desktop_control.server:main
+mcp-vision-agent = mcp_desktop_control.vision_agent:main

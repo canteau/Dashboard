@@ -1,0 +1,7 @@
+{
+  "base_url": "https://confluence.example.com",
+  "email": "prenom.nom@example.com",
+  "api_token": "",
+  "default_limit": 25,
+  "mcp_port": 8101
+}

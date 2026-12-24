@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "outlook": {
+      "command": "python3",
+      "args": ["server.py"],
+      "cwd": ".",
+      "env": {}
+    }
+  }
+}

@@ -1,0 +1,85 @@
+#!/bin/bash
+# Installation complète du Dashboard : environnements Python (Gateway + MCP), compilation de llama-cpp-python,
+# modèle LLM local Qwen 2.5 1.5B, droits. Rejouable (mise à jour, `dpkg --configure -a` après un échec réseau).
+#   DASHBOARD_SKIP_MODEL=1    ne télécharge pas le modèle (LLM distant seul)
+#   DASHBOARD_DIR=...         dossier d'installation (tests ; défaut /opt/dashboard)
+set -e
+[ "$1" = "configure" ] || exit 0
+DIR="${DASHBOARD_DIR:-/opt/dashboard}"
+say() { printf '\n[dashboard] %s\n' "$*"; }
+
+# Propriétaire : l'application écrit ses données (tuiles, coffre, réglages, skills générés, modèles) dans son dossier.
+owner=""
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && id "$SUDO_USER" >/dev/null 2>&1; then owner=$SUDO_USER
+elif [ -n "${PKEXEC_UID:-}" ]; then owner=$(getent passwd "$PKEXEC_UID" | cut -d: -f1)
+else owner=$(getent passwd | awk -F: '$3>=1000 && $3<60000 {print $1; exit}'); fi
+
+PY=""
+for c in python3.13 python3.12 python3.11 python3.10 python3; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(sys.version_info < (3,10))' 2>/dev/null; then PY=$c; break; fi
+done
+[ -n "$PY" ] || { echo "Python >= 3.10 introuvable" >&2; exit 1; }
+
+say "1/4 Gateway : environnement Python et dépendances (compilation de llama-cpp-python : quelques minutes)"
+[ -x "$DIR/gateway/.venv/bin/python" ] || "$PY" -m venv "$DIR/gateway/.venv"
+"$DIR/gateway/.venv/bin/pip" install --disable-pip-version-check -q -r "$DIR/gateway/requirements.txt"
+
+# Accélération GPU : Vulkan couvre NVIDIA, AMD et Intel avec un seul build (CPU/GPU basculé dans le menu LLM). Tenté seulement si les outils sont là ; sinon le build CPU reste.
+# DASHBOARD_VULKAN=0 l'évite.
+if [ "${DASHBOARD_VULKAN:-auto}" != "0" ] && command -v glslc >/dev/null 2>&1 && [ -e /usr/include/vulkan/vulkan.h ]; then
+  say "   GPU détecté côté outils (Vulkan) : compilation de llama.cpp avec Vulkan"
+  if ! CMAKE_ARGS="-DGGML_VULKAN=on" "$DIR/gateway/.venv/bin/python" -m pip install --disable-pip-version-check -q --force-reinstall --no-cache-dir --no-deps llama-cpp-python; then
+    say "   compilation Vulkan échouée : retour au build CPU"
+    "$DIR/gateway/.venv/bin/python" -m pip install --disable-pip-version-check -q --force-reinstall --no-cache-dir --no-deps llama-cpp-python
+  fi
+fi
+
+say "2/4 MCP (mcp-one4all) : environnement Python et dépendances"
+ADDON="$DIR/mcp-one4all/Add-on-Mcp-Rag"
+[ -x "$ADDON/.venv/bin/python3" ] || "$PY" -m venv "$ADDON/.venv"
+"$ADDON/.venv/bin/pip" install --disable-pip-version-check -q -r "$ADDON/requirements-fastmcp4.lock.txt"
+
+mkdir -p "$DIR/gateway/data" "$DIR/gateway/models"
+# LLM local par défaut : le 1.5B (sans écraser un réglage existant)
+if [ ! -f "$DIR/gateway/data/llm.json" ]; then
+  (umask 077; printf '{\n  "provider": "local",\n  "local_model": "1.5b"\n}\n' > "$DIR/gateway/data/llm.json")
+fi
+
+if [ "${DASHBOARD_SKIP_MODEL:-0}" = 1 ]; then
+  say "3/4 Modèle LLM : ignoré (DASHBOARD_SKIP_MODEL=1) — à télécharger depuis le menu LLM"
+else
+  say "3/4 Modèle LLM local Qwen 2.5 1.5B (~1,1 Go)"
+  (cd "$DIR/gateway" && "$DIR/gateway/.venv/bin/python" download_model.py 1.5b)
+fi
+
+say "4/4 Droits et intégration au bureau"
+if [ "$(id -u)" = 0 ]; then
+  if [ -n "$owner" ]; then
+    chown -R "$owner:$(id -gn "$owner")" "$DIR"
+    echo "  dossier de données donné à : $owner"
+  else
+    echo "  aucun compte utilisateur trouvé : $DIR reste à root (chown -R <compte> $DIR avant le premier lancement)"
+  fi
+  SB="$DIR/frontend/node_modules/electron/dist/chrome-sandbox"
+  if [ -f "$SB" ]; then chown root:root "$SB"; chmod 4755 "$SB"; fi
+  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
+  command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t /usr/share/icons/hicolor 2>/dev/null || true
+  # Icône sur le bureau de l'utilisateur (copie du lanceur ; DASHBOARD_NO_DESKTOP_ICON=1 pour ne pas la créer)
+  if [ -n "$owner" ] && [ "${DASHBOARD_NO_DESKTOP_ICON:-0}" != 1 ]; then
+    home=$(getent passwd "$owner" | cut -d: -f6)
+    desk=""
+    [ -r "$home/.config/user-dirs.dirs" ] && desk=$(. "$home/.config/user-dirs.dirs" 2>/dev/null; printf '%s' "${XDG_DESKTOP_DIR:-}")
+    desk=${desk//\$HOME/$home}
+    [ -n "$desk" ] || desk="$home/Desktop"
+    if [ -d "$desk" ]; then
+      f="$desk/dashboard.desktop"
+      sed 's|^Icon=.*|Icon=/usr/share/icons/hicolor/scalable/apps/dashboard.svg|' /usr/share/applications/dashboard.desktop > "$f"
+      chown "$owner:$(id -gn "$owner")" "$f"; chmod 755 "$f"
+      # GNOME : « autoriser le lancement » (sinon l'icône reste grise) ; sans session graphique, la commande échoue sans gravité
+      command -v gio >/dev/null 2>&1 && runuser -u "$owner" -- gio set "$f" metadata::trusted true >/dev/null 2>&1 || true
+      echo "  icône du bureau : $f"
+    fi
+  fi
+fi
+say "Installé : lance « dashboard » (ou le menu Applications)."
+exit 0

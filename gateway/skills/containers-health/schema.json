@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "subject", "priority", "summary"],
+        "properties": {
+          "id": {"type": "string"},
+          "subject": {"type": "string"},
+          "priority": {"enum": ["high", "medium", "low"]},
+          "summary": {"type": "string"}
+        }
+      }
+    }
+  }
+}

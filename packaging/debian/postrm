@@ -1,0 +1,27 @@
+#!/bin/bash
+# remove : supprime les environnements recréables (venv) mais GARDE les données et les modèles.
+# purge  : supprime tout, y compris tuiles, coffre chiffré, comptes mail et modèles.
+set -e
+DIR="${DASHBOARD_DIR:-/opt/dashboard}"
+case "$1" in
+  remove)
+    rm -rf "$DIR/gateway/.venv" "$DIR/mcp-one4all/Add-on-Mcp-Rag/.venv"
+    find "$DIR" -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
+    echo "[dashboard] données conservées dans $DIR/gateway/data (apt purge dashboard pour tout effacer)" ;;
+  purge)
+    rm -rf "$DIR" ;;
+esac
+case "$1" in remove|purge)
+# retire l'icône déposée sur le bureau à l'installation (si c'est bien notre lanceur)
+for home in /home/*; do
+  [ -d "$home" ] || continue
+  desk=""
+  [ -r "$home/.config/user-dirs.dirs" ] && desk=$(. "$home/.config/user-dirs.dirs" 2>/dev/null; printf '%s' "${XDG_DESKTOP_DIR:-}")
+  desk=${desk//\$HOME/$home}
+  for d in "$desk" "$home/Desktop" "$home/Bureau"; do
+    [ -n "$d" ] && [ -f "$d/dashboard.desktop" ] && grep -q '^Exec=dashboard' "$d/dashboard.desktop" 2>/dev/null && rm -f "$d/dashboard.desktop"
+  done
+done
+esac
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
+exit 0

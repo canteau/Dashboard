@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "multi-rag_dynamique": {
+      "command": "python3",
+      "args": [
+        "mcp_server.py"
+      ],
+      "cwd": ".",
+      "env": {}
+    }
+  },
+  "_generated_by": "onboarding.py"
+}

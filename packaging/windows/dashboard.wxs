@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MSI du Dashboard (WiX Toolset v4+). Construit par packaging/windows/build-msi.ps1, qui fournit :
+    -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>
+  Installation PAR UTILISATEUR dans %LOCALAPPDATA%\Programs\Dashboard : l'application ecrit ses donnees (tuiles, coffre,
+  reglages, modeles) dans son propre dossier, il doit donc etre modifiable sans droits administrateur.
+  Les environnements Python et le modele LLM sont crees au premier lancement par first-run.ps1 (voir dashboard.cmd).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="Dashboard" Manufacturer="Dashboard" Version="$(Version)" UpgradeCode="aa11bc25-97c7-4883-9670-7b30bfb760a4"
+           Scope="perUser" Language="1036" Codepage="1252" InstallerVersion="500">
+    <SummaryInformation Description="Dashboard - tableau de bord modulaire (skills, MCP, LLM local)" />
+    <MajorUpgrade DowngradeErrorMessage="Une version plus recente du Dashboard est deja installee." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="AppIcon" SourceFile="$(IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Dashboard" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppMenuFolder" Name="Dashboard" />
+    </StandardDirectory>
+
+    <!-- Chemins des environnements Python, relus a la desinstallation pour les supprimer (les donnees et le modele sont GARDES) -->
+    <Property Id="GWVENV"><RegistrySearch Id="RsGwVenv" Root="HKCU" Key="Software\Dashboard" Name="GatewayVenv" Type="raw" /></Property>
+    <Property Id="MCPVENV"><RegistrySearch Id="RsMcpVenv" Root="HKCU" Key="Software\Dashboard" Name="McpVenv" Type="raw" /></Property>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(StageDir)\**" />
+    </ComponentGroup>
+
+    <ComponentGroup Id="Integration">
+      <Component Id="Shortcuts" Directory="AppMenuFolder" Guid="*">
+        <Shortcut Id="MenuShortcut" Name="Dashboard" Description="Tableau de bord modulaire (skills, MCP, LLM local)"
+                  Target="[INSTALLFOLDER]dashboard.cmd" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Dashboard" Description="Tableau de bord modulaire (skills, MCP, LLM local)"
+                  Target="[INSTALLFOLDER]dashboard.cmd" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <RemoveFolder Id="RmAppMenu" Directory="AppMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Cleanup" Directory="INSTALLFOLDER" Guid="*">
+        <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="GatewayVenv" Type="string" Value="[INSTALLFOLDER]gateway\.venv" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="McpVenv" Type="string" Value="[INSTALLFOLDER]mcp-one4all\Add-on-Mcp-Rag\.venv" />
+        <util:RemoveFolderEx On="uninstall" Property="GWVENV" />
+        <util:RemoveFolderEx On="uninstall" Property="MCPVENV" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main" Title="Dashboard" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentGroupRef Id="Integration" />
+    </Feature>
+  </Package>
+</Wix>

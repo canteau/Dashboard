@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "McpUI": {
+      "command": "python3",
+      "args": [
+        "src/mcp_desktop_control/server.py"
+      ],
+      "cwd": ".",
+      "env": {}
+    }
+  },
+  "_generated_by": "onboarding.py"
+}

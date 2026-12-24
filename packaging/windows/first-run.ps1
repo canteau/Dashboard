@@ -1,0 +1,110 @@
+# Premier lancement du Dashboard sous Windows (equivalent du postinst Linux) : dependances des 2 environnements Python
+# (interpreteur EMBARQUE par le MSI dans gateway\.venv et mcp-one4all\Add-on-Mcp-Rag\.venv), modele LLM local 1.5B. Rejouable : ne refait que ce qui manque ; refait les dependances si VERSION change.
+#   $env:DASHBOARD_SKIP_MODEL = "1"   ne telecharge pas le modele (LLM distant seul)
+#   $env:DASHBOARD_VULKAN = "0|1"     Vulkan (GPU NVIDIA/AMD/Intel) : par defaut tente la compilation si un GPU est detecte (SDK Vulkan, CMake et Build Tools C++ installes par winget apres accord de l'utilisateur, sinon CPU) ; 0 = jamais, 1 = force
+param([Parameter(Mandatory = $true)][string]$Dir)
+$ErrorActionPreference = "Stop"
+function Say($m) { Write-Host "[dashboard] $m" }
+
+$gw = Join-Path $Dir "gateway"; $addon = Join-Path $Dir "mcp-one4all\Add-on-Mcp-Rag"
+$gwPy = Join-Path $gw ".venv\Scripts\python.exe"; $mcpPy = Join-Path $addon ".venv\Scripts\python.exe"
+$modelDir = Join-Path $gw "models"; $marker = Join-Path $Dir ".setup-done"
+$version = (Get-Content (Join-Path $Dir "VERSION") -ErrorAction SilentlyContinue | Select-Object -First 1)
+$done = (Test-Path $marker) -and ((Get-Content $marker -ErrorAction SilentlyContinue | Select-Object -First 1) -eq $version)
+$haveModel = (Get-ChildItem $modelDir -Filter *.gguf -ErrorAction SilentlyContinue | Select-Object -First 1) -ne $null
+if ($done -and (Test-Path $gwPy) -and (Test-Path $mcpPy) -and ($haveModel -or $env:DASHBOARD_SKIP_MODEL -eq "1")) { exit 0 }
+
+# Python embarque : le MSI livre le runtime (python\, avec pip) ; les « venv » sont fabriques ICI, apres l'installation (copie du runtime + marqueur .embedded).
+$runtime = Join-Path $Dir "python"
+foreach ($v in @(@($gwPy, (Join-Path $gw ".venv")), @($mcpPy, (Join-Path $addon ".venv")))) {
+  if (-not (Test-Path $v[0])) {
+    if (-not (Test-Path (Join-Path $runtime "python.exe"))) { Write-Host "Python embarque introuvable : $runtime (installation endommagee : reinstalle le MSI)" -ForegroundColor Red; exit 1 }
+    Say "Creation de l'environnement Python : $($v[1])"
+    New-Item -ItemType Directory -Force (Join-Path $v[1] "Scripts") | Out-Null
+    Copy-Item (Join-Path $runtime "*") (Join-Path $v[1] "Scripts") -Recurse -Force
+    New-Item -ItemType File -Force (Join-Path $v[1] ".embedded") | Out-Null
+  }
+}
+# Le Python embarque n'a ni setuptools ni wheel : sans eux, un paquet livre en sources seules (ex. MouseInfo) echoue avec « BackendUnavailable: Cannot import 'setuptools.build_meta' ».
+function Add-BuildTools($py) {
+  & $py -m pip install --disable-pip-version-check -q setuptools wheel
+  if ($LASTEXITCODE -ne 0) { throw "pip : setuptools/wheel" }
+}
+function Test-Imports($py, [string]$mods) { & $py -c "import $mods" 2>$null; return ($LASTEXITCODE -eq 0) }
+$forceDeps = -not $done
+
+Say "1/3 Gateway : dependances Python (llama-cpp-python : roues precompilees CPU ; quelques minutes, connexion Internet requise)"
+if ($forceDeps -or -not (Test-Imports $gwPy "mcp, httpx, jsonschema, llama_cpp, psutil, cryptography")) {
+  Add-BuildTools $gwPy
+  & $gwPy -m pip install --disable-pip-version-check -q --no-build-isolation --prefer-binary --extra-index-url "https://abetlen.github.io/llama-cpp-python/whl/cpu" -r (Join-Path $gw "requirements.txt")
+  if ($LASTEXITCODE -ne 0) { throw "pip : dependances de la Gateway" }
+} else { Say "   deja installees" }
+
+# GPU : Vulkan couvre NVIDIA, AMD et Intel avec un seul build. Tente la compilation si un GPU est detecte et que les outils sont la ; DASHBOARD_VULKAN=0 l'evite, =1 la force.
+$gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "NVIDIA|AMD|Radeon|Intel|Arc|Iris|UHD" -and $_.Name -notmatch "Basic|Remote|Virtual" })
+$wantVk = ($env:DASHBOARD_VULKAN -eq "1") -or ($env:DASHBOARD_VULKAN -ne "0" -and $gpus.Count -gt 0)
+if ($wantVk -and (Test-Imports $gwPy "llama_cpp") -and ((& $gwPy -c "import llama_cpp;print(int(llama_cpp.llama_supports_gpu_offload()))" 2>$null) -eq "1")) { $wantVk = $false }
+if ($wantVk) {
+  # Outils manquants : installes par winget (SDK Vulkan, CMake, Build Tools C++), puis variables relues depuis le registre.
+  function Refresh-Env {
+    $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+    $env:VULKAN_SDK = [Environment]::GetEnvironmentVariable("VULKAN_SDK", "Machine")
+  }
+  Refresh-Env
+  $hasBuild = (Test-Path "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe") -and (& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+  $missing = (-not $env:VULKAN_SDK -or -not (Get-Command cmake -ErrorAction SilentlyContinue) -or -not $hasBuild)
+  # Consentement demande AVANT l'interface (cette etape precede le demarrage d'Electron) ; refus = LLM sur CPU, sans rien telecharger. DASHBOARD_VULKAN=1 = accord d'avance.
+  $accept = $true
+  if ($missing -and $env:DASHBOARD_VULKAN -ne "1" -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Write-Host ""
+    Write-Host "GPU detecte : $(($gpus | ForEach-Object { $_.Name }) -join ', ')" -ForegroundColor Cyan
+    Write-Host "Pour accelerer le LLM avec ce GPU, il faut telecharger et installer (plusieurs Go, quelques minutes) : SDK Vulkan, CMake, Build Tools C++."
+    Write-Host "Sans eux, le Dashboard fonctionne normalement avec le processeur (plus lent)."
+    $accept = ((Read-Host "Telecharger et installer maintenant ? (o/N)") -match "^(o|oui|y|yes)$")
+    if (-not $accept) { Say "   refuse : LLM sur CPU (supprime .setup-done pour reproposer)" }
+  }
+  if ($accept -and (-not $env:VULKAN_SDK -or -not (Get-Command cmake -ErrorAction SilentlyContinue) -or -not $hasBuild) -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Say "   installation des outils Vulkan manquants via winget (SDK Vulkan, CMake, Build Tools C++)"
+    $wg = @("--silent", "--accept-package-agreements", "--accept-source-agreements")
+    if (-not $env:VULKAN_SDK) { winget install -e --id KhronosGroup.VulkanSDK @wg }
+    if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) { winget install -e --id Kitware.CMake @wg }
+    if (-not $hasBuild) { winget install -e --id Microsoft.VisualStudio.2022.BuildTools @wg --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended" }
+    Refresh-Env
+  }
+  if (-not $accept) { }
+  elseif (-not $env:VULKAN_SDK -or -not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+    Say "   GPU ($(($gpus | ForEach-Object { $_.Name }) -join ', ')) : outils Vulkan indisponibles (SDK Vulkan + CMake + Build Tools C++, winget requis) - LLM sur CPU. Installe-les puis supprime .setup-done pour activer le GPU."
+  } else {
+    Say "   GPU detecte : compilation de llama-cpp-python avec Vulkan (plusieurs minutes)"
+    $env:CMAKE_ARGS = "-DGGML_VULKAN=on"
+    & $gwPy -m pip install --disable-pip-version-check -q --force-reinstall --no-cache-dir --no-deps llama-cpp-python
+    $ok = ($LASTEXITCODE -eq 0) -and (Test-Imports $gwPy "llama_cpp")
+    Remove-Item Env:CMAKE_ARGS -ErrorAction SilentlyContinue
+    if ($ok) { Say "   llama.cpp avec Vulkan : active l'acceleration GPU dans le menu LLM" }
+    else {
+      Say "   compilation Vulkan echouee - retour a la roue CPU"
+      & $gwPy -m pip install --disable-pip-version-check -q --force-reinstall --no-deps --prefer-binary --extra-index-url "https://abetlen.github.io/llama-cpp-python/whl/cpu" llama-cpp-python
+    }
+  }
+}
+
+Say "2/3 MCP (mcp-one4all) : dependances Python"
+if ($forceDeps -or -not (Test-Imports $mcpPy "fastmcp")) {
+  Add-BuildTools $mcpPy
+  & $mcpPy -m pip install --disable-pip-version-check -q --no-build-isolation -r (Join-Path $addon "requirements-fastmcp4.lock.txt")
+  if ($LASTEXITCODE -ne 0) { throw "pip : dependances des MCP" }
+} else { Say "   deja installees" }
+
+New-Item -ItemType Directory -Force (Join-Path $gw "data"), $modelDir | Out-Null
+$llm = Join-Path $gw "data\llm.json"
+if (-not (Test-Path $llm)) { Set-Content $llm "{`n  `"provider`": `"local`",`n  `"local_model`": `"1.5b`"`n}`n" -Encoding ascii }
+
+if ($env:DASHBOARD_SKIP_MODEL -eq "1") { Say "3/3 Modele LLM : ignore (DASHBOARD_SKIP_MODEL=1) - a telecharger depuis le menu LLM" }
+elseif (-not $haveModel) {
+  Say "3/3 Modele LLM local Qwen 2.5 1.5B (~1,1 Go)"
+  Push-Location $gw; try { & $gwPy download_model.py 1.5b; if ($LASTEXITCODE -ne 0) { throw "telechargement du modele" } } finally { Pop-Location }
+} else { Say "3/3 Modele LLM : deja present" }
+
+Set-Content $marker $version -Encoding ascii
+Say "Installation terminee."
+exit 0

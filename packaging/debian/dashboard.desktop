@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Dashboard
+Comment=Tableau de bord modulaire (skills, MCP, LLM local)
+Exec=dashboard %U
+Icon=dashboard
+Terminal=false
+Categories=Utility;Development;
+StartupWMClass=Dashboard

@@ -1,0 +1,16 @@
+{
+  "servers": {
+    "confluence": {
+      "command": "python3",
+      "args": ["mcp/confluence_mcp_server.py"],
+      "cwd": ".",
+      "env": {}
+    },
+    "jira": {
+      "command": "python3",
+      "args": ["mcp/jira_mcp_server.py"],
+      "cwd": ".",
+      "env": {}
+    }
+  }
+}

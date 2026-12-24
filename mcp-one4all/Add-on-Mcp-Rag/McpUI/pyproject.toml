@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-desktop-control"
+version = "0.1.0"
+description = "MCP server to control mouse, keyboard and capture screen."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "fastmcp>=3.4",
+  "pyautogui>=0.9.54",
+  "mss>=10.1.0",
+  "pywinctl>=0.4.0",
+]
+
+[project.scripts]
+mcp-desktop-control = "mcp_desktop_control.server:main"
+mcp-vision-agent = "mcp_desktop_control.vision_agent:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

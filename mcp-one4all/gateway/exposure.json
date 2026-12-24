@@ -1,0 +1,12 @@
+{
+  "tool_search": "off",
+  "always_visible": [],
+  "disable_servers": [],
+  "disable_tools": [],
+  "ask_servers": ["ssh", "McpUI"],
+  "ask_tools": ["*delete*"],
+  "sleep_after_s": 60,
+  "sleep_exclude": ["ssh", "multi-rag_dynamique"],
+  "injection_guard": {"mode": "off", "trusted_servers": [], "extra_patterns": []},
+  "usage_log": false
+}

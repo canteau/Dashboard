@@ -1,0 +1,6 @@
+{
+  "server": "mail.example.com",
+  "primary_smtp_address": "prenom.nom@example.com",
+  "username": "DOMAINE\\\\utilisateur",
+  "default_target_folder": "Boite de reception"
+}

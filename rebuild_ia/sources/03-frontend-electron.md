@@ -1,0 +1,983 @@
+# Sources — 03-frontend-electron
+
+Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
+
+<!-- FILE: frontend/electron/i18n-main.cjs sha256=34b8caf0d8cf5a24553915789ab6177c0bef410d2e1297109f618f8b887fca63 -->
+```javascript
+// i18n du processus principal (menus, boîtes de dialogue). Même principe que src/i18n.jsx : la CLÉ est le texte français.
+// Langue par défaut : celle du système (français si elle commence par « fr », sinon anglais) ; setLang() la change à chaud
+// (appelé quand la page principale annonce la langue effective).
+const { app } = require("electron");
+
+const EN = {
+  // Menus
+  "Affichage": "View",
+  "Alignement": "Align tiles",
+  "Thème": "Theme",
+  "Sauvegarde": "Backup",
+  "Fond": "Background",
+  "LLM": "LLM",
+  "Aide": "Help",
+  "Didacticiel et informations": "Tutorial and information",
+  "Langue / Language": "Langue / Language",
+  "Automatique": "Automatic",
+  "Français": "Français",
+  "English": "English",
+  // Thèmes
+  "Liquid Glass (clair, verre dépoli)": "Liquid Glass (light, frosted glass)",
+  "Zenith (sombre, cartes plates)": "Zenith (dark, flat cards)",
+  "Lightning (fond vert-bleu, gros panneaux arrondis, menus bleu nuit)": "Lightning (teal-blue background, large rounded panels, midnight-blue menus)",
+  "Menthe (clair, panneaux plats, teal/indigo)": "Mint (light, flat panels, teal/indigo)",
+  "Braise (charbon, ambre/orange)": "Ember (charcoal, amber/orange)",
+  // Thème : options
+  "Ondulation d'arrière-plan (style PS3)": "Background waves (PS3 style)",
+  "Ondulation d'arrière-plan (style PS3) — indisponible en mode économique": "Background waves (PS3 style) — unavailable in economy mode",
+  "Fusion des menus (menu « + » en sections qui s'ouvrent)": "Merged menus (\"+\" menu as sections that open)",
+  "Ondulation PS3 indisponible": "PS3 waves unavailable",
+  "Le mode économique est activé : l'ondulation d'arrière-plan (style PS3) ne peut pas être activée.\n\nDésactive d'abord « Mode économique (moins de CPU / GPU) » dans le menu Thème.":
+    "Economy mode is on: the background waves (PS3 style) cannot be enabled.\n\nFirst turn off \"Economy mode (less CPU / GPU)\" in the Theme menu.",
+  "Mode économique (moins de CPU / GPU)": "Economy mode (less CPU / GPU)",
+  "Ondulation PS3 désactivée": "PS3 waves turned off",
+  "L'ondulation d'arrière-plan (style PS3) est incompatible avec le mode économique : elle a été désactivée. Elle ne pourra être réactivée qu'après avoir quitté le mode économique.":
+    "The background waves (PS3 style) are incompatible with economy mode: they have been turned off. They can only be turned back on after leaving economy mode.",
+  "Transparence des tuiles": "Tile transparency",
+  "Seuil de transparence": "Transparency level",
+  "{l} %": "{l} %",
+  "{l} % (peu transparent)": "{l} % (slightly transparent)",
+  "{l} % (très transparent)": "{l} % (very transparent)",
+  // Sauvegarde
+  "Sauvegarder la configuration…": "Back up configuration…",
+  "Restaurer une sauvegarde…": "Restore a backup…",
+  "Choisir le répertoire de sauvegarde": "Choose the backup folder",
+  "Sauvegarde créée": "Backup created",
+  "{file}\n\nElle contient le coffre chiffré et la clé API du LLM : garde-la en lieu sûr.": "{file}\n\nIt contains the encrypted vault and the LLM API key: keep it in a safe place.",
+  "Sauvegarde impossible": "Backup failed",
+  "Choisir une sauvegarde à restaurer": "Choose a backup to restore",
+  "Sauvegarde Dashboard": "Dashboard backup",
+  "Restauration impossible": "Restore failed",
+  "Archive illisible : {message}": "Unreadable archive: {message}",
+  "Ce zip n'est pas une sauvegarde du Dashboard.": "This zip is not a Dashboard backup.",
+  "Restaurer": "Restore",
+  "Annuler": "Cancel",
+  "Restaurer cette sauvegarde ?": "Restore this backup?",
+  "Les tuiles et la configuration actuelles seront remplacées par celles de la sauvegarde ({names}). L'état actuel est d'abord archivé dans gateway/data/backups/.":
+    "The current tiles and configuration will be replaced by those of the backup ({names}). The current state is first archived in gateway/data/backups/.",
+  // Fond
+  "Sens du dégradé": "Gradient direction",
+  "Horizontal (gauche → droite)": "Horizontal (left → right)",
+  "Vertical (haut → bas)": "Vertical (top → bottom)",
+  "Diagonale ↘": "Diagonal ↘",
+  "Diagonale ↗": "Diagonal ↗",
+  "Nuancier et angle…": "Color palette and angle…",
+  "Réinitialiser le fond": "Reset background",
+  // LLM
+  "Moteur LLM…": "LLM engine…",
+  "Revenir au LLM local embarqué": "Switch back to the embedded local LLM",
+  "Modèle du LLM local": "Local LLM model",
+  "Qwen 2.5 3B (qualité, version actuelle)": "Qwen 2.5 3B (quality, current version)",
+  "Qwen 2.5 1.5B (rapide, ~2x)": "Qwen 2.5 1.5B (fast, ~2x)",
+  "Accélération GPU (Vulkan)": "GPU acceleration (Vulkan)",
+  // Divers
+  "Terminal indisponible : {message}": "Terminal unavailable: {message}",
+  "Cible invalide": "Invalid target",
+  "Introuvable : {target}": "Not found: {target}",
+  "Indique un chemin absolu ou un nom de commande": "Give an absolute path or a command name",
+  "Commande introuvable dans le PATH : {target}": "Command not found in PATH: {target}",
+  "Choisir l'application à lancer": "Choose the application to launch",
+  "Erreur : {message}": "Error: {message}",
+  "Gateway injoignable": "Gateway unreachable",
+};
+
+let lang = String(app.getLocale() || "fr").toLowerCase().startsWith("fr") ? "fr" : "en";
+const setLang = (l) => { lang = l === "en" ? "en" : "fr"; };
+const getLang = () => lang;
+function t(fr, vars) {
+  let s = lang === "en" && EN[fr] !== undefined ? EN[fr] : fr;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  return s;
+}
+module.exports = { t, setLang, getLang };
+
+```
+
+<!-- FILE: frontend/electron/main.cjs sha256=720aafde0bb293d624077a36a231e11bf8b7977afeba37c3b3bb3e15f941de69 -->
+```javascript
+// Processus principal : démarre la Gateway Python, attend qu'elle réponde, ouvre la fenêtre.
+const { app, BrowserWindow, Menu, screen, session, ipcMain, shell, dialog, Notification } = require("electron");
+const crypto = require("node:crypto");
+const { spawn } = require("node:child_process");
+const http = require("node:http");
+const path = require("node:path");
+const { t, setLang, getLang } = require("./i18n-main.cjs");
+
+const GATEWAY_DIR = path.join(__dirname, "..", "..", "gateway");
+const PORT = 8000;
+let gateway;
+
+// Profil Electron (cookies et connexions des tuiles web, stockage local) : dans le dossier du projet, pas dans le compte utilisateur.
+// À lancer avant « ready ». Première fois : on reprend l'ancien profil (~/.config/<nom>) pour ne perdre aucune connexion.
+const PROFILE_DIR = path.join(GATEWAY_DIR, "data", "electron-profile");
+(() => {
+  const fs = require("node:fs");
+  const old = app.getPath("userData");
+  if (!fs.existsSync(PROFILE_DIR) && fs.existsSync(old) && path.resolve(old) !== path.resolve(PROFILE_DIR)) {
+    try {
+      fs.mkdirSync(PROFILE_DIR, { recursive: true });
+      const skip = /^(Singleton|Cache$|Code Cache|GPUCache|DawnCache|ShaderCache|GrShaderCache|Crashpad|blob_storage)/;
+      fs.cpSync(old, PROFILE_DIR, { recursive: true, filter: (src) => !skip.test(path.basename(src)) });
+    } catch (e) { console.error("[profil] reprise de l'ancien profil impossible :", e.message); }
+  }
+  fs.mkdirSync(PROFILE_DIR, { recursive: true, mode: 0o700 });
+  app.setPath("userData", PROFILE_DIR);
+})();
+const TOKEN = crypto.randomBytes(32).toString("hex"); // jeton du coffre : par lancement, uniquement pour la fenêtre principale
+
+// Une ancienne Gateway (session précédente mal fermée) peut encore tenir le port : la nouvelle ne démarrerait pas,
+// et la fenêtre parlerait à un vieux serveur (ancien code, autre jeton du coffre/LLM -> « jeton invalide », réglages perdus).
+// On libère donc le port, mais seulement si le processus est bien NOTRE Gateway (même dossier, server.py). Linux uniquement.
+function freeGatewayPort() {
+  if (process.platform !== "linux") return;
+  const fs = require("node:fs");
+  const gwDir = fs.realpathSync(GATEWAY_DIR);
+  const mine = (pid) => { // processus = NOTRE Gateway (même dossier, server.py)
+    try { return fs.realpathSync(`/proc/${pid}/cwd`) === gwDir && fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("server.py"); } catch { return false; }
+  };
+  const stop = (pid, why) => {
+    console.error(`[electron] Gateway ${why} (pid ${pid}) arrêtée`);
+    try { process.kill(pid, "SIGTERM"); } catch { return; }
+    for (let i = 0; i < 30; i++) {  // attend (3 s max) l'arrêt ; une Gateway en plein calcul LLM ignore SIGTERM : SIGKILL ensuite
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+      try { process.kill(pid, 0); } catch { return; }
+    }
+    try { process.kill(pid, "SIGKILL"); } catch {}
+  };
+  // 1) le processus qui tient le port
+  const out = require("node:child_process").spawnSync("ss", ["-ltnpH", "sport", "=", `:${PORT}`], { encoding: "utf8" }).stdout || "";
+  for (const m of out.matchAll(/pid=(\d+)/g)) if (mine(Number(m[1]))) stop(Number(m[1]), "ancienne");
+  // 2) les orphelins (parent = init) : anciennes sessions mal fermées, qui brûlent du CPU (LLM) sans plus servir personne
+  try {
+    for (const name of fs.readdirSync("/proc")) {
+      if (!/^\d+$/.test(name) || !mine(Number(name))) continue;
+      const ppid = Number(/^PPid:\s*(\d+)/m.exec(fs.readFileSync(`/proc/${name}/status`, "utf8"))?.[1]);
+      if (ppid === 1) stop(Number(name), "orpheline");
+    }
+  } catch { /* /proc illisible : on ne touche à rien */ }
+}
+
+function startGateway() {
+  freeGatewayPort();
+  const python = process.platform === "win32"
+    ? path.join(GATEWAY_DIR, ".venv", "Scripts", "python.exe")
+    : path.join(GATEWAY_DIR, ".venv", "bin", "python");
+  gateway = spawn(python, ["server.py", "--http"], {
+    cwd: GATEWAY_DIR,
+    // DASHBOARD_PARENT_PID : la Gateway s'arrête seule si Electron disparaît (plantage, kill -9) ; detached = groupe de processus
+    // propre, pour arrêter d'un coup la Gateway ET ses MCP enfants.
+    env: { ...process.env, DASHBOARD_TOKEN: TOKEN, DASHBOARD_PARENT_PID: String(process.pid), MAIL_PROVIDER: process.env.MAIL_PROVIDER || "outlook" },
+    stdio: "inherit",
+    detached: process.platform !== "win32",
+  });
+  gateway.on("exit", (code) => console.error(`[electron] Gateway arrêtée (code ${code})`));
+}
+
+// Arrête la Gateway et TOUT son groupe (MCP enfants compris) : SIGTERM, puis SIGKILL après 2,5 s (un calcul LLM ignore SIGTERM).
+function signalGateway(sig) {
+  const g = gateway;
+  if (!g || !g.pid) return;
+  try {
+    if (process.platform === "win32") require("node:child_process").spawnSync("taskkill", ["/pid", String(g.pid), "/T", "/F"]);
+    else process.kill(-g.pid, sig);
+  } catch { /* déjà arrêtée */ }
+}
+function stopGateway() {
+  return new Promise((resolve) => {
+    const g = gateway;
+    if (!g || g.exitCode !== null) return resolve();
+    const t = setTimeout(() => { signalGateway("SIGKILL"); setTimeout(resolve, 300); }, 2500);
+    g.once("exit", () => { clearTimeout(t); signalGateway("SIGKILL"); resolve(); }); // le groupe est balayé même si la Gateway est partie seule
+    signalGateway("SIGTERM");
+  });
+}
+// « Stop / Start » : tout remettre d'aplomb (Gateway, MCP, LLM déchargé, orphelins) puis recharger la fenêtre.
+let restarting = false;
+ipcMain.handle("gateway-restart", async (e) => {
+  if (restarting) return false;
+  restarting = true;
+  try {
+    await stopGateway();
+    startGateway();           // libère aussi le port et tue les orphelins (freeGatewayPort)
+    await waitForGateway(120);
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (w && !w.isDestroyed()) w.webContents.reload();
+    return true;
+  } finally { restarting = false; }
+});
+
+// Notifications de bureau (mail urgent, rendez-vous, ticket) demandées par la page ; un clic ramène la fenêtre au premier plan.
+ipcMain.on("notify", (_e, title, body) => {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: String(title || "Dashboard").slice(0, 120), body: String(body || "").slice(0, 300), silent: false });
+  n.on("click", () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
+  n.show();
+});
+
+function waitForGateway(retries = 60) {
+  return new Promise((resolve, reject) => {
+    const attempt = (n) => {
+      http.get({ host: "127.0.0.1", port: PORT, path: "/api/skills" }, (res) => { res.resume(); resolve(); })
+        .on("error", () => (n <= 0 ? reject(new Error(t("Gateway injoignable"))) : setTimeout(() => attempt(n - 1), 500)));
+    };
+    attempt(retries);
+  });
+}
+
+// Session des tuiles web : persistante (cookies/stockage gardés entre deux lancements). Les cookies « de session »
+// (sans date d'expiration) sont normalement perdus à la fermeture : on leur donne 30 jours pour garder les connexions.
+// Sauvegarde / restauration de la configuration (tuiles, registre, fond, thème, profils MCP, moteur LLM, coffre chiffré) en .zip.
+const DATA_DIR = path.join(GATEWAY_DIR, "data");
+const BACKUP_FILES = ["layout.json", "registry.json", "background.json", "theme.json", "mcp_profiles.json", "llm.json", "skill_prompts.json", "workspaces.json", "window.json", "vault.enc", "secrets_index.json"]; // pas le cache MCP
+const pad = (n) => String(n).padStart(2, "0");
+const stamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// Dossiers ajoutés par l'utilisateur, sauvegardés avec les réglages : MCP ajoutés (marqueur .dashboard-added.json) et skills générés
+// (marqueur .generated). Hors venv, node_modules, caches : les dépendances sont réinstallées après restauration (/api/mcps/repair).
+const PROJECT_DIR = path.join(GATEWAY_DIR, "..");
+const USER_DIRS = [
+  { prefix: "mcps", dir: path.join(PROJECT_DIR, "mcp-one4all", "Add-on-Mcp-Rag"), mark: ".dashboard-added.json" },
+  { prefix: "skills", dir: path.join(GATEWAY_DIR, "skills"), mark: ".generated" },
+];
+const SOUNDS_DIR = path.join(GATEWAY_DIR, "data", "sounds"); // sons d'alerte ajoutés : fichiers à plat, sauvegardés sous sounds/
+const SKIP_DIRS = new Set([".git", ".venv", "venv", "node_modules", "__pycache__"]);
+const SKIP_FILES = new Set([".deps-installed"]);
+function collectUserDirs() {
+  const fs = require("node:fs"), out = {};
+  const walk = (abs, rel) => {
+    for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
+      if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) walk(path.join(abs, e.name), `${rel}/${e.name}`); }
+      else if (e.isFile() && !SKIP_FILES.has(e.name)) out[`${rel}/${e.name}`] = new Uint8Array(fs.readFileSync(path.join(abs, e.name)));
+    }
+  };
+  for (const u of USER_DIRS) {
+    if (!fs.existsSync(u.dir)) continue;
+    for (const d of fs.readdirSync(u.dir, { withFileTypes: true })) {
+      if (d.isDirectory() && fs.existsSync(path.join(u.dir, d.name, u.mark))) walk(path.join(u.dir, d.name), `${u.prefix}/${d.name}`);
+    }
+  }
+  return out;
+}
+function restoreMcpCfg(entries) { // seuls les chemins connus (liste fermée) sont réécrits
+  const fs = require("node:fs");
+  for (const f of MCP_CFG_FILES) {
+    const data = entries[`mcpcfg/${f}`];
+    if (!data) continue;
+    const dest = path.join(ADD_ON_DIR, f);
+    if (!fs.existsSync(path.dirname(dest))) continue;
+    fs.writeFileSync(dest + ".tmp", Buffer.from(data), { mode: 0o600 }); fs.renameSync(dest + ".tmp", dest);
+  }
+}
+function restoreSounds(entries) { // sounds/<fichier> : nom à plat, extension audio seulement
+  const fs = require("node:fs");
+  for (const [name, data] of Object.entries(entries)) {
+    const m = /^sounds\/([^/\\]+\.(mp3|wav|ogg|m4a|flac))$/i.exec(name);
+    if (!m || m[1].startsWith(".")) continue;
+    fs.mkdirSync(SOUNDS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(SOUNDS_DIR, m[1]), Buffer.from(data), { mode: 0o600 });
+  }
+}
+function restoreUserDirs(entries) { // écrit mcps/<nom>/… et skills/<nom>/… ; chemins validés (pas de .. ni de chemin absolu)
+  const fs = require("node:fs");
+  for (const [name, data] of Object.entries(entries)) {
+    const parts = name.split("/");
+    const u = USER_DIRS.find((x) => x.prefix === parts[0]);
+    if (!u || parts.length < 3 || parts.some((p) => p === ".." || p === "" || p.includes("\\"))) continue;
+    const dest = path.join(u.dir, ...parts.slice(1));
+    if (!dest.startsWith(u.dir + path.sep)) continue;
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, Buffer.from(data), { mode: 0o600 });
+  }
+}
+function repairMcps() { // recrée venv / dépendances des MCP restaurés (Gateway déjà lancée ; échec silencieux)
+  const req = require("node:http").request({ host: "127.0.0.1", port: PORT, path: "/api/mcps/repair", method: "POST", headers: { "X-Dashboard-Token": TOKEN, "Content-Type": "application/json" } }, (r) => r.resume());
+  req.on("error", () => {}); req.end("{}");
+}
+// Parties NON protégées des configs de MCP (options, dossier par défaut…) gardées dans le projet ; les secrets et identifiants sont
+// dans le coffre. Sauvegardées sous mcpcfg/<chemin relatif à Add-on-Mcp-Rag>.
+const ADD_ON_DIR = path.join(PROJECT_DIR, "mcp-one4all", "Add-on-Mcp-Rag");
+const MCP_CFG_FILES = ["mcp-outlook/config/exchange_mail_config.json", "mcp-serveur-jira-confluence/config/jira_config.json", "mcp-serveur-jira-confluence/config/confluence_config.json",
+  "mcp-gitlab/config.json", "mcp-opensearch/config.json", "mcp-prometheus/config.json", "mcp-sql/config.json", "mcp-slack/config.json"];
+function lockVault() { // verrouille le coffre AVANT de réécrire vault.enc : sinon la clé et les données d'avant resteraient en mémoire et écraseraient le coffre restauré
+  return new Promise((res) => {
+    const req = require("node:http").request({ host: "127.0.0.1", port: PORT, path: "/api/vault/lock", method: "POST", headers: { "X-Dashboard-Token": TOKEN, "Content-Type": "application/json" } }, (r) => { r.resume(); r.on("end", res); });
+    req.on("error", res); req.setTimeout(5000, () => { req.destroy(); res(); }); req.end("{}");
+  });
+}
+function zipData() {
+  const { zipSync, strToU8 } = require("fflate");
+  const fs = require("node:fs");
+  const files = {};
+  for (const f of BACKUP_FILES) { const p = path.join(DATA_DIR, f); if (fs.existsSync(p)) files[f] = new Uint8Array(fs.readFileSync(p)); }
+  Object.assign(files, collectUserDirs());
+  for (const f of MCP_CFG_FILES) { const p = path.join(ADD_ON_DIR, f); if (fs.existsSync(p)) files[`mcpcfg/${f}`] = new Uint8Array(fs.readFileSync(p)); }
+  if (fs.existsSync(SOUNDS_DIR)) for (const f of fs.readdirSync(SOUNDS_DIR)) { const p = path.join(SOUNDS_DIR, f); if (fs.statSync(p).isFile()) files[`sounds/${f}`] = new Uint8Array(fs.readFileSync(p)); }
+  files["backup-info.json"] = strToU8(JSON.stringify({ app: "dashboard", date: new Date().toISOString(), files: Object.keys(files) }, null, 2));
+  return zipSync(files, { level: 6 });
+}
+async function backupConfig(win) {
+  const fs = require("node:fs");
+  const r = await dialog.showOpenDialog(win, { title: t("Choisir le répertoire de sauvegarde"), properties: ["openDirectory", "createDirectory"], defaultPath: app.getPath("documents") });
+  if (r.canceled || !r.filePaths[0]) return;
+  let file = path.join(r.filePaths[0], `dashboard-sauvegarde-${stamp()}.zip`);
+  if (fs.existsSync(file)) { const d = new Date(); file = file.replace(/\.zip$/, `-${pad(d.getHours())}h${pad(d.getMinutes())}m${pad(d.getSeconds())}.zip`); }
+  try {
+    fs.writeFileSync(file, zipData(), { mode: 0o600 });
+    dialog.showMessageBox(win, { type: "info", message: t("Sauvegarde créée"), detail: t("{file}\n\nElle contient le coffre chiffré et la clé API du LLM : garde-la en lieu sûr.", { file }) });
+  } catch (e) { dialog.showErrorBox(t("Sauvegarde impossible"), e.message); }
+}
+async function restoreConfig(win) {
+  const fs = require("node:fs");
+  const r = await dialog.showOpenDialog(win, { title: t("Choisir une sauvegarde à restaurer"), properties: ["openFile"], filters: [{ name: t("Sauvegarde Dashboard"), extensions: ["zip"] }], defaultPath: app.getPath("documents") });
+  if (r.canceled || !r.filePaths[0]) return;
+  let entries;
+  try {
+    entries = require("fflate").unzipSync(new Uint8Array(fs.readFileSync(r.filePaths[0])));
+  } catch (e) { return dialog.showErrorBox(t("Restauration impossible"), t("Archive illisible : {message}", { message: e.message })); }
+  const names = [...BACKUP_FILES.filter((f) => entries[f]), ...new Set(Object.keys(entries).filter((n) => /^(mcps|skills|sounds|mcpcfg)\//.test(n)).map((n) => n.split("/").slice(0, 2).join("/")))];
+  if (!entries["backup-info.json"] || !names.length) return dialog.showErrorBox(t("Restauration impossible"), t("Ce zip n'est pas une sauvegarde du Dashboard."));
+  const ok = await dialog.showMessageBox(win, { type: "warning", buttons: [t("Restaurer"), t("Annuler")], defaultId: 1, cancelId: 1, message: t("Restaurer cette sauvegarde ?"),
+    detail: t("Les tuiles et la configuration actuelles seront remplacées par celles de la sauvegarde ({names}). L'état actuel est d'abord archivé dans gateway/data/backups/.", { names: names.join(", ") }) });
+  if (ok.response !== 0) return;
+  try {
+    fs.mkdirSync(path.join(DATA_DIR, "backups"), { recursive: true });
+    fs.writeFileSync(path.join(DATA_DIR, "backups", `avant-restauration-${stamp()}-${Date.now()}.zip`), zipData(), { mode: 0o600 });
+    win.webContents.send("dashboard-menu", { type: "discard-pending" }); // la page ne doit pas réécrire l'ancien état par-dessus
+    await new Promise((res) => setTimeout(res, 300));
+    await lockVault();
+    for (const f of BACKUP_FILES) {
+      const p = path.join(DATA_DIR, f);
+      if (!entries[f] && ["vault.enc", "secrets_index.json"].includes(f)) continue; // jamais supprimer le coffre actuel (sauvegarde d'avant le coffre)
+      if (entries[f]) { fs.writeFileSync(p + ".tmp", Buffer.from(entries[f]), { mode: 0o600 }); fs.renameSync(p + ".tmp", p); }
+      else if (fs.existsSync(p)) fs.unlinkSync(p); // absent de la sauvegarde = absent après restauration
+    }
+    restoreUserDirs(entries);
+    restoreSounds(entries);
+    restoreMcpCfg(entries);
+    repairMcps();
+    win.webContents.reloadIgnoringCache();
+  } catch (e) { dialog.showErrorBox(t("Restauration impossible"), e.message); }
+}
+
+// Lanceur d'applications : une tuile pointe vers une application (exécutable, raccourci .desktop, document) choisie par
+// l'utilisateur ; elle n'exécute QUE cette cible, sans shell (pas d'injection), depuis la page principale uniquement.
+const fsx = require("node:fs");
+const cp = require("node:child_process");
+function resolveTarget(raw) {
+  const target = String(raw || "").trim();
+  if (!target || target.length > 1024 || /[\0\n\r]/.test(target)) throw new Error(t("Cible invalide"));
+  if (path.isAbsolute(target)) { if (!fsx.existsSync(target)) throw new Error(t("Introuvable : {target}", { target })); return target; }
+  if (/[\\/]/.test(target)) throw new Error(t("Indique un chemin absolu ou un nom de commande"));
+  for (const dir of (process.env.PATH || "").split(path.delimiter)) { // simple nom de commande : recherche dans le PATH
+    for (const ext of process.platform === "win32" ? [".exe", ".cmd", ".bat", ".lnk", ""] : [""]) {
+      const f = path.join(dir, target + ext);
+      try { if (fsx.statSync(f).isFile()) return f; } catch {}
+    }
+  }
+  throw new Error(t("Commande introuvable dans le PATH : {target}", { target }));
+}
+function readDesktop(file) { // clés Name / Icon de la section [Desktop Entry]
+  const out = {};
+  let inEntry = false;
+  for (const line of fsx.readFileSync(file, "utf8").split(/\r?\n/)) {
+    if (/^\[.*\]$/.test(line)) { inEntry = line === "[Desktop Entry]"; continue; }
+    const m = inEntry && /^(Name|Icon)=(.*)$/.exec(line);
+    if (m && !(m[1] in out)) out[m[1]] = m[2].trim();
+  }
+  return out;
+}
+function findThemeIcon(name) { // résout `Icon=firefox` dans les thèmes d'icônes usuels (Linux)
+  const roots = ["/usr/share/pixmaps", path.join(app.getPath("home"), ".local/share/icons"), "/usr/share/icons/hicolor", "/usr/share/icons/Adwaita", "/usr/share/icons/breeze", "/usr/share/icons/Papirus", "/usr/share/icons/Yaru"];
+  const sizes = ["256x256", "128x128", "96x96", "64x64", "48x48", "scalable"];
+  const flatpak = ["/var/lib/flatpak/exports/share/icons/hicolor", path.join(app.getPath("home"), ".local/share/flatpak/exports/share/icons/hicolor"), "/var/lib/snapd/desktop/icons/hicolor"];
+  for (const r of [...roots, ...flatpak]) {
+    const cands = [path.join(r, `${name}.png`), path.join(r, `${name}.svg`), ...sizes.flatMap((z) => [path.join(r, z, "apps", `${name}.png`), path.join(r, z, "apps", `${name}.svg`)])];
+    for (const c of cands) { try { if (fsx.statSync(c).isFile()) return c; } catch {} }
+  }
+  return null;
+}
+async function iconFor(file, desktop) {
+  try {
+    let src = null;
+    if (desktop?.Icon) src = path.isAbsolute(desktop.Icon) ? desktop.Icon : findThemeIcon(desktop.Icon);
+    if (src && fsx.statSync(src).size < 200000) {
+      const mime = src.endsWith(".svg") ? "image/svg+xml" : "image/png";
+      return `data:${mime};base64,${fsx.readFileSync(src).toString("base64")}`;
+    }
+    if (!desktop) { const img = await app.getFileIcon(file, { size: "large" }); if (!img.isEmpty()) return img.resize({ width: 96 }).toDataURL(); }
+  } catch {}
+  return null;
+}
+ipcMain.handle("launcher-info", async (_e, raw) => {
+  const file = resolveTarget(raw);
+  const desktop = file.endsWith(".desktop") ? readDesktop(file) : null;
+  return { path: file, name: desktop?.Name || path.basename(file).replace(/\.(desktop|exe|lnk|sh|AppImage)$/i, ""), icon: await iconFor(file, desktop) };
+});
+ipcMain.handle("launcher-pick", async (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(w, { title: t("Choisir l'application à lancer"), properties: ["openFile"],
+    defaultPath: process.platform === "linux" ? "/usr/share/applications" : process.platform === "win32" ? process.env.ProgramFiles || "C:\\" : "/Applications" });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+});
+ipcMain.handle("launcher-run", async (_e, raw, argsRaw) => {
+  const file = resolveTarget(raw);
+  const args = (String(argsRaw || "").match(/"[^"]*"|'[^']*'|\S+/g) || []).map((a) => a.replace(/^(["'])(.*)\1$/, "$2")).slice(0, 32);
+  const detach = (cmd, a) => new Promise((resolve, reject) => {
+    const c = cp.spawn(cmd, a, { detached: true, stdio: "ignore", cwd: app.getPath("home"), shell: false });
+    c.once("error", reject);
+    setTimeout(() => { c.unref(); resolve(true); }, 300);  // si le processus n'a pas échoué tout de suite, il est parti
+  });
+  if (file.endsWith(".desktop") && process.platform === "linux") {
+    try { return await detach("gio", ["launch", file]); }
+    catch { return await detach("gtk-launch", [path.basename(file, ".desktop")]); }
+  }
+  let executable = process.platform === "win32" ? /\.(exe|com)$/i.test(file) : (() => { try { fsx.accessSync(file, fsx.constants.X_OK); return fsx.statSync(file).isFile(); } catch { return false; } })();
+  if (executable) return await detach(file, args);
+  const err = await shell.openPath(file); // document, raccourci, script non exécutable : application associée du système
+  if (err) throw new Error(err);
+  return true;
+});
+
+// Terminal intégré : un pty par tuile (PowerShell sous Windows, shell de l'utilisateur sous Linux/macOS), piloté par la page principale uniquement.
+const ptys = new Map();
+function termShell() {
+  if (process.platform === "win32") return { file: "powershell.exe", args: ["-NoLogo"] };
+  return { file: process.env.SHELL || "/bin/bash", args: ["-l"] };
+}
+ipcMain.on("term-open", (e, id, cols, rows) => {
+  if (ptys.has(id)) return;
+  try {
+    const pty = require("node-pty");
+    const sh = termShell();
+    const p = pty.spawn(sh.file, sh.args, { name: "xterm-256color", cols: cols || 80, rows: rows || 24, cwd: app.getPath("home"), env: process.env });
+    ptys.set(id, p);
+    p.onData((d) => { if (!e.sender.isDestroyed()) e.sender.send("term-data", id, d); });
+    p.onExit(({ exitCode }) => { ptys.delete(id); if (!e.sender.isDestroyed()) e.sender.send("term-exit", id, exitCode); });
+  } catch (err) {
+    if (!e.sender.isDestroyed()) e.sender.send("term-data", id, `\r\n${t("Terminal indisponible : {message}", { message: err.message })}\r\n`);
+  }
+});
+ipcMain.on("term-write", (_e, id, data) => ptys.get(id)?.write(String(data)));
+ipcMain.on("term-resize", (_e, id, cols, rows) => { try { if (cols > 0 && rows > 0) ptys.get(id)?.resize(cols, rows); } catch {} });
+ipcMain.on("term-kill", (_e, id) => { try { ptys.get(id)?.kill(); } catch {} ptys.delete(id); });
+app.on("before-quit", () => { for (const p of ptys.values()) { try { p.kill(); } catch {} } ptys.clear(); });
+
+// Liens externes (window.open / target=_blank de l'interface) : ouverts dans le navigateur du système, jamais dans l'appli.
+app.on("web-contents-created", (_e, wc) => {
+  if (wc.getType() === "webview") return;
+  wc.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  wc.on("will-navigate", (ev, url) => { if (/^https?:\/\//i.test(url) && !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url)) { ev.preventDefault(); shell.openExternal(url); } });
+});
+
+function persistWebSession() {
+  const ses = session.fromPartition("persist:dashboard-web");
+  // Agent utilisateur « Chrome » pur : beaucoup d'applis web (SmartRH…) refusent ou dégradent un UA contenant « Electron ».
+  ses.setUserAgent(ses.getUserAgent().replace(/\s*Electron\/\S+/i, "").replace(/\s*[\w.-]+\/\d[\w.]*(?=\s+Chrome\/)/, ""));
+  ses.cookies.on("changed", (_e, c, _cause, removed) => {
+    if (removed || !c.session || !c.domain) return;
+    const host = c.domain.replace(/^\./, "");
+    ses.cookies.set({
+      url: `http${c.secure ? "s" : ""}://${host}${c.path}`, name: c.name, value: c.value, domain: c.domain, path: c.path,
+      secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite, expirationDate: Date.now() / 1000 + 30 * 86400,
+    }).catch(() => {});
+  });
+  app.on("before-quit", () => { ses.cookies.flushStore(); ses.flushStorageData(); });
+}
+
+// Menu de l'application : menus standards + « Fond » (dégradé : sens et nuancier, appliqués par la page principale).
+let currentTheme = "glass";
+let wavesOn = false;
+let fusionOn = false; // menu « + » fusionné (icônes de sections + fenêtre qui s'ouvre au niveau du bouton)
+let llmLocal = { model: "3b", gpu: false }; // réglage du LLM embarqué (miroir de la Gateway, pour cocher le menu)
+let ecoOn = false; // mode économique
+let uiLang = getLang(), langPref = "auto"; // langue effective du menu + préférence (auto | fr | en) annoncées par la page
+let transpOn = true, transpLevel = 25; // transparence des tuiles : active ? + niveau (% de transparence)
+const TRANSP_LEVELS = [10, 25, 40, 55, 70, 85];
+const THEMES = [["glass", "Liquid Glass (clair, verre dépoli)"], ["zenith", "Zenith (sombre, cartes plates)"], ["lightning", "Lightning (fond vert-bleu, gros panneaux arrondis, menus bleu nuit)"], ["mint", "Menthe (clair, panneaux plats, teal/indigo)"], ["ember", "Braise (charbon, ambre/orange)"]];
+
+function buildMenu(win) {
+  const send = (cmd) => () => win.webContents.send("dashboard-menu", cmd);
+  const angle = (label, value) => ({ label, click: send({ type: "angle", value }) });
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: "fileMenu" }, { role: "editMenu" }, {
+      label: t("Affichage"),
+      submenu: [
+        { label: t("Alignement"), accelerator: "CmdOrCtrl+Shift+A", click: send({ type: "align" }) },
+        { type: "separator" },
+        { role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }, { type: "separator" },
+        { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" },
+      ],
+    },
+    { role: "windowMenu" },
+    {
+      label: t("Aide"),
+      submenu: [{ label: t("Didacticiel et informations"), click: send({ type: "help" }) }],
+    },
+  ]));
+}
+
+ipcMain.on("lang-changed", (e, lang, pref) => {  // la page annonce la langue effective + la préférence : menus et dialogues suivent
+  const l = lang === "en" ? "en" : "fr", p = pref === "fr" || pref === "en" ? pref : "auto";
+  if (uiLang === l && langPref === p) return;
+  uiLang = l; langPref = p; setLang(l);
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win) buildMenu(win);
+});
+
+ipcMain.on("theme-changed", (e, name) => {  // la page principale annonce le thème actif : on coche l'entrée du menu
+  if (!THEMES.some(([id]) => id === name) || name === currentTheme) return;
+  currentTheme = name;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win) buildMenu(win);
+});
+
+ipcMain.on("llm-local-changed", (e, model, gpu) => {  // la page annonce le réglage du LLM local : on coche le menu
+  if (llmLocal.model === model && llmLocal.gpu === !!gpu) return;
+  llmLocal = { model: model === "1.5b" ? "1.5b" : "3b", gpu: !!gpu };
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win) buildMenu(win);
+});
+ipcMain.on("app-relaunch", () => { app.relaunch(); app.exit(0); });  // redémarrage demandé par le panneau LLM (Vulkan, nouveau build)
+
+ipcMain.on("eco-changed", (e, on) => {
+  if (ecoOn === !!on) return;
+  ecoOn = !!on;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win) buildMenu(win);
+});
+
+ipcMain.on("transp-changed", (e, on, level) => {  // idem pour la transparence des tuiles
+  if (transpOn === !!on && transpLevel === level) return;
+  transpOn = !!on; if (TRANSP_LEVELS.includes(level)) transpLevel = level;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win) buildMenu(win);
+});
+
+ipcMain.on("fusion-changed", (e, on) => {  // idem pour la case « Fusion des menus »
+  if (fusionOn === !!on) return;
+  fusionOn = !!on;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win) buildMenu(win);
+});
+
+ipcMain.on("waves-changed", (e, on) => {  // idem pour la case « Ondulation »
+  if (wavesOn === !!on) return;
+  wavesOn = !!on;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win) buildMenu(win);
+});
+
+// Plein écran : fenêtre sans bordure, barre de menus cachée mais affichée quand la souris touche le haut de l'écran.
+// Le choix est mémorisé dans gateway/data/window.json et réappliqué à chaque démarrage (aussi via F11 / menu Affichage).
+const WINDOW_FILE = path.join(GATEWAY_DIR, "data", "window.json");
+function readWindowPrefs() { try { return JSON.parse(require("node:fs").readFileSync(WINDOW_FILE, "utf8")); } catch { return {}; } }
+function writeWindowPrefs(p) {
+  const fs = require("node:fs");
+  try { fs.mkdirSync(path.dirname(WINDOW_FILE), { recursive: true }); fs.writeFileSync(WINDOW_FILE, JSON.stringify({ ...readWindowPrefs(), ...p }), { mode: 0o600 }); } catch {}
+}
+function setupFullscreen(win) {
+  let timer = null, lastTop = 0, closing = false, reveal = readWindowPrefs().menubar !== false; // reveal = menu du haut réaffiché quand la souris touche le haut (sinon jamais affiché en plein écran)
+  win.on("close", () => { closing = true; }); // la fermeture quitte parfois le plein écran : ne pas effacer le choix
+  const tick = () => {
+    if (win.isDestroyed() || !reveal) return;
+    const p = screen.getCursorScreenPoint(), b = win.getBounds();
+    const inside = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y;
+    const y = p.y - b.y;
+    if (inside && y <= 1) { lastTop = Date.now(); if (!win.isMenuBarVisible()) win.setMenuBarVisibility(true); }
+    else if (inside && y <= 60) lastTop = Date.now(); // sur la barre : on la garde
+    else if (win.isMenuBarVisible() && Date.now() - lastTop > 2500) win.setMenuBarVisibility(false);
+  };
+  const apply = (on) => {
+    clearInterval(timer);
+    if (on) { win.setMenuBarVisibility(false); timer = setInterval(tick, 150); } else win.setMenuBarVisibility(true);
+    win.webContents.send("fullscreen-changed", on);
+  };
+  win.on("enter-full-screen", () => { apply(true); if (!closing) writeWindowPrefs({ fullscreen: true }); });
+  win.on("leave-full-screen", () => { apply(false); if (!closing) writeWindowPrefs({ fullscreen: false }); });
+  ipcMain.handle("menubar-get", () => reveal);
+  ipcMain.handle("menubar-set", (_e, on) => { reveal = !!on; writeWindowPrefs({ menubar: reveal }); if (win.isFullScreen() && !reveal) win.setMenuBarVisibility(false); return reveal; });
+  ipcMain.handle("fullscreen-get", () => win.isFullScreen());
+  ipcMain.handle("fullscreen-set", (_e, on) => { win.setFullScreen(!!on); return !!on; });
+  if (readWindowPrefs().fullscreen) win.setFullScreen(true);
+}
+
+ipcMain.on("app-quit", () => app.quit());
+ipcMain.on("backup-save", (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) backupConfig(w); });
+ipcMain.on("backup-restore", (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) restoreConfig(w); });
+
+// Une seule instance : un second lancement (icône, commande) ramène la fenêtre existante au premier plan.
+// Le verrou dépend du profil (gateway/data/electron-profile), donc deux dossiers d'installation différents ne se gênent pas.
+const SINGLE = app.requestSingleInstanceLock();
+if (!SINGLE) app.quit();
+app.on("second-instance", () => {
+  const w = BrowserWindow.getAllWindows()[0];
+  if (!w) return;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+});
+
+app.whenReady().then(async () => {
+  if (!SINGLE) return;
+  persistWebSession();
+  startGateway();
+  const win = new BrowserWindow({ width: 1200, height: 800, webPreferences: { preload: path.join(__dirname, "preload.cjs"), additionalArguments: [`--dashboard-token=${TOKEN}`], contextIsolation: true, nodeIntegration: false, webviewTag: true } });
+  buildMenu(win);
+  setupFullscreen(win);
+  try {
+    await waitForGateway();
+  } catch (e) {
+    win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(`<h3>${t("Erreur : {message}", { message: e.message })}</h3>`));
+    return;
+  }
+  if (process.env.DASHBOARD_SEND) {  // test visuel : envoie une commande de menu (ex. {"type":"llm-panel"}) après le chargement
+    win.webContents.once("did-finish-load", () => setTimeout(() => [].concat(JSON.parse(process.env.DASHBOARD_SEND)).forEach((c) => win.webContents.send("dashboard-menu", c)), 1500));
+  }
+  if (process.env.DASHBOARD_EVAL) win.webContents.on("console-message", (_e, _l, msg) => { if (msg.startsWith("[scan]")) console.log(msg); });
+  if (process.env.DASHBOARD_EVAL) {  // test visuel : exécute du JS dans la page (ex. cliquer le « + ») après le chargement
+    win.webContents.once("did-finish-load", () => setTimeout(() => win.webContents.executeJavaScript(process.env.DASHBOARD_EVAL), 3000));
+  }
+  if (process.env.DASHBOARD_SCREENSHOT) {  // vérification visuelle sans écran : capture puis quitte
+    win.webContents.once("did-finish-load", () => setTimeout(async () => {
+      require("node:fs").writeFileSync(process.env.DASHBOARD_SCREENSHOT, (await win.webContents.capturePage()).toPNG());
+      app.quit();
+    }, Number(process.env.DASHBOARD_SHOT_DELAY) || 6000));
+  }
+  if (process.env.VITE_DEV_URL) win.loadURL(process.env.VITE_DEV_URL);
+  else win.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+});
+
+app.on("window-all-closed", () => app.quit());
+// Arrêt de la Gateway : SIGTERM, puis SIGKILL si elle calcule encore (LLM) 2 s plus tard, pour ne jamais laisser d'orphelin
+// qui brûle du CPU. 
+app.on("before-quit", () => {
+  const g = gateway;
+  if (!g || g.exitCode !== null || g.killed) return;
+  signalGateway("SIGTERM");
+  setTimeout(() => signalGateway("SIGKILL"), 2000);
+});
+process.on("exit", () => signalGateway("SIGKILL")); // dernier filet, synchrone : jamais d'orphelin, même après une sortie brutale
+
+```
+
+<!-- FILE: frontend/electron/preload.cjs sha256=8ef779937693e373d3248670233ffd1f720cac2eee707bca5beb404120571bb4 -->
+```javascript
+// Expose à la page principale : le jeton du coffre et les commandes du menu (pas aux <webview>, sans ce preload).
+const { contextBridge, ipcRenderer } = require("electron");
+const arg = process.argv.find((a) => a.startsWith("--dashboard-token="));
+contextBridge.exposeInMainWorld("dashboard", {
+  token: arg ? arg.split("=")[1] : "",
+  setTheme: (name) => ipcRenderer.send("theme-changed", name), // pour cocher le thème actif dans le menu
+  setTransp: (on, level) => ipcRenderer.send("transp-changed", !!on, level),
+  setLlmLocal: (model, gpu) => ipcRenderer.send("llm-local-changed", model, !!gpu),
+  setLang: (lang, pref) => ipcRenderer.send("lang-changed", lang, pref), // langue effective + préférence (auto|fr|en) : menus traduits
+  relaunch: () => ipcRenderer.send("app-relaunch"),
+  restartGateway: () => ipcRenderer.invoke("gateway-restart"), // stop / start complet : Gateway + MCP + orphelins
+  notify: (title, body) => ipcRenderer.send("notify", title, body), // notification de bureau
+  backup: { save: () => ipcRenderer.send("backup-save"), restore: () => ipcRenderer.send("backup-restore") }, // sauvegarde / restauration (menu Sauvegarde, réglages du menu +)
+  quit: () => ipcRenderer.send("app-quit"), // quitter l'application (bouton « éteindre » du menu en plein écran)
+  fullscreen: { // plein écran (menu du haut caché, visible quand la souris touche le haut) ; choix mémorisé par le processus principal
+    menubar: { get: () => ipcRenderer.invoke("menubar-get"), set: (on) => ipcRenderer.invoke("menubar-set", !!on) }, // menu du haut fixe en plein écran
+    get: () => ipcRenderer.invoke("fullscreen-get"), set: (on) => ipcRenderer.invoke("fullscreen-set", !!on),
+    onChange: (cb) => { const h = (_e, on) => cb(on); ipcRenderer.on("fullscreen-changed", h); return () => ipcRenderer.removeListener("fullscreen-changed", h); },
+  },
+  setEco: (on) => ipcRenderer.send("eco-changed", !!on),
+  setWaves: (on) => ipcRenderer.send("waves-changed", !!on),
+  setFusion: (on) => ipcRenderer.send("fusion-changed", !!on),
+  term: {
+    open: (id, cols, rows) => ipcRenderer.send("term-open", id, cols, rows),
+    write: (id, d) => ipcRenderer.send("term-write", id, d),
+    resize: (id, c, r) => ipcRenderer.send("term-resize", id, c, r),
+    kill: (id) => ipcRenderer.send("term-kill", id),
+    onData: (cb) => { const h = (_e, id, d) => cb(id, d); ipcRenderer.on("term-data", h); return () => ipcRenderer.removeListener("term-data", h); },
+    onExit: (cb) => { const h = (_e, id, c) => cb(id, c); ipcRenderer.on("term-exit", h); return () => ipcRenderer.removeListener("term-exit", h); },
+  },
+  launcher: {
+    pick: () => ipcRenderer.invoke("launcher-pick"),
+    info: (target) => ipcRenderer.invoke("launcher-info", target),
+    run: (target, args) => ipcRenderer.invoke("launcher-run", target, args),
+  },
+  platform: process.platform,
+  onMenu: (cb) => {
+    const h = (_e, cmd) => cb(cmd);
+    ipcRenderer.on("dashboard-menu", h);
+    return () => ipcRenderer.removeListener("dashboard-menu", h);
+  },
+});
+
+```
+
+<!-- FILE: frontend/index.html sha256=0a141e78e7bdb2d3dc1a543d4c0ad8b1ab34658b281890d9af955db1d3049d32 -->
+```html
+<!doctype html>
+<html lang="fr">
+  <head><meta charset="UTF-8" /><title>Dashboard</title></head>
+  <body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+</html>
+
+```
+
+<!-- FILE: frontend/package.json sha256=ad94b28199191713a4a56ce495500ec18a353644ef7fc996ee149e8561f99ac8 -->
+```json
+{
+  "name": "dashboard-frontend",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "app": "vite build && electron .",
+    "app:dev": "VITE_DEV_URL=http://localhost:5173 electron ."
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "fflate": "^0.8.3",
+    "node-pty": "^1.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.1",
+    "vite": "^5.4.11"
+  },
+  "main": "electron/main.cjs"
+}
+
+```
+
+<!-- FILE: frontend/vite.config.js sha256=66889938301182e673d9ba59bbb11c44a2601e2f66b29a8fc0c4fd57e7115fa7 -->
+```javascript
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+  build: { minify: false }, // le minifieur casse xterm (« i is not defined » à l'exécution)
+  base: "./", // chemins relatifs : chargement via file:// dans Electron
+  server: { proxy: { "/api": "http://127.0.0.1:8000" } },
+});
+
+```
+
+<!-- FILE: frontend/scripts/mock-api.cjs sha256=f26e573fedc13a11313be1163ff8f13d7d2b0242dd966343b898c0f048ff8999 -->
+```javascript
+// API FACTICE pour les captures d'écran du didacticiel : données inventées, aucune donnée réelle, aucune écriture disque.
+// Usage : node scripts/mock-api.cjs [port]   (piloté par screenshots.cjs via /__set?theme=…&layout=…&accounts=0|1)
+const http = require("node:http");
+const PORT = Number(process.argv[2] || 8765);
+const state = { theme: "glass", layout: "dash", accounts: 1, lang: "fr" };
+const EN = () => state.lang === "en";
+const day = (h, m = 0, add = 0) => { const d = new Date(); d.setDate(d.getDate() + add); d.setHours(h, m, 0, 0); return d.toISOString(); };
+
+const T = (id, type, title, x, y, w, h, z, extra = {}) => ({ id, type, title, x, y, w, h, z, ...extra });
+const LAYOUTS = {
+  dash: [
+    T("s-mail-prioritizer", "skill", "mail-prioritizer", 24, 24, 400, 470, 1, { skill: "mail-prioritizer", bg: "#e6f4f1", color: "#0c3b3d" }),
+    T("note-1", "note", "Note", 444, 24, 250, 210, 2, { text: "À faire\n- Relire le contrat\n- Appeler Sophie\n- Sauvegarde du vendredi", bg: "#fff3a3", color: "#3a3320" }),
+    T("calc-1", "calc", "Calculatrice", 444, 254, 250, 330, 3, { bg: "#ece8fb", color: "#2a2360" }),
+    T("sys", "system", "Système", 714, 24, 440, 380, 4, { interval: 5, bg: "#eef3d6", color: "#2e3a0e" }),
+    T("cal", "calendar", "Agenda Outlook", 714, 424, 440, 330, 5, { cal: { period: "day", refresh: 10 }, bg: "#dff3ef", color: "#0c3b3d" }),
+    T("mail-1", "mail", "Client mail", 24, 514, 400, 250, 6, { account: "demo", bg: "#e3effc", color: "#10305c" }),
+  ],
+  skilledit: [T("s-mail-prioritizer", "skill", "mail-prioritizer", 120, 30, 640, 720, 1, { skill: "mail-prioritizer", bg: "#e6f4f1", color: "#0c3b3d", openPrompt: true })],
+  skillgen: [T("skillgen", "skillgen", "Générateur de skill", 180, 20, 600, 740, 1)],
+  mail: [T("mail-1", "mail", "Client mail", 40, 30, 1100, 700, 1, { account: "demo", bg: "#e3effc", color: "#10305c" })],
+  launch: [["Navigateur", "globe", "/usr/bin/firefox"], ["Terminal", "terminal", "/usr/bin/xterm"], ["Messagerie", "chat", "/usr/bin/thunderbird"], ["Musique", "music", "/usr/bin/vlc"], ["Éditeur", "code", "/usr/bin/code"], ["Fichiers", "folder", "/usr/bin/nautilus"]]
+    .map(([n, icon, target], i) => T(`launch-${i}`, "launcher", n, 60 + (i % 3) * 160, 60 + Math.floor(i / 3) * 180, 130, 150, 1, { launcher: { target, args: "", iconId: icon, icon: null, name: n } })),
+  meteo: [["Lyon", 45.75, 4.85, "celsius"], ["Montréal", 45.5, -73.57, "celsius"], ["Austin", 30.27, -97.74, "fahrenheit"], ["Reykjavik", 64.15, -21.94, "celsius"], ["Marseille", 43.3, 5.37, "celsius"], ["Tokyo", 35.68, 139.69, "fahrenheit"]]
+    .map(([n, lat, lon, unit], i) => T(`wx-${i}`, "weather", n, 60 + (i % 3) * 210, 60 + Math.floor(i / 3) * 250, 190, 230, 1, { weather: { city: { name: n, country: "", region: "", lat, lon }, unit } })),
+  chart: [["Tickets par statut", { type: "bar", x: "status", y: "#", table: false }], ["Répartition par priorité", { type: "pie", x: "priority", y: "#", table: false }], ["Points par jour", { type: "line", x: "created", y: "points", agg: "sum", table: false }]]
+    .map(([n, chart], i) => T(`m-jira-${i}`, "mcp", n, 20 + i * 420, 20, 400, 600, 1, { mcp: "jira", chart, prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } })),
+  charttable: [T("m-jira-t", "mcp", "Tickets Jira", 40, 30, 1180, 720, 1, { mcp: "jira", prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 },
+    chart: { type: "pie", x: "priority", y: "#", table: true, sort: { col: "points", dir: "desc" }, filters: [{ col: "status", op: "≠", val: "Terminé" }] } })],
+  mailform: [T("mail-2", "mail", "Client mail", 300, 40, 520, 720, 1, { bg: "#e3effc", color: "#10305c" })],
+};
+const ITEMS_EN = [
+  { id: "id1", subject: "Production incident — database down", priority: "high", summary: "The billing service has been down since 8:40 am; intervention requested before noon." },
+  { id: "id2", subject: "Q3 budget approval before Friday", priority: "high", summary: "Management expects your approval of the Q3 budget before Friday 5 pm." },
+  { id: "id3", subject: "Team meeting — Thursday 10 am", priority: "medium", summary: "Weekly team sync, agenda attached, Horizon room." },
+  { id: "id4", subject: "GitLab repository access request", priority: "medium", summary: "A new colleague asks for read access to the Atlas project repository." },
+  { id: "id5", subject: "Newsletter — this month's news", priority: "low", summary: "Monthly newsletter, no action required." },
+  { id: "id6", subject: "[Jira] 3 tickets updated", priority: "low", summary: "Automatic notification of ticket updates." },
+];
+const ITEMS = [
+  { id: "id1", subject: "Incident production — base indisponible", priority: "high", summary: "Le service de facturation est arrêté depuis 8 h 40 ; intervention demandée avant midi." },
+  { id: "id2", subject: "Validation du budget T3 avant vendredi", priority: "high", summary: "La direction attend ta validation du budget du troisième trimestre avant vendredi 17 h." },
+  { id: "id3", subject: "Réunion d'équipe — jeudi 10 h", priority: "medium", summary: "Point hebdomadaire de l'équipe, ordre du jour joint, salle Horizon." },
+  { id: "id4", subject: "Demande d'accès au dépôt GitLab", priority: "medium", summary: "Un nouveau collègue demande l'accès en lecture au dépôt du projet Atlas." },
+  { id: "id5", subject: "Newsletter — les nouveautés du mois", priority: "low", summary: "Lettre d'information mensuelle, aucune action requise." },
+  { id: "id6", subject: "[Jira] 3 tickets mis à jour", priority: "low", summary: "Notification automatique de mises à jour de tickets." },
+];
+const MAIL_ROWS = {
+  fr: [["Sophie Martin", "Re: Contrat fournisseur", 1, false, true], ["Équipe Infra", "Maintenance planifiée samedi", 3, false, false], ["Marc Dubois", "Compte rendu de la réunion", 5, true, false],
+    ["Service RH", "Rappel : entretien annuel", 26, true, false], ["Julie Bernard", "Photos de l'afterwork", 30, true, false], ["Alerte GitLab", "Pipeline réussi — projet Atlas", 50, true, false]],
+  en: [["Sophie Martin", "Re: Supplier contract", 1, false, true], ["Infra Team", "Planned maintenance on Saturday", 3, false, false], ["Marc Dubois", "Meeting minutes", 5, true, false],
+    ["HR Department", "Reminder: annual review", 26, true, false], ["Julie Bernard", "After-work photos", 30, true, false], ["GitLab Alert", "Pipeline passed — Atlas project", 50, true, false]],
+};
+const mails = () => MAIL_ROWS[state.lang === "en" ? "en" : "fr"];
+const mailList = () => mails().map(([from, subject, h, seen, flagged], i) => ({ uid: String(i + 1), from, from_addr: from.toLowerCase().replace(/[^a-z]/g, ".") + "@exemple.fr", subject, date: new Date(Date.now() - h * 3600e3).toISOString(), seen, flagged }));
+
+// Tickets Jira inventés (JSON brut, comme le renvoie un MCP) pour la capture des graphiques.
+const JIRA = (() => {
+  const st = ["À faire", "En cours", "En revue", "Terminé"], pr = ["Haute", "Moyenne", "Basse"], who = ["Sophie Martin", "Marc Dubois", "Julie Bernard", "Léa Petit"];
+  const sum = ["Corriger le calcul de TVA", "Migrer la base vers PostgreSQL", "Ajouter l'export CSV", "Mettre à jour les dépendances", "Revoir la page de connexion", "Optimiser la requête de recherche", "Écrire les tests d'API", "Documenter le déploiement"];
+  const statusPlan = [0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 1, 0], prioPlan = [0, 1, 1, 2, 0, 1, 1, 1, 2, 1, 0, 1, 2, 2, 1, 0, 1, 1, 2, 1];
+  const pts = [3, 5, 2, 8, 5, 3, 13, 5, 8, 2, 5, 3, 8, 5, 2, 8, 13, 3, 5, 8];
+  return statusPlan.map((s, i) => ({ key: `ATL-${140 + i}`, summary: sum[i % sum.length], status: { name: st[s] }, priority: { name: pr[prioPlan[i]] }, assignee: { displayName: who[i % 4] },
+    created: new Date(Date.now() - (9 - Math.floor(i / 2)) * 864e5).toISOString().slice(0, 10), points: pts[i] }));
+})();
+const EN_MAP = { "À faire": "To Do", "En cours": "In progress", "En revue": "In review", "Terminé": "Done", Haute: "High", Moyenne: "Medium", Basse: "Low" };
+const jiraRows = () => JIRA.map((r) => (EN() ? { ...r, status: { name: EN_MAP[r.status.name] }, priority: { name: EN_MAP[r.priority.name] } } : r));
+const flatRow = (r) => ({ key: r.key, summary: r.summary, status: r.status.name, priority: r.priority.name, assignee: r.assignee.displayName, created: r.created, points: String(r.points) });
+
+const route = (m, u, q) => {
+  if (u === "/api/mcps/jira/run") return { request: "Affiche mes tickets Jira ouverts.", answer: "", items: jiraRows().map((r) => ({ title: `${r.key} – ${r.summary}`, subtitle: "", fields: flatRow(r) })), raw: jiraRows(), engine: "mock", steps: [], read_only: true, cached: false, ran_at: Date.now() / 1000 };
+  if (u === "/api/mcps/jira/credentials" || u.startsWith("/api/mcps/credentials")) return { supported: false };
+  if (u === "/api/layout") return m === "PUT" ? {} : LAYOUTS[state.layout] || LAYOUTS.dash;
+  if (u === "/api/registry") return m === "PUT" ? {} : { mcps: ["jira", "confluence", "outlook"], urls: [] };
+  if (u === "/api/theme") return m === "PUT" ? {} : { name: state.theme, waves: false, fusion: state.fusion === "1", eco: false, transp: { on: true, level: 25 } };
+  if (u === "/api/background") return m === "PUT" ? {} : { c1: "#f2f9f8", c2: "#bfe2e0", angle: 150 };
+  if (u === "/api/skills") return [{ name: "mail-prioritizer", description: "Trie et résume les mails urgents", generated: false }, { name: "jira-du-jour", description: "Mes tickets Jira du jour", generated: true }];
+  if (u === "/api/skills/mail-prioritizer/run") return { items: EN() ? ITEMS_EN : ITEMS, cached: false, ran_at: Date.now() / 1000 - 180, has_detail: false };
+  if (u === "/api/skills/prompt") return { name: "mail-prioritizer", custom: false, tools: ["outlook_list_messages"], max_steps: 3,
+    prompt: "Tu es un assistant de tri de boîte mail. Lecture seule : tu ne déplaces ni ne supprimes jamais rien.\n\nÉtapes :\n1. Appelle `outlook_list_messages` UNE seule fois avec `limit` = 10.\n2. Classe chaque mail : high (action avec échéance, incident), medium (réunion, demande), low (newsletters, notifications).\n3. `summary` : une phrase courte (max 140 caractères).\n4. Trie : high, puis medium, puis low.", default: "" };
+  if (u === "/api/skills/generator/options") return { max_prompt: 8000, example: "Tu es un assistant de synthèse. Lecture seule…\n\nÉtapes :\n1. Appelle `NOM_DE_L_OUTIL` UNE seule fois avec `limit` = 10.\n2. Déduis la priorité (high / medium / low).\n3. `summary` : une phrase courte.\n4. Trie : high, medium, low.",
+    mcps: [{ name: "jira", status: "up", tools: [{ name: "jira_jira_search_issues", description: "Recherche de tickets", read_only: true }, { name: "jira_jira_get_issue", description: "Détail d'un ticket", read_only: true }, { name: "jira_jira_create_issue", description: "Créer", read_only: false }] },
+      { name: "confluence", status: "up", tools: [{ name: "confluence_confluence_search", description: "Recherche", read_only: true }, { name: "confluence_confluence_create_page", description: "Créer", read_only: false }] },
+      { name: "outlook", status: "up", tools: [{ name: "outlook_list_messages", description: "Liste des mails", read_only: true }, { name: "outlook_move_message", description: "Déplacer", read_only: false }] }] };
+  if (u === "/api/llm") return { provider: "local", active: "LLM local embarqué (Qwen 2.5 3B)", fallback: null, down: null, local_fallback: true, keys_set: {}, key_hints: {}, saved: {}, drafts: {}, local: { model: "3b", models: [], download: {}, gpu: { wanted: false, supported: false, active: false, needs_restart: false } } };
+  if (u === "/api/mcps") return [{ name: "jira", status: "up", tools: [] }, { name: "confluence", status: "up", tools: [] }, { name: "outlook", status: "up", tools: [] }];
+  if (u === "/api/mcps/catalog") return ["jira", "confluence", "outlook", "gitlab"];
+  if (u === "/api/vault/status") return { exists: true, unlocked: false };
+  if (u === "/api/llm/activity") return { active: [], running: 0, calls: [], totals: { calls: 0, ms: 0, errors: 0 } };
+  if (u === "/api/system") return { cpu: { percent: 23, cores: [10, 30, 22, 31, 18, 25, 20, 28], load: [0.8, 0.7, 0.6] }, memory: { percent: 48, used: 7.6e9, total: 16e9, swap_total: 4e9, swap_percent: 6 }, process_count: 312,
+    processes: [["firefox", 9.1, 1.4e9], ["electron", 6.5, 9e8], ["python", 4.2, 2.1e9], ["code", 3.3, 7e8], ["gnome-shell", 2.1, 4e8], ["Xorg", 1.2, 2e8]].map(([name, cpu, rss], i) => ({ pid: 1000 + i * 37, name, user: "demo", status: "running", threads: 12, cmdline: name, cpu, mem: rss / 16e9 * 100, rss })) };
+  if (u === "/api/workspaces") return m === "PUT" ? {} : null;
+  if (u === "/api/health") return { gateway: { pid: 4242, uptime: 5400, cpu: 3.2, rss: 4.1e8, threads: 28, managed: true }, machine: { load1: 1.4, cores: 8, mem_percent: 52 },
+    llm: { engine: "local", threads: 6, running: 0, calls: 12, errors: 0, avg_ms: 21000, last_ms: 18000, model: "qwen2.5-1.5b" }, children: [{ pid: 4300, name: "mcp-one4all" }], orphans: [] };
+  if (u === "/api/weather/search") return [{ name: "Lyon", country: "France", region: "Auvergne-Rhône-Alpes", latitude: 45.75, longitude: 4.85 }, { name: "Lyon", country: "États-Unis", region: "Géorgie", latitude: 32.2, longitude: -82.3 }];
+  if (u === "/api/weather") {
+    const lat = Number(q.get("lat")), F = q.get("unit") === "fahrenheit", cv = (c) => Math.round(F ? c * 9 / 5 + 32 : c);
+    const KIND = { 45.75: ["partly-day", 14], 45.5: ["snow", -4], 30.27: ["clear-day", 28], 64.15: ["rain", 5], 43.3: ["clear-day", 19], 35.68: ["thunder", 24] }[lat] || ["cloudy", 12];
+    const days = ["rain", "cloudy", "partly-day", "clear-day", "drizzle"];
+    return { success: true, unit: F ? "fahrenheit" : "celsius", temperature_symbol: F ? "°F" : "°C", wind_symbol: F ? "mph" : "km/h", updated: new Date().toISOString().slice(0, 16), timezone: "Europe/Paris",
+      temperature: cv(KIND[1]), feels_like: cv(KIND[1] - 2), humidity: 64, wind: F ? 7 : 12, precipitation: 0.2, icon: KIND[0], today: { max: cv(KIND[1] + 3), min: cv(KIND[1] - 5), rain_probability: 40 },
+      forecast: days.map((icon, i) => ({ date: new Date(Date.now() + (i + 1) * 864e5).toISOString().slice(0, 10), icon, max: cv(KIND[1] + i), min: cv(KIND[1] - 4 + i), rain_probability: 10 * i })), cached: false };
+  }
+  if (u === "/api/outlook/calendar") return { cached: false, events: [
+    { id: "e1", subject: (EN() ? "Team sync" : "Point d'équipe"), start: day(9, 30), end: day(10), all_day: false, location: (EN() ? "Horizon room" : "Salle Horizon"), organizer: { name: "Sophie Martin", email: "sophie@exemple.fr" }, attendees: 6 },
+    { id: "e2", subject: (EN() ? "Atlas code review" : "Revue de code Atlas"), start: day(11), end: day(12), all_day: false, location: "https://visio.exemple.fr/atlas", organizer: { name: "Marc Dubois", email: "marc@exemple.fr" }, attendees: 3 },
+    { id: "e3", subject: (EN() ? "Client lunch" : "Déjeuner client"), start: day(12, 30), end: day(14), all_day: false, location: (EN() ? "Le Quai restaurant" : "Restaurant Le Quai"), organizer: { name: "Moi", email: "moi@exemple.fr" }, attendees: 2 },
+    { id: "e4", subject: (EN() ? "Annual review" : "Entretien annuel"), start: day(16), end: day(17), all_day: false, location: (EN() ? "HR office" : "Bureau RH"), organizer: { name: "Service RH", email: "rh@exemple.fr" }, attendees: 2 }] };
+  if (u === "/api/mail/accounts") return state.accounts ? [{ id: "demo", name: "Perso", email: "demo@exemple.fr", protocol: "imap", in_host: "imap.exemple.fr", in_port: 993, in_ssl: true, smtp_host: "smtp.exemple.fr", smtp_port: 587, smtp_security: "starttls", username: "demo@exemple.fr", download: false, has_password: true }] : [];
+  if (u === "/api/mail/folders") return (EN() ? [["INBOX", "Inbox"], ["Sent", "Sent", "sent"], ["Drafts", "Drafts", "drafts"], ["Trash", "Trash", "trash"]] : [["INBOX", "Boîte de réception"], ["Sent", "Envoyés", "sent"], ["Drafts", "Brouillons", "drafts"], ["Trash", "Corbeille", "trash"]]).map(([name, label, special]) => ({ name, label, special }));
+  if (u === "/api/mail/messages") return { total: 6, messages: mailList() };
+  if (u === "/api/mail/message") return { ...mailList()[0], to: "demo@exemple.fr", cc: "", message_id: "<1@x>", text: EN() ? "Hello,\n\nHere is the corrected version of the supplier contract.\nCan you review it before Thursday?\n\nThanks,\nSophie" : "Bonjour,\n\nVoici la version corrigée du contrat fournisseur.\nPeux-tu la relire avant jeudi ?\n\nMerci,\nSophie", attachments: [{ name: "contrat-v2.pdf", type: "application/pdf", size: 183000 }] };
+  return null;
+};
+
+http.createServer((req, res) => {
+  const url = new URL(req.url, "http://x");
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Dashboard-Token", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS" };
+  if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
+  if (url.pathname === "/__set") { for (const [k, v] of url.searchParams) state[k] = k === "accounts" ? Number(v) : v; res.writeHead(200, cors); return res.end("ok"); }
+  req.resume();
+  const body = route(req.method, url.pathname, url.searchParams);
+  if (body === null) { res.writeHead(404, { ...cors, "Content-Type": "application/json" }); return res.end('{"error":"mock: route inconnue"}'); }
+  res.writeHead(200, { ...cors, "Content-Type": "application/json" });
+  res.end(JSON.stringify(body));
+}).listen(PORT, "127.0.0.1", () => console.log("mock api sur", PORT));
+
+```
+
+<!-- FILE: frontend/scripts/screenshots.cjs sha256=d0576559fb2f24fb574b332de213deb773ec9ac26eb4c32c2f5576f1340e5b07 -->
+```javascript
+// Captures d'écran du didacticiel (src/assets/tutorial/<fr|en>-<nom>.jpg), prises dans Electron HORS ÉCRAN sur l'API factice.
+//   1) node scripts/mock-api.cjs &            2) node_modules/.bin/vite --config scripts/vite.shot.config.mjs &
+//   3) node_modules/.bin/electron scripts/screenshots.cjs
+// Profil Electron temporaire : ne touche ni la disposition, ni les réglages, ni la vraie Gateway.
+const { app, BrowserWindow } = require("electron");
+const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+const OUT = path.join(__dirname, "..", "src", "assets", "tutorial");
+const THEMES = ["glass", "zenith", "lightning", "mint", "ember"];
+const APP = "http://localhost:5199/", MOCK = "http://127.0.0.1:8765/__set";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "dash-shots-")));
+app.disableHardwareAcceleration();
+
+app.whenReady().then(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const win = new BrowserWindow({ width: 1280, height: 800, show: false, webPreferences: { offscreen: true, contextIsolation: true } });
+  const js = (code) => win.webContents.executeJavaScript(code);
+  let curLang = "fr";
+  const set = (q) => fetch(`${MOCK}?${new URLSearchParams({ lang: curLang, ...q })}`);
+  const until = async (cond, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await js(cond).catch(() => false)) return true; await sleep(150); } throw new Error("délai dépassé : " + cond); };
+  const load = async (lang) => { await win.loadURL(APP); await js(`localStorage.setItem("dashboard-lang", ${JSON.stringify(lang)})`); await win.loadURL(APP); await until(`document.querySelectorAll(".tile").length > 0`); await sleep(4300); }; // 4,3 s : laisse finir le lever de soleil du thème Braise (3 s)
+  const shot = async (name, lang) => { const img = await win.webContents.capturePage(); fs.writeFileSync(path.join(OUT, `${lang}-${name}.jpg`), img.toJPEG(84)); console.log("ok", `${lang}-${name}`); };
+  const click = (sel, txt) => js(`(() => { const els = [...document.querySelectorAll(${JSON.stringify(sel)})]; const e = ${txt ? `els.find((x) => x.textContent.includes(${JSON.stringify(txt)}))` : "els[0]"}; if (!e) return false; e.click(); return true; })()`);
+
+  for (const lang of (process.env.LANGS || "fr,en").split(",")) {
+    curLang = lang;
+    for (const th of THEMES) { await set({ theme: th, layout: "dash", accounts: 1 }); await load(lang); await shot(`theme-${th}`, lang); }
+    await set({ theme: "glass", layout: "dash", accounts: 1 }); await load(lang);
+    fs.copyFileSync(path.join(OUT, `${lang}-theme-glass.jpg`), path.join(OUT, `${lang}-tiles.jpg`));
+    win.setContentSize(1280, 1180); await sleep(400);
+    await click(".sb-bubble"); await until(`!!document.querySelector(".sidebar.open")`); await sleep(900);
+    // survol simulé (le :hover ne se déclenche pas hors écran) : capsule élargie, libellés + actions visibles
+    await js(`(() => { const st = document.createElement("style"); st.id = "shot-hover"; st.textContent = ".sidebar.open{width:272px!important}.sidebar.open .sb-label,.sidebar.open .sb-sec span{opacity:1!important;transform:none!important}.sidebar.open .sb-acts{opacity:1!important;pointer-events:auto}"; document.head.append(st); })()`);
+    await sleep(700); await shot("menu", lang);
+    win.setContentSize(1280, 800); await sleep(300);
+
+    await set({ layout: "skilledit" }); await load(lang);
+    await click(".ask-tempo button", "✎"); await until(`!!document.querySelector(".prompt-edit textarea")`); await sleep(500); await shot("skill", lang);
+
+    await set({ layout: "skillgen" }); await load(lang);
+    await until(`!!document.querySelector(".sg input")`);
+    await js(`(() => { const set = (el, v) => { const p = Object.getPrototypeOf(el); Object.getOwnPropertyDescriptor(p, "value").set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); };
+      const ins = document.querySelectorAll(".sg input")[0]; set(ins, "jira-du-jour"); })()`);
+    await click(".sg button", lang === "fr" ? "exemple" : "example"); await sleep(300);
+    await js(`document.querySelectorAll(".sg details").forEach((d) => (d.open = true)); document.querySelector('.sg input[type=checkbox]:not(:disabled)')?.click()`); await sleep(500); await shot("skillgen", lang);
+
+    await set({ layout: "mail", accounts: 1 }); await load(lang);
+    await until(`document.querySelectorAll(".mail-row").length > 0`); await click(".mail-row"); await until(`!!document.querySelector(".mail-read")`); await sleep(500); await shot("mail", lang);
+
+    for (const th of ["ember", "glass"]) { await set({ theme: th, layout: "meteo" }); await load(lang); await until(`document.querySelectorAll(".wx-img svg").length > 5`); await sleep(500); await shot(`meteo-${th}`, lang); }
+    for (const th of ["ember", "glass"]) { await set({ theme: th, layout: "launch" }); await load(lang); await until(`document.querySelectorAll(".tile-mini").length > 0`); await sleep(500); await shot(`launch-${th}`, lang); }
+    await set({ theme: "glass" });
+    for (const th of ["glass", "ember", "zenith", "lightning", "mint"]) { // graphiques d'une tuile MCP : barres, anneau, courbe, aux couleurs du thème
+      await set({ theme: th, layout: "chart" }); await load(lang);
+      await until(`document.querySelectorAll(".tile-btn[aria-pressed]:not(.tile-maxbtn)").length === 3`, 25000);
+      await js(`document.querySelectorAll(".tile-btn[aria-pressed]:not(.tile-maxbtn)").forEach((b) => b.click())`);
+      await until(`document.querySelectorAll(".dc-chart svg").length === 3`); await sleep(1500); await shot(`chart-${th}`, lang);
+    }
+    await set({ theme: "ember", layout: "charttable" }); await load(lang); // tableau trié (flèche ▲) + filtre actif
+    await until(`!!document.querySelector(".tile-chartbtn:not(.nodata)")`, 25000); await js(`document.querySelector(".tile-chartbtn").click()`);
+    await until(`!!document.querySelector(".dc-table th")`); await js(`document.querySelectorAll(".dc-cell")[3]?.classList.add("hov"); document.querySelector(".dc-table").open = true`); await sleep(1200); await shot("chart-table", lang);
+    await set({ theme: "glass" });
+    await set({ layout: "mailform", accounts: 0 }); await load(lang);
+    await until(`!!document.querySelector(".mail-form")`); await js(`(() => { const set = (el, v) => { const p = Object.getPrototypeOf(el); Object.getOwnPropertyDescriptor(p, "value").set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); }; set(document.querySelector('.mail-form input[type=email]'), "prenom@fournisseur.fr"); })()`);
+    await sleep(500); await shot("mailform", lang);
+  }
+  app.quit();
+}).catch((e) => { console.error("ÉCHEC :", e.message); app.exit(1); });
+
+```
+
+<!-- FILE: frontend/scripts/vite.shot.config.mjs sha256=0adc7685ec9217809c4401849d5c0f1eeab41532f6f4153001fa7b038284b969 -->
+```javascript
+// Serveur de dev dédié aux captures d'écran : /api est redirigé vers l'API factice (mock-api.cjs, port 8765), jamais vers la vraie Gateway.
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+export default defineConfig({ root: new URL("..", import.meta.url).pathname, plugins: [react()], server: { port: 5199, strictPort: true, proxy: { "/api": "http://127.0.0.1:8765" } } });
+
+```

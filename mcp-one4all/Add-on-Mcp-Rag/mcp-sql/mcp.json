@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "sql": {
+      "command": "python3",
+      "args": ["server.py"],
+      "cwd": ".",
+      "env": {}
+    }
+  }
+}
