@@ -10,6 +10,8 @@ import sys
 import threading
 from pathlib import Path
 
+import tls_certs  # noqa: F401  (certificats HTTPS du Python embarqué Windows)
+
 MODELS_DIR = Path(__file__).parent / "models"
 # Modèles locaux proposés par le menu LLM (GGUF Q4_K_M, téléchargés à la demande).
 MODELS = {

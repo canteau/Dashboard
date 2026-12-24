@@ -22,12 +22,12 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "998f6b887ed7a6ef44e84210d0237b715bed42ea7254f48dc418afec0a484103"
+  "sha256": "3ab94c04d24986f3af288ba1cda2c0bbddbc5a89dff097182805f54578e1ea75"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
-  "bytes": 755,
-  "sha256": "eb99b35fe82cfd29befa719cf58c27ca780e1d54ca075aed4fd96ee670e51326"
+  "bytes": 807,
+  "sha256": "25c995130e523a46a44e1ff3329a58dd04558d292157803fce679f89849e5aaf"
  },
  ".dockerignore": {
   "zone": "01-racine-et-packaging",
@@ -161,8 +161,8 @@
  },
  "gateway/llm.py": {
   "zone": "02-gateway",
-  "bytes": 8278,
-  "sha256": "05a401076c06af66e1799a966b1bdeadeb05bfe537ab4473697e61f4d000bfc3"
+  "bytes": 8359,
+  "sha256": "d6d1b51576706eb2dca99fdfdc8fc324cac458da27f3b8e9f29f68a9f3bb3435"
  },
  "gateway/llm_activity.py": {
   "zone": "02-gateway",
@@ -313,6 +313,11 @@
   "zone": "02-gateway",
   "bytes": 1473,
   "sha256": "b3996b6b0e3fc160a8133b8b2d709259fab48f9fd29d0bb78bbfb4363222a41b"
+ },
+ "gateway/tls_certs.py": {
+  "zone": "02-gateway",
+  "bytes": 591,
+  "sha256": "f2579ec1f2fe1acb7b7a2118fa18b5c7a44b0177cd6b2cf0d51836e44473886c"
  },
  "gateway/tools/import_google_csv.py": {
   "zone": "02-gateway",

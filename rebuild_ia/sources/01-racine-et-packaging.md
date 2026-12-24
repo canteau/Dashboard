@@ -335,13 +335,13 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=998f6b887ed7a6ef44e84210d0237b715bed42ea7254f48dc418afec0a484103 -->
+<!-- FILE: VERSION sha256=3ab94c04d24986f3af288ba1cda2c0bbddbc5a89dff097182805f54578e1ea75 -->
 ```
-0.2.2
+0.2.3
 
 ```
 
-<!-- FILE: .gitignore sha256=eb99b35fe82cfd29befa719cf58c27ca780e1d54ca075aed4fd96ee670e51326 -->
+<!-- FILE: .gitignore sha256=25c995130e523a46a44e1ff3329a58dd04558d292157803fce679f89849e5aaf -->
 ```
 node_modules
 dist
@@ -383,6 +383,8 @@ GEMINI.md
 .cursor/
 copilot-instructions.md
 mcp-one4all/.github/
+gateway/models
+mcp-one4all/gateway/.tools_snapshot/
 
 ```
 

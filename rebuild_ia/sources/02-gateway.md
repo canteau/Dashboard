@@ -399,7 +399,7 @@ def note(source: str, count: int) -> None:
 
 ```
 
-<!-- FILE: gateway/llm.py sha256=05a401076c06af66e1799a966b1bdeadeb05bfe537ab4473697e61f4d000bfc3 -->
+<!-- FILE: gateway/llm.py sha256=d6d1b51576706eb2dca99fdfdc8fc324cac458da27f3b8e9f29f68a9f3bb3435 -->
 ````python
 """LLM local embarqué (llama.cpp en processus). Aucun service externe requis.
 
@@ -412,6 +412,8 @@ import re
 import sys
 import threading
 from pathlib import Path
+
+import tls_certs  # noqa: F401  (certificats HTTPS du Python embarqué Windows)
 
 MODELS_DIR = Path(__file__).parent / "models"
 # Modèles locaux proposés par le menu LLM (GGUF Q4_K_M, téléchargés à la demande).
@@ -4360,6 +4362,25 @@ def remove(name: str) -> dict:
     p = _safe(name)
     p.unlink(missing_ok=True)
     return {"ok": True}
+
+```
+
+<!-- FILE: gateway/tls_certs.py sha256=f2579ec1f2fe1acb7b7a2118fa18b5c7a44b0177cd6b2cf0d51836e44473886c -->
+```python
+"""Certificats HTTPS pour `urllib` : importer ce module suffit.
+
+Le Python embarqué de Windows n'a pas de magasin de certificats : sans lui, tout téléchargement HTTPS fait avec `urllib`
+(modèle LLM, météo) échoue avec « CERTIFICATE_VERIFY_FAILED ». On pointe alors OpenSSL vers le paquet `certifi`
+(déjà installé avec httpx). Une valeur SSL_CERT_FILE déjà définie par l'utilisateur est respectée.
+"""
+import os
+
+if not os.environ.get("SSL_CERT_FILE"):
+    try:
+        import certifi
+        os.environ["SSL_CERT_FILE"] = certifi.where()
+    except ImportError:
+        pass
 
 ```
 
