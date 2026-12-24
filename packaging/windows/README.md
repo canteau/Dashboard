@@ -37,7 +37,7 @@ Options : `-Version X.Y.Z`, `-NoBuild` (réutilise `frontend\dist`). Avant : `cd
   Aucun Python système requis. Le module `venv` n'existe pas dans l'embeddable : un « venv propre » d'un MCP ajouté clone ce Python (`_clone_embedded`).
 - **Premier lancement** (`first-run.ps1`, console visible) : installe les dépendances dans les 2 environnements avec ce Python
   (llama-cpp-python en roue CPU précompilée ; connexion Internet requise), télécharge le modèle 1.5B, pose `.setup-done`.
-- **Désinstallation** : supprime l'application et les deux venv ; **garde** `gateway\data` (tuiles, coffre, comptes) et `gateway\models`.
+- **Désinstallation** : supprime tout le dossier d'installation (application, venv, `gateway\data` : tuiles, coffre, comptes ; modèles) via `uninstall-clean.cmd`. Une **mise à jour** ne touche pas aux données.
 - Mise à jour : installer un MSI de version supérieure (`MajorUpgrade`).
 
 ## Contenu et garde-fous

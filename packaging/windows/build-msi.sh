@@ -91,7 +91,7 @@ mkdir -p "$WORK/pyemb/Lib/site-packages"; unzip -q -o "$WORK"/pipwhl/pip-*.whl -
 mkdir -p "$STAGE/python"; cp -a "$WORK/pyemb/." "$STAGE/python/"
 echo "$VERSION" > "$STAGE/VERSION"
 cp README.md "$STAGE/" 2>/dev/null || true
-cp packaging/windows/dashboard.cmd packaging/windows/first-run.ps1 "$STAGE/"
+cp packaging/windows/dashboard.cmd packaging/windows/first-run.ps1 packaging/windows/uninstall-clean.cmd "$STAGE/"
 
 # --- garde-fous : aucune donnee personnelle ni fichier sensible dans le paquet
 if grep -rIli "canteau" "$STAGE" --exclude-dir=node_modules >/dev/null 2>&1; then die "donnees personnelles dans le paquet : $(grep -rIli canteau "$STAGE" --exclude-dir=node_modules | head -3 | tr '\n' ' ')"; fi

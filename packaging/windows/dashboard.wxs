@@ -25,7 +25,7 @@
       <Directory Id="AppMenuFolder" Name="Dashboard" />
     </StandardDirectory>
 
-    <!-- Chemins des environnements Python, relus a la desinstallation pour les supprimer (les donnees et le modele sont GARDES) -->
+    <!-- Chemins des environnements Python, relus a la desinstallation pour les supprimer (le reste du dossier est efface par uninstall-clean.cmd) -->
     <Property Id="GWVENV"><RegistrySearch Id="RsGwVenv" Root="HKCU" Key="Software\Dashboard" Name="GatewayVenv" Type="raw" /></Property>
     <Property Id="MCPVENV"><RegistrySearch Id="RsMcpVenv" Root="HKCU" Key="Software\Dashboard" Name="McpVenv" Type="raw" /></Property>
 
@@ -49,6 +49,12 @@
         <util:RemoveFolderEx On="uninstall" Property="MCPVENV" />
       </Component>
     </ComponentGroup>
+
+    <!-- Desinstallation (et seulement elle, pas une mise a jour) : efface tout le dossier, donnees et modele compris -->
+    <CustomAction Id="CleanAll" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="CleanAll" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
 
     <Feature Id="Main" Title="Dashboard" Level="1">
       <ComponentGroupRef Id="AppFiles" />

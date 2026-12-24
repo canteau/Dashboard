@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=3ab94c04d24986f3af288ba1cda2c0bbddbc5a89dff097182805f54578e1ea75 -->
+<!-- FILE: VERSION sha256=1725bfa6524c5265e7c171cf06568417d39b947fff49c242f03859479c82334b -->
 ```
-0.2.3
+0.2.4
 
 ```
 
@@ -1123,7 +1123,7 @@ esac
 
 ```
 
-<!-- FILE: packaging/windows/README.md sha256=23b5f64278a37bfb969e980b909f8204a262b98aaadae942f845d643a5e2946d -->
+<!-- FILE: packaging/windows/README.md sha256=f51b45c74f12d23d62fb97a4396967dcc12d9929c962ceece094953769118cb6 -->
 ````markdown
 # MSI Windows du Dashboard
 
@@ -1164,7 +1164,7 @@ Options : `-Version X.Y.Z`, `-NoBuild` (réutilise `frontend\dist`). Avant : `cd
   Aucun Python système requis. Le module `venv` n'existe pas dans l'embeddable : un « venv propre » d'un MCP ajouté clone ce Python (`_clone_embedded`).
 - **Premier lancement** (`first-run.ps1`, console visible) : installe les dépendances dans les 2 environnements avec ce Python
   (llama-cpp-python en roue CPU précompilée ; connexion Internet requise), télécharge le modèle 1.5B, pose `.setup-done`.
-- **Désinstallation** : supprime l'application et les deux venv ; **garde** `gateway\data` (tuiles, coffre, comptes) et `gateway\models`.
+- **Désinstallation** : supprime tout le dossier d'installation (application, venv, `gateway\data` : tuiles, coffre, comptes ; modèles) via `uninstall-clean.cmd`. Une **mise à jour** ne touche pas aux données.
 - Mise à jour : installer un MSI de version supérieure (`MajorUpgrade`).
 
 ## Contenu et garde-fous
@@ -1180,7 +1180,7 @@ signer le MSI avec `signtool` si besoin.
 
 ````
 
-<!-- FILE: packaging/windows/build-msi.ps1 sha256=48758ce040441dc0ce36a2b356d9d6ee199f6c9700a0561061b615b6a7be475e -->
+<!-- FILE: packaging/windows/build-msi.ps1 sha256=65fdd08f8d7292216bef3f17d4e445af8458a0141d8e1d103495ce4f475c96ef -->
 ```powershell
 # Construit le MSI Windows du Dashboard : dist-msi\Dashboard-<version>-x64.msi
 #
@@ -1278,7 +1278,7 @@ Copy-Item "$tmp\emb\*" "$Stage\python" -Recurse -Force
 Remove-Item $tmp -Recurse -Force
 Copy-Item VERSION "$Stage\VERSION"
 Copy-Item README.md "$Stage\" -ErrorAction SilentlyContinue
-Copy-Item packaging\windows\dashboard.cmd, packaging\windows\first-run.ps1 "$Stage\"
+Copy-Item packaging\windows\dashboard.cmd, packaging\windows\first-run.ps1, packaging\windows\uninstall-clean.cmd "$Stage\"
 
 # --- garde-fous : aucune donnee personnelle ni fichier sensible dans le paquet
 $bad = Get-ChildItem $Stage -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object {
@@ -1298,7 +1298,7 @@ Write-Host "      installer : msiexec /i `"$Msi`"   (ou double-clic ; par utilis
 
 ```
 
-<!-- FILE: packaging/windows/build-msi.sh sha256=2c0c2c3cd17a586b0e27acdb977da007e6f4fb7c3d81d14d9a4b259892993b7e -->
+<!-- FILE: packaging/windows/build-msi.sh sha256=5de95ad39631ec97cc80a80f6f520be82458cb111e820470e457971fec66de7d -->
 ```bash
 #!/usr/bin/env bash
 # Construit le MSI Windows DEPUIS LINUX (ou dans le conteneur dashboard-build : voir le Dockerfile a la racine) :
@@ -1393,7 +1393,7 @@ mkdir -p "$WORK/pyemb/Lib/site-packages"; unzip -q -o "$WORK"/pipwhl/pip-*.whl -
 mkdir -p "$STAGE/python"; cp -a "$WORK/pyemb/." "$STAGE/python/"
 echo "$VERSION" > "$STAGE/VERSION"
 cp README.md "$STAGE/" 2>/dev/null || true
-cp packaging/windows/dashboard.cmd packaging/windows/first-run.ps1 "$STAGE/"
+cp packaging/windows/dashboard.cmd packaging/windows/first-run.ps1 packaging/windows/uninstall-clean.cmd "$STAGE/"
 
 # --- garde-fous : aucune donnee personnelle ni fichier sensible dans le paquet
 if grep -rIli "canteau" "$STAGE" --exclude-dir=node_modules >/dev/null 2>&1; then die "donnees personnelles dans le paquet : $(grep -rIli canteau "$STAGE" --exclude-dir=node_modules | head -3 | tr '\n' ' ')"; fi
@@ -1494,7 +1494,7 @@ exit /b 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=a93fa8d43bee4ca39cf55fae75b009f4855c312afcb52f164e4acf6519926776 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=bb26a9329ec19f0fb9b748af3b9ed5eaacae6de4760f75d8158c1a12503e2e9c -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1523,7 +1523,7 @@ exit /b 0
       <Directory Id="AppMenuFolder" Name="Dashboard" />
     </StandardDirectory>
 
-    <!-- Chemins des environnements Python, relus a la desinstallation pour les supprimer (les donnees et le modele sont GARDES) -->
+    <!-- Chemins des environnements Python, relus a la desinstallation pour les supprimer (le reste du dossier est efface par uninstall-clean.cmd) -->
     <Property Id="GWVENV"><RegistrySearch Id="RsGwVenv" Root="HKCU" Key="Software\Dashboard" Name="GatewayVenv" Type="raw" /></Property>
     <Property Id="MCPVENV"><RegistrySearch Id="RsMcpVenv" Root="HKCU" Key="Software\Dashboard" Name="McpVenv" Type="raw" /></Property>
 
@@ -1547,6 +1547,12 @@ exit /b 0
         <util:RemoveFolderEx On="uninstall" Property="MCPVENV" />
       </Component>
     </ComponentGroup>
+
+    <!-- Desinstallation (et seulement elle, pas une mise a jour) : efface tout le dossier, donnees et modele compris -->
+    <CustomAction Id="CleanAll" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="CleanAll" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
 
     <Feature Id="Main" Title="Dashboard" Level="1">
       <ComponentGroupRef Id="AppFiles" />
@@ -1704,5 +1710,30 @@ Set-Content $marker $version -Encoding ascii
 Write-Progress -Id 1 -Activity "Installation du Dashboard" -Completed
 Say "Installation terminee."
 exit 0
+
+```
+
+<!-- FILE: packaging/windows/uninstall-clean.cmd sha256=4da98f1a7cbfe1377c407b7f2d7db2028b918b9229fbd0a35b606ce06289ef64 -->
+```bat
+@echo off
+REM Appele par le MSI a la DESINSTALLATION (pas lors d'une mise a jour) : supprime tout ce qui reste dans le dossier
+REM d'installation (donnees, coffre, modele LLM, environnements Python, journaux). Il se recopie dans %TEMP% et attend la fin
+REM de la desinstallation avant de supprimer le dossier (un script ne peut pas effacer le dossier dans lequel il se trouve).
+setlocal
+if "%~1"=="--run" goto run
+set "COPY=%TEMP%\dashboard-clean-%RANDOM%.cmd"
+copy /y "%~f0" "%COPY%" >nul
+start "" /min cmd /c ""%COPY%" --run "%~dp0""
+exit /b 0
+
+:run
+set "TARGET=%~2"
+REM garde-fou : uniquement le dossier d'installation par utilisateur
+if /i not "%TARGET:~-20%"=="\Programs\Dashboard\" goto end
+ping -n 9 127.0.0.1 >nul
+rd /s /q "%TARGET%" >nul 2>&1
+if exist "%TARGET%" ( ping -n 6 127.0.0.1 >nul & rd /s /q "%TARGET%" >nul 2>&1 )
+:end
+(goto) 2>nul & del "%~f0"
 
 ```

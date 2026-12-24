@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "3ab94c04d24986f3af288ba1cda2c0bbddbc5a89dff097182805f54578e1ea75"
+  "sha256": "1725bfa6524c5265e7c171cf06568417d39b947fff49c242f03859479c82334b"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -106,18 +106,18 @@
  },
  "packaging/windows/README.md": {
   "zone": "01-racine-et-packaging",
-  "bytes": 3670,
-  "sha256": "23b5f64278a37bfb969e980b909f8204a262b98aaadae942f845d643a5e2946d"
+  "bytes": 3745,
+  "sha256": "f51b45c74f12d23d62fb97a4396967dcc12d9929c962ceece094953769118cb6"
  },
  "packaging/windows/build-msi.ps1": {
   "zone": "01-racine-et-packaging",
-  "bytes": 9290,
-  "sha256": "48758ce040441dc0ce36a2b356d9d6ee199f6c9700a0561061b615b6a7be475e"
+  "bytes": 9329,
+  "sha256": "65fdd08f8d7292216bef3f17d4e445af8458a0141d8e1d103495ce4f475c96ef"
  },
  "packaging/windows/build-msi.sh": {
   "zone": "01-racine-et-packaging",
-  "bytes": 8008,
-  "sha256": "2c0c2c3cd17a586b0e27acdb977da007e6f4fb7c3d81d14d9a4b259892993b7e"
+  "bytes": 8046,
+  "sha256": "5de95ad39631ec97cc80a80f6f520be82458cb111e820470e457971fec66de7d"
  },
  "packaging/windows/dashboard.cmd": {
   "zone": "01-racine-et-packaging",
@@ -131,13 +131,18 @@
  },
  "packaging/windows/dashboard.wxs": {
   "zone": "01-racine-et-packaging",
-  "bytes": 3696,
-  "sha256": "a93fa8d43bee4ca39cf55fae75b009f4855c312afcb52f164e4acf6519926776"
+  "bytes": 4163,
+  "sha256": "bb26a9329ec19f0fb9b748af3b9ed5eaacae6de4760f75d8158c1a12503e2e9c"
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
   "bytes": 11657,
   "sha256": "8637f7483459dd6751153c80cf28a7059b0aa3603d1c14f53284786b31d73133"
+ },
+ "packaging/windows/uninstall-clean.cmd": {
+  "zone": "01-racine-et-packaging",
+  "bytes": 864,
+  "sha256": "4da98f1a7cbfe1377c407b7f2d7db2028b918b9229fbd0a35b606ce06289ef64"
  },
  "gateway/download_model.py": {
   "zone": "02-gateway",

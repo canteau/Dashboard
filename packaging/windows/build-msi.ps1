@@ -94,7 +94,7 @@ Copy-Item "$tmp\emb\*" "$Stage\python" -Recurse -Force
 Remove-Item $tmp -Recurse -Force
 Copy-Item VERSION "$Stage\VERSION"
 Copy-Item README.md "$Stage\" -ErrorAction SilentlyContinue
-Copy-Item packaging\windows\dashboard.cmd, packaging\windows\first-run.ps1 "$Stage\"
+Copy-Item packaging\windows\dashboard.cmd, packaging\windows\first-run.ps1, packaging\windows\uninstall-clean.cmd "$Stage\"
 
 # --- garde-fous : aucune donnee personnelle ni fichier sensible dans le paquet
 $bad = Get-ChildItem $Stage -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object {
