@@ -70,7 +70,7 @@ const flatRow = (r) => ({ key: r.key, summary: r.summary, status: r.status.name,
 const route = (m, u, q) => {
   if (u === "/api/mcps/jira/run") return { request: "Affiche mes tickets Jira ouverts.", answer: "", items: jiraRows().map((r) => ({ title: `${r.key} – ${r.summary}`, subtitle: "", fields: flatRow(r) })), raw: jiraRows(), engine: "mock", steps: [], read_only: true, cached: false, ran_at: Date.now() / 1000 };
   if (u === "/api/mcps/jira/credentials" || u.startsWith("/api/mcps/credentials")) return { supported: false };
-  if (u === "/api/layout") return m === "PUT" ? {} : LAYOUTS[state.layout] || LAYOUTS.dash;
+  if (u === "/api/layout") return m === "PUT" ? {} : state.layout === "first" ? null : LAYOUTS[state.layout] || LAYOUTS.dash; // "first" = 1er lancement (aucune disposition)
   if (u === "/api/registry") return m === "PUT" ? {} : { mcps: ["jira", "confluence", "outlook"], urls: [] };
   if (u === "/api/theme") return m === "PUT" ? {} : { name: state.theme, waves: false, fusion: state.fusion === "1", eco: false, transp: { on: true, level: 25 } };
   if (u === "/api/background") return m === "PUT" ? {} : { c1: "#f2f9f8", c2: "#bfe2e0", angle: 150 };

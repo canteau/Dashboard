@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=e959f750e92dbb7614ae28ac96f0a37272caed81d8bbb758791af7bfbb6106a0 -->
+<!-- FILE: VERSION sha256=be3c6d2c6c406a64d44f0b6464a887e290416dd90c524094485b1be00936d6d7 -->
 ```
-0.2.5
+0.2.6
 
 ```
 
@@ -582,7 +582,7 @@ Le Dashboard ne garde **aucun secret en clair** : tout passe par le coffre chiff
 
 ```
 
-<!-- FILE: docs/ARCHITECTURE.md sha256=d124e81201d0d57f104ac6f1a49ad18af251531e3d91d0600074b6ea69b13d5b -->
+<!-- FILE: docs/ARCHITECTURE.md sha256=206c5f8248c0c7b8d5275706e057504099ba8f4109d3dbb9cb0f6b04cb801d76 -->
 ```markdown
 # Architecture du Dashboard
 
@@ -604,7 +604,7 @@ Chaque élément affiché est une tuile : un skill, un MCP, une page web, un ter
 
 Une règle s'applique à tout ce qui s'affiche : un clic sur un élément ouvre son détail dans une nouvelle tuile, que vous fermez avec la croix ou la touche Échap. Un même détail ne s'ouvre jamais deux fois.
 
-La disposition des tuiles est enregistrée dans `gateway/data/layout.json` après chaque modification. Les pages web utilisent la balise `webview` d'Electron, parce que beaucoup de sites interdisent d'être affichés dans une `iframe`.
+La disposition des tuiles est enregistrée dans `gateway/data/layout.json` après chaque modification. Au tout premier lancement (aucune disposition enregistrée, `GET /api/layout` renvoie `null`), `defaultTiles()` (`App.jsx`) place l'horloge et la météo de Paris, une tuile Google et le client mail, calculées pour tenir entièrement dans la fenêtre (marge 16, écart 12, aucune tuile ne dépasse en bas). Les pages web utilisent la balise `webview` d'Electron, parce que beaucoup de sites interdisent d'être affichés dans une `iframe`.
 
 ## Les skills
 

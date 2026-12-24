@@ -769,7 +769,7 @@ export default defineConfig({
 
 ```
 
-<!-- FILE: frontend/scripts/mock-api.cjs sha256=f26e573fedc13a11313be1163ff8f13d7d2b0242dd966343b898c0f048ff8999 -->
+<!-- FILE: frontend/scripts/mock-api.cjs sha256=3397f1a1a4054089ddf2e0549218984b68fa94aba389bbbe479100f4dc54aa89 -->
 ```javascript
 // API FACTICE pour les captures d'écran du didacticiel : données inventées, aucune donnée réelle, aucune écriture disque.
 // Usage : node scripts/mock-api.cjs [port]   (piloté par screenshots.cjs via /__set?theme=…&layout=…&accounts=0|1)
@@ -843,7 +843,7 @@ const flatRow = (r) => ({ key: r.key, summary: r.summary, status: r.status.name,
 const route = (m, u, q) => {
   if (u === "/api/mcps/jira/run") return { request: "Affiche mes tickets Jira ouverts.", answer: "", items: jiraRows().map((r) => ({ title: `${r.key} – ${r.summary}`, subtitle: "", fields: flatRow(r) })), raw: jiraRows(), engine: "mock", steps: [], read_only: true, cached: false, ran_at: Date.now() / 1000 };
   if (u === "/api/mcps/jira/credentials" || u.startsWith("/api/mcps/credentials")) return { supported: false };
-  if (u === "/api/layout") return m === "PUT" ? {} : LAYOUTS[state.layout] || LAYOUTS.dash;
+  if (u === "/api/layout") return m === "PUT" ? {} : state.layout === "first" ? null : LAYOUTS[state.layout] || LAYOUTS.dash; // "first" = 1er lancement (aucune disposition)
   if (u === "/api/registry") return m === "PUT" ? {} : { mcps: ["jira", "confluence", "outlook"], urls: [] };
   if (u === "/api/theme") return m === "PUT" ? {} : { name: state.theme, waves: false, fusion: state.fusion === "1", eco: false, transp: { on: true, level: 25 } };
   if (u === "/api/background") return m === "PUT" ? {} : { c1: "#f2f9f8", c2: "#bfe2e0", angle: 150 };
@@ -973,11 +973,12 @@ app.whenReady().then(async () => {
 
 ```
 
-<!-- FILE: frontend/scripts/vite.shot.config.mjs sha256=0adc7685ec9217809c4401849d5c0f1eeab41532f6f4153001fa7b038284b969 -->
+<!-- FILE: frontend/scripts/vite.shot.config.mjs sha256=2c92c1d0feec65361b38f39ec45a2ec71e83f69d29b25f6e8f9b975d46428eae -->
 ```javascript
 // Serveur de dev dédié aux captures d'écran : /api est redirigé vers l'API factice (mock-api.cjs, port 8765), jamais vers la vraie Gateway.
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-export default defineConfig({ root: new URL("..", import.meta.url).pathname, plugins: [react()], server: { port: 5199, strictPort: true, proxy: { "/api": "http://127.0.0.1:8765" } } });
+import { fileURLToPath } from "node:url";
+export default defineConfig({ root: fileURLToPath(new URL("..", import.meta.url)), plugins: [react()], server: { port: 5199, strictPort: true, proxy: { "/api": "http://127.0.0.1:8765" } } });
 
 ```

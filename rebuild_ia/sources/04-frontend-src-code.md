@@ -120,7 +120,7 @@ export default function AlertButton({ tileId, kind, alert, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/App.jsx sha256=db383479a31511a3b1f342b5179f67e31bebdf9d32b2eca87347a77d742d87a7 -->
+<!-- FILE: frontend/src/App.jsx sha256=3ebff51f64362824f912e3be136e788844ad4c6e0a95177e36483028f3e751c4 -->
 ```jsx
 import { useCallback, useEffect, useRef, useState } from "react";
 import Tile from "./Tile.jsx";
@@ -136,7 +136,20 @@ import SearchPalette from "./SearchPalette.jsx";
 import BackgroundPanel, { DEFAULT_BG, gradient } from "./BackgroundPanel.jsx";
 import { getLayout, saveLayout, getRegistry, saveRegistry, getMcpCatalog, getBackground, saveBackground, getTheme, saveTheme, llmApi, mcpCreds, getWorkspaces, saveWorkspaces } from "./api.js";
 
-const DEFAULT = [{ id: "t0", type: "skill", skill: "mail-prioritizer", title: "mail-prioritizer", x: 24, y: 24, w: 420, h: 480, z: 1 }];
+// 1er lancement (aucune disposition enregistrée) : horloge et météo de Paris, Google et le client mail, calculés pour tenir
+// ENTIERS dans la fenêtre (marge 16, écart 12 comme align.js) : aucune tuile ne dépasse en bas ni à droite.
+const PARIS = { name: "Paris", country: "France", country_code: "FR", region: "Île-de-France", lat: 48.8534, lon: 2.3488, tz: "Europe/Paris" };
+function defaultTiles() {
+  const M = 16, G = 12, W = Math.max(document.documentElement.clientWidth, 900), H = Math.max(document.documentElement.clientHeight, 560);
+  const colW = 220, usable = H - 2 * M - G, clockH = Math.min(240, Math.floor(usable * 0.52)), wxH = Math.min(230, usable - clockH);
+  const x0 = M + colW + G, right = W - 64 - x0, /* 64 = pastille « + » à droite */ gW = Math.floor((right - G) / 2), mW = right - G - gW, h = H - 2 * M;
+  return [
+    { id: "clk-paris", type: "clock", title: "Paris", clock: { city: PARIS, mode: "digital", h12: false }, x: M, y: M, w: colW, h: clockH, z: 1 },
+    { id: "wx-paris", type: "weather", title: "Paris", weather: { city: PARIS, unit: "celsius" }, x: M, y: M + clockH + G, w: colW, h: wxH, z: 2 },
+    { id: "u-google", type: "url", url: "https://www.google.com/", title: "Google", x: x0, y: M, w: gW, h, z: 3 },
+    { id: "mail-client", type: "mail", title: "Client mail", x: x0 + gW + G, y: M, w: mW, h, z: 4 },
+  ];
+}
 const EPHEMERAL = new Set(["detail", "tool", "secret"]); // tuiles de détail : jamais sauvegardées
 
 export default function App() {
@@ -168,7 +181,7 @@ export default function App() {
   const bgLoaded = useRef(false);
   const timers = useRef({});
 
-  // Chargement : on réessaie tant que la Gateway ne répond pas. Ne JAMAIS retomber sur DEFAULT en cas
+  // Chargement : on réessaie tant que la Gateway ne répond pas. Ne JAMAIS retomber sur defaultTiles() en cas
   // d'erreur, sinon la sauvegarde écraserait la disposition enregistrée.
   useEffect(() => {
     let off = false;
@@ -176,7 +189,7 @@ export default function App() {
       const go = () => fn().then((v) => !off && set(v)).catch(() => !off && setTimeout(go, 1000));
       go();
     };
-    retry(getLayout, (l) => setTiles(colorize(Array.isArray(l) && l.length ? l : DEFAULT)));
+    retry(getLayout, (l) => setTiles(colorize(Array.isArray(l) ? l : defaultTiles())));
     // 1er lancement : tous les MCP du catalogue sont ajoutés (retirables ensuite avec −).
     retry(getWorkspaces, (w) => setWs(w && w.spaces ? w : { current: "", spaces: {} }));
     retry(getRegistry, async (r) => setRegistry(r && r.mcps ? { urls: [], ...r } : { mcps: await getMcpCatalog().catch(() => []), urls: [] }));
