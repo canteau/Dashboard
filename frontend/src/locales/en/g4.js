@@ -130,4 +130,6 @@ export default {
   "Le build actuel est CPU seul : recompilation Vulkan nécessaire, voir ci-dessous.": "The current build is CPU-only: a Vulkan rebuild is required, see below.",
   "charge": "load", "Mo de mémoire": "MB of memory", "Charge du GPU": "GPU load",
   "Charge non mesurable sur ce GPU (nvidia-smi ou AMD requis).": "Load cannot be measured on this GPU (nvidia-smi or AMD required).",
+  "Écrans": "Screens", "Afficher l'écran {n} (F{n})": "Show screen {n} (F{n})", "Supprimer l'écran {n}": "Delete screen {n}", "Ajouter un écran (4 au maximum)": "Add a screen (4 at most)",
+  "Supprimer l'écran {n} et ses {c} tuiles ?": "Delete screen {n} and its {c} tiles?",
 }

@@ -18,7 +18,7 @@ Chaque élément affiché est une tuile : un skill, un MCP, une page web, un ter
 
 Une règle s'applique à tout ce qui s'affiche : un clic sur un élément ouvre son détail dans une nouvelle tuile, que vous fermez avec la croix ou la touche Échap. Un même détail ne s'ouvre jamais deux fois.
 
-La disposition des tuiles est enregistrée dans `gateway/data/layout.json` après chaque modification. Au tout premier lancement (aucune disposition enregistrée, `GET /api/layout` renvoie `null`), `defaultTiles()` (`App.jsx`) place l'horloge et la météo de Paris, une tuile Google, le client mail, une note, le coffre de secrets et un terminal, calculés pour tenir entièrement dans la fenêtre (marge 16, écart 12, aucune tuile ne dépasse en bas). Les pages web utilisent la balise `webview` d'Electron, parce que beaucoup de sites interdisent d'être affichés dans une `iframe`.
+La disposition des tuiles est enregistrée dans `gateway/data/layout.json` après chaque modification. Le Dashboard a jusqu'à 4 écrans (Réglages > Écrans, touches F1 à F4), chacun avec ses tuiles et son thème ; l'écran actif est dans `layout.json`/`theme.json`, les autres dans `screens.json`. Au tout premier lancement (aucune disposition enregistrée, `GET /api/layout` renvoie `null`), `defaultTiles()` (`App.jsx`) place l'horloge et la météo de Paris, une tuile Google, le client mail, une note, le coffre de secrets et un terminal, calculés pour tenir entièrement dans la fenêtre (marge 16, écart 12, aucune tuile ne dépasse en bas). Les pages web utilisent la balise `webview` d'Electron, parce que beaucoup de sites interdisent d'être affichés dans une `iframe`.
 
 ## Les skills
 

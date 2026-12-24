@@ -32,8 +32,8 @@ export function themeColors(tiles, type) {
 }
 
 // Complète les tuiles sans couleurs (anciennes sauvegardes) avec le thème de leur type.
-export function colorize(tiles) {
+export function colorize(tiles, others = []) {
   const out = [];
-  for (const t of tiles) out.push(t.bg && t.color ? t : { ...t, ...themeColors([...tiles, ...out], t.type) });
+  for (const t of tiles) out.push(t.bg && t.color ? t : { ...t, ...themeColors([...tiles, ...out, ...others], t.type) });
   return out;
 }

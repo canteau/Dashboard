@@ -120,7 +120,7 @@ export default function AlertButton({ tileId, kind, alert, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/App.jsx sha256=539df17d088e4216fb0a95668c3d346af6fceecfffffc9d3aedf0201e51afab3 -->
+<!-- FILE: frontend/src/App.jsx sha256=20dfaa54ac58bcb628b2691ea384c76ae707acb414c3713fd1efd7bdc1a4ec72 -->
 ```jsx
 import { useCallback, useEffect, useRef, useState } from "react";
 import Tile from "./Tile.jsx";
@@ -129,12 +129,12 @@ import Sidebar from "./Sidebar.jsx";
 import WaveBackground from "./WaveBackground.jsx";
 import LlmPanel from "./LlmPanel.jsx";
 import InfoPanel from "./InfoPanel.jsx";
-import { useI18n } from "./i18n.jsx";
+import { useI18n, useT } from "./i18n.jsx";
 import { alignTiles } from "./align.js";
 import UnlockGate from "./UnlockGate.jsx";
 import SearchPalette from "./SearchPalette.jsx";
 import BackgroundPanel, { DEFAULT_BG, gradient } from "./BackgroundPanel.jsx";
-import { getLayout, saveLayout, getRegistry, saveRegistry, getMcpCatalog, getBackground, saveBackground, getTheme, saveTheme, llmApi, mcpCreds, getWorkspaces, saveWorkspaces } from "./api.js";
+import { getLayout, saveLayout, getRegistry, saveRegistry, getMcpCatalog, getBackground, saveBackground, getTheme, saveTheme, llmApi, mcpCreds, getWorkspaces, saveWorkspaces, getScreens, saveScreens } from "./api.js";
 
 // 1er lancement (aucune disposition enregistrée) : horloge et météo de Paris, Google et le client mail, calculés pour tenir
 // ENTIERS dans la fenêtre (marge 16, écart 12 comme align.js) : aucune tuile ne dépasse en bas ni à droite.
@@ -159,9 +159,11 @@ const EPHEMERAL = new Set(["detail", "tool", "secret"]); // tuiles de détail : 
 
 export default function App() {
   const { setPref } = useI18n();
+  const t = useT();
   const [infoPanel, setInfoPanel] = useState(false); // informations et didacticiel
   const [searchOpen, setSearchOpen] = useState(false);
   const [tiles, setTiles] = useState(null); // null = pas encore chargé
+  const [screens, setScreens] = useState(null); // écrans : { count (1..4), active, saved: { n: tuiles } } ; layout.json = tuiles de l'écran actif
   const [ws, setWs] = useState(null); // espaces de travail : { current: nom actif, spaces: { nom: { tiles } } }
   const [registry, setRegistry] = useState(null); // { mcps: [noms], urls: [{id, url, title}] }
   const [bg, setBg] = useState(DEFAULT_BG); // dégradé de fond (menu « Fond » d'Electron)
@@ -196,6 +198,7 @@ export default function App() {
     };
     retry(getLayout, (l) => setTiles(colorize(Array.isArray(l) ? l : defaultTiles())));
     // 1er lancement : tous les MCP du catalogue sont ajoutés (retirables ensuite avec −).
+    retry(getScreens, (s) => setScreens(s && s.count ? { saved: {}, looks: {}, ...s } : { count: 1, active: 1, saved: {}, looks: {} }));
     retry(getWorkspaces, (w) => setWs(w && w.spaces ? w : { current: "", spaces: {} }));
     retry(getRegistry, async (r) => setRegistry(r && r.mcps ? { urls: [], ...r } : { mcps: await getMcpCatalog().catch(() => []), urls: [] }));
     retry(getTheme, (t) => { if (t && (["glass", "zenith", "lightning", "mint", "ember"].includes(t.name))) setTheme(t.name); if (t) setWaves(!!t.waves); setFusion(t ? !!t.fusion : true); /* 1er lancement : menus fusionnés */ if (t) setEco(!!t.eco); if (t && t.transp) setTransp({ on: t.transp.on !== false, level: Number(t.transp.level) || 25 }); themeLoaded.current = true; });
@@ -264,6 +267,7 @@ export default function App() {
   };
   useEffect(() => { if (tiles) persist("layout", saveLayout, tiles.filter((t) => !EPHEMERAL.has(t.type))); }, [tiles]);
   useEffect(() => { if (registry) persist("registry", saveRegistry, registry); }, [registry]);
+  useEffect(() => { if (screens) persist("screens", saveScreens, screens); }, [screens]);
   useEffect(() => { if (ws) persist("workspaces", saveWorkspaces, ws); }, [ws]);
   // L'espace actif suit les modifications de la disposition (déplacements, ajouts, retraits) : rien à « enregistrer ».
   useEffect(() => {
@@ -376,7 +380,7 @@ export default function App() {
       if (exists) return ts.map((t) => (t === exists ? { ...t, z: top(ts) } : t));
       const n = ts.length;
       const pos = from ? { x: from.x + 40, y: from.y + 40 } : { x: 40 + 30 * (n % 8), y: 40 + 30 * (n % 8) };
-      const nt = { id, w: 420, h: 360, z: top(ts), ...pos, ...(EPHEMERAL.has(base.type) ? {} : themeColors(ts, base.type)), ...base };
+      const nt = { id, w: 420, h: 360, z: top(ts), ...pos, ...(EPHEMERAL.has(base.type) ? {} : themeColors([...ts, ...otherScreensTiles()], base.type)), ...base };
       { // la tuile reste entièrement dans la fenêtre (rabattue vers la gauche / le haut si elle déborde)
         const W = window.innerWidth, H = window.innerHeight, m = 8;
         nt.w = Math.min(nt.w, W - 2 * m); nt.h = Math.min(nt.h, H - 2 * m);
@@ -421,6 +425,44 @@ export default function App() {
     setWs((w) => ({ current: name, spaces: { ...w.spaces, ...(w.current && w.spaces[w.current] ? { [w.current]: { ...w.spaces[w.current], tiles: snapshot() } } : {}) } }));
     setTiles(colorize(target.tiles));
   });
+  const MAX_SCREENS = 4;
+  // Chaque écran a son apparence (thème, ondulation, transparence, fond) ; theme.json / background.json = celle de l'écran actif.
+  const look = () => ({ name: theme, waves, transp, bg });
+  const applyLook = (l) => { if (!l) return; setTheme(l.name); setWaves(!!l.waves); setTransp(l.transp); setBg(l.bg); };
+  const otherScreensTiles = () => Object.values(screens?.saved || {}).flat(); // couleurs de tuile héritées d'un écran à l'autre
+  const switchScreen = discrete((n) => {
+    if (!screens || !tiles || n === screens.active || n < 1 || n > screens.count) return;
+    setScreens({ ...screens, active: n, saved: { ...screens.saved, [screens.active]: snapshot() }, looks: { ...screens.looks, [screens.active]: look() } });
+    applyLook(screens.looks?.[n]);
+    setTiles(colorize(screens.saved[n] || [], snapshot()));
+    setWs((w) => (w && w.current ? { ...w, current: "" } : w)); // un espace de travail suit UN écran : on le détache
+  });
+  const addScreen = discrete(() => {
+    if (!screens || !tiles || screens.count >= MAX_SCREENS) return;
+    const n = screens.count + 1;
+    setScreens({ count: n, active: n, saved: { ...screens.saved, [screens.active]: snapshot(), [n]: [] }, looks: { ...screens.looks, [screens.active]: look(), [n]: look() } }); // le nouvel écran part de l'apparence courante
+    setTiles([]);
+    setWs((w) => (w && w.current ? { ...w, current: "" } : w));
+  });
+  const removeScreen = discrete(() => {
+    if (!screens || !tiles || screens.count <= 1) return;
+    const n = screens.count, onIt = screens.active === n, c = (onIt ? snapshot() : screens.saved[n] || []).length;
+    if (c && !window.confirm(t("Supprimer l'écran {n} et ses {c} tuiles ?", { n, c }))) return;
+    const saved = { ...screens.saved }, looks = { ...screens.looks }; delete saved[n]; delete looks[n];
+    setScreens({ count: n - 1, active: onIt ? n - 1 : screens.active, saved, looks });
+    if (onIt) { applyLook(looks[n - 1]); setTiles(colorize(saved[n - 1] || [], Object.values(saved).flat())); setWs((w) => (w && w.current ? { ...w, current: "" } : w)); }
+  });
+  const switchRef = useRef(null);
+  switchRef.current = switchScreen;
+  useEffect(() => { // F1..F4 : écran 1..4 (sans effet si l'écran n'existe pas)
+    const onF = (e) => {
+      const m = /^F([1-4])$/.exec(e.key);
+      if (!m || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+      e.preventDefault(); switchRef.current(Number(m[1]));
+    };
+    window.addEventListener("keydown", onF);
+    return () => window.removeEventListener("keydown", onF);
+  }, []);
   const deleteSpace = discrete((name) => setWs((w) => { const spaces = { ...w.spaces }; delete spaces[name]; return { current: w.current === name ? "" : w.current, spaces }; }));
   const openHealth = () => openTile("health", { type: "health", title: "Santé", w: 400, h: 440 });
   const openSystem = () => openTile("sys", { type: "system", title: "Système", interval: 5, w: 460, h: 520 });
@@ -484,7 +526,7 @@ export default function App() {
       {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
       {bgPanel && <BackgroundPanel theme={theme} bg={bg} onChange={(p) => setBg((b) => ({ ...b, ...p }))} onClose={() => setBgPanel(false)} />}
       <Sidebar fusion={fusion} display={{ theme, setTheme, waves, setWaves, eco, setEco, fusion, setFusion, transp, setTransp }} registry={registry} openIds={new Set(tiles.map((t) => t.id))} openTypes={new Set(tiles.map((t) => t.type))}
-        openMcps={new Set(tiles.filter((t) => t.type === "mcp").map((t) => t.mcp))} workspaces={ws}
+        openMcps={new Set(tiles.filter((t) => t.type === "mcp").map((t) => t.mcp))} workspaces={ws} screens={screens} screenActions={{ switchScreen, addScreen, removeScreen, max: MAX_SCREENS }}
         actions={actions} />
     </>
   );
@@ -3004,7 +3046,7 @@ export default function SecretTile({ secretId, onClose }) {
 
 ```
 
-<!-- FILE: frontend/src/Sidebar.jsx sha256=d856e6217451282826fcaeef484e6ec635ac93384fb723e450229c8afb452d56 -->
+<!-- FILE: frontend/src/Sidebar.jsx sha256=d65b00ab6b74338d57abb262fa386d07655fb2c1d0fa5c29c896a6327a70197f -->
 ```jsx
 import Flag from "./Flag.jsx";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -3038,7 +3080,7 @@ const P = { // icônes : tracés SVG 20x20, trait seul (couleur = thème)
 const Icon = ({ d }) => <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
 export default function Sidebar(p) {
-  const { registry, openIds, workspaces, actions: a, display: dsp } = p;
+  const { registry, openIds, workspaces, actions: a, display: dsp, screens, screenActions: sa } = p;
   const { t, pref, lang, setPref } = useI18n();
   const llm = useLlm();
   const np = useNotifyPrefs();
@@ -3048,7 +3090,6 @@ export default function Sidebar(p) {
   const [status, setStatus] = useState({}); // nom MCP -> "on" | "off"
   const [vaultExists, setVaultExists] = useState(true);
   const [url, setUrl] = useState("");
-  const [spaceName, setSpaceName] = useState("");
   const [err, setErr] = useState("");
   const nav = useRef(null);
   const leave = useRef(null);
@@ -3154,14 +3195,21 @@ export default function Sidebar(p) {
         {sec(t("Affichage"))}
         {window.dashboard?.fullscreen && row("full", "full", t("Plein écran"), () => window.dashboard.fullscreen.set(!full), full, { toggle: true, sw: true, title: t("Plein écran : le menu du haut est caché, il apparaît quand la souris touche le haut de l'écran. Un nouveau clic revient à l'affichage normal. Le choix est mémorisé et appliqué à chaque démarrage (F11 fait la même chose).") })}
         {full && window.dashboard?.fullscreen?.menubar && row("menubar", "full", t("Afficher le menu de l'interface"), () => { const v = !bar; setBar(v); window.dashboard.fullscreen.menubar.set(v); }, bar, { toggle: true, sw: true, title: t("ON : le menu de l'interface (Fichier, Édition…) apparaît quand la souris touche le haut de l'écran. OFF : il n'est jamais affiché en plein écran. Choix mémorisé.") })}
-        {sec(t("Espaces de travail"))}
-        {workspaces && Object.keys(workspaces.spaces).length === 0 && <p className="sb-note">{t("Aucun espace : enregistre la disposition actuelle ci-dessous")}</p>}
-        {workspaces && Object.keys(workspaces.spaces).map((n) => row(`w-${n}`, "layers", n, () => { a.switchSpace(n); close(); }, workspaces.current === n, {
-          title: t("Afficher cet espace ({n} tuiles)", { n: workspaces.spaces[n].tiles.length }), acts: act("−", t("Supprimer cet espace (les tuiles affichées ne changent pas)"), () => a.deleteSpace(n)) }))}
-        <form className="sb-row sb-form" onSubmit={(e) => { e.preventDefault(); if (spaceName.trim()) { a.saveSpace(spaceName); setSpaceName(""); } }}>
-          <span className="sb-item" title={t("Enregistre la disposition actuelle sous ce nom ; elle suit ensuite tes modifications")}><span className="sb-ico"><Icon d={P.plus} /></span>
-            <span className="sb-label"><input value={spaceName} onChange={(e) => setSpaceName(e.target.value)} placeholder={t("Nom (ex. Matin, Dev, Réunion)")} maxLength={40} /></span></span>
-        </form>
+        {screens && <>
+          {sec(t("Écrans"))}
+          <div className="sb-screens">
+            {Array.from({ length: screens.count }, (_, i) => i + 1).map((n) => (
+              <span key={n} className="scr-wrap">
+                <button className={`scr-box${screens.active === n ? " on" : ""}`} onClick={() => sa.switchScreen(n)} title={t("Afficher l'écran {n} (F{n})", { n })} aria-pressed={screens.active === n}>
+                  <svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="3" width="26" height="17" rx="2.5" /><path d="M12 25h8M16 20v5" /></svg><b>{n}</b>
+                </button>
+                {n === screens.count && n > 1 && <button className="scr-del" onClick={() => sa.removeScreen()} title={t("Supprimer l'écran {n}", { n })}>×</button>}
+              </span>
+            ))}
+            {screens.count < sa.max && <button className="scr-box scr-add" onClick={() => sa.addScreen()} title={t("Ajouter un écran (4 au maximum)")}>
+              <svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="3" width="26" height="17" rx="2.5" /><path d="M12 25h8M16 20v5M16 8v8M12 12h8" /></svg></button>}
+          </div>
+        </>}
         {dsp && <>
           {sec(t("Thème"))}
           {THEME_LIST.map(([id, name]) => row(`th-${id}`, "palette", t(name), () => dsp.setTheme(id), dsp.theme === id, { toggle: true }))}
@@ -4468,7 +4516,7 @@ export function alignTiles(tiles, areaW = window.innerWidth) {
 
 ```
 
-<!-- FILE: frontend/src/api.js sha256=aaec56546fa02d4266d47398361d6ef626cea914fd40ff68922df77dd2fa5d28 -->
+<!-- FILE: frontend/src/api.js sha256=ce5bcd0c689545b95c6054ba68cd54e419ed3c53207c69b547adbbdc2a4a168b -->
 ```javascript
 // En dev, le proxy Vite sert /api ; en prod (file:// dans Electron) on vise la Gateway directement.
 export const API = import.meta.env.DEV ? "" : "http://127.0.0.1:8000";
@@ -4621,12 +4669,14 @@ export const healthApi = {
   get: () => secureCall("/api/health"),
   cleanup: () => secureCall("/api/health/cleanup", "POST", {}),
 };
+export const getScreens = () => fetch(`${API}/api/screens`).then((r) => r.json());
+export const saveScreens = (s) => put("/api/screens", s);
 export const getWorkspaces = () => fetch(`${API}/api/workspaces`).then((r) => r.json());
 export const saveWorkspaces = (ws) => put("/api/workspaces", ws);
 
 ```
 
-<!-- FILE: frontend/src/colors.js sha256=f02cb2a20b499bd89cf300adeac49b505ae12be998436b663a023b40d8ed3b72 -->
+<!-- FILE: frontend/src/colors.js sha256=5864ad569131d8082c5bce77fb9f05a8c6a5f683311a810575baf8bb53a60821 -->
 ```javascript
 // Couleurs automatiques d'une nouvelle tuile : fond pastel de teinte variée + texte de même teinte, assez contrasté (WCAG AA ≥ 4.5).
 function hslToHex(h, s, l) {
@@ -4662,9 +4712,9 @@ export function themeColors(tiles, type) {
 }
 
 // Complète les tuiles sans couleurs (anciennes sauvegardes) avec le thème de leur type.
-export function colorize(tiles) {
+export function colorize(tiles, others = []) {
   const out = [];
-  for (const t of tiles) out.push(t.bg && t.color ? t : { ...t, ...themeColors([...tiles, ...out], t.type) });
+  for (const t of tiles) out.push(t.bg && t.color ? t : { ...t, ...themeColors([...tiles, ...out, ...others], t.type) });
   return out;
 }
 
@@ -4726,7 +4776,7 @@ export const useT = () => useContext(Ctx).t;
 
 ```
 
-<!-- FILE: frontend/src/infoContent.js sha256=ce286ec2b00861a4fbe45d8fb85281d9f513b9c28de1bfcea84d837300d9909e -->
+<!-- FILE: frontend/src/infoContent.js sha256=9932ca3f82827ab55affcd5ba6e4ff0c7723111364ef560a7dc482117cc0e1f9 -->
 ```javascript
 // Contenu du didacticiel, FR et EN côte à côte (aucune clé de traduction à synchroniser).
 // imgs : noms de captures (src/assets/tutorial/<langue>-<nom>.jpg, générées par scripts/screenshots).
@@ -4774,7 +4824,7 @@ export const CHAPTERS = [
       "Clic sur « + » : la pastille grandit vers le haut et le bas et affiche une colonne d'icônes. Survole-la : la capsule s'élargit et montre tous les libellés, les actions de chaque ligne (⧉ − 🗑) et les champs d'ajout. Quand la souris la quitte, elle redevient un « + ». × en haut ou Échap la referme.",
       "Moteur LLM : un clic ouvre la fenêtre des réglages, au milieu de l'écran. Le voyant rond indique l'état (vert = actif, orange = LLM local de secours, rouge = injoignable). À côté, le pictogramme de puce électronique est le GPU : vert = le LLM local utilise la carte graphique (Vulkan), orange = « CPU seul » (accélération non activée : calcul sur le processeur, plus lent ; l'activer dans les réglages), rouge = « GPU absent » (demandé mais ce build de llama.cpp est CPU seul : recompiler avec Vulkan et redémarrer). Menu déployé, une puce de texte remplace le pictogramme et l'infobulle de la ligne donne la raison. Le petit crayon en bout de ligne signale qu'elle est modifiable : un clic ouvre les réglages (moteur, modèle, GPU).",
       "MCP : un par ligne ; le nom ouvre la tuile, la pastille verte/rouge indique si le MCP répond, ⧉ ouvre une autre tuile du même MCP (avec son propre prompt), − le retire ; une liste permet d'en ajouter.",
-      "Pages web : ajoute une adresse https:// ; la ligne est marquée quand la tuile est ouverte. Système, Espaces de travail, Notifications (4 interrupteurs), Apps, Skills : voir les chapitres suivants.",
+      "Pages web : ajoute une adresse https:// ; la ligne est marquée quand la tuile est ouverte. Système, Écrans, Notifications (4 interrupteurs), Apps, Skills : voir les chapitres suivants.",
       "Affichage : « Plein écran » cache la barre de fenêtre et le menu du haut ; le menu réapparaît quand la souris touche le haut de l'écran. Un nouveau clic (ou F11) revient à l'affichage normal. Le choix est mémorisé et réappliqué à chaque démarrage. En plein écran, une ligne rouge « Quitter le Dashboard » (icône éteindre) apparaît en haut du menu pour fermer l'application. Les tuiles s'étirent (hauteur et largeur) pour garder, avec les bords haut, gauche, bas et droite, la même marge que dans le dashboard normal, tout en conservant les écarts entre tuiles ; en quittant le plein écran, tailles et positions d'avant reviennent.",
       "Aide : « Didacticiel » ouvre ce panneau, et le drapeau (au survol) change la langue immédiatement.",
       "Recherche globale : Ctrl+K (Cmd+K sous macOS) ouvre une barre de recherche. Tape quelques lettres pour trouver une tuile ouverte, une tuile à ajouter, un MCP, une page web, un Skill ou une entrée du coffre (nom, URL et identifiant seulement, jamais le mot de passe) ; ↑ ↓ pour choisir, Entrée ouvre, Échap ferme."] },
@@ -4782,7 +4832,7 @@ export const CHAPTERS = [
       "Click “+”: the pill grows up and down and shows a column of icons. Hover it: the capsule widens and shows every label, each row's actions (⧉ − 🗑) and the add fields. When the mouse leaves, it goes back to a “+”. × at the top or Esc closes it.",
       "LLM engine: a click opens the settings window, in the middle of the screen. The round dot shows the state (green = active, orange = local fallback LLM, red = unreachable). Next to it, the chip-shaped pictogram is the GPU: green = the local LLM uses the graphics card (Vulkan), orange = “CPU only” (acceleration not enabled: computing on the processor, slower; enable it in the settings), red = “GPU missing” (requested but this llama.cpp build is CPU-only: rebuild with Vulkan and restart). When the menu is expanded, a text chip replaces the pictogram and the row tooltip gives the reason. The small pencil at the end of the row means it is editable: a click opens the settings (engine, model, GPU).",
       "MCP: one per line; the name opens its tile, the green/red dot tells whether the MCP answers, ⧉ opens another tile for the same MCP (with its own prompt), − removes it; a list lets you add more.",
-      "Web pages: add an https:// address; the row is marked while the tile is open. System, Workspaces, Notifications (4 switches), Apps, Skills: see the next chapters.",
+      "Web pages: add an https:// address; the row is marked while the tile is open. System, Screens, Notifications (4 switches), Apps, Skills: see the next chapters.",
       "Display: “Full screen” hides the window frame and the top menu; the menu comes back when the mouse touches the top of the screen. Click again (or F11) to return to the normal display. The choice is remembered and reapplied at every start. In full screen, a red “Quit the Dashboard” row (power icon) appears at the top of the menu to close the application. Tiles stretch (height and width) to keep the same margin as in the normal dashboard to the top, left, bottom and right edges, while keeping the gaps between tiles; when leaving full screen, the previous sizes and positions come back.",
       "Help: “Tutorial” opens this panel, and the flag (on hover) switches the language instantly.",
       "Global search: Ctrl+K (Cmd+K on macOS) opens a search bar. Type a few letters to find an open tile, a tile to add, an MCP, a web page, a Skill or a vault entry (name, URL and user name only, never the password); ↑ ↓ choose, Enter opens, Esc closes."] },
@@ -4895,7 +4945,7 @@ export const CHAPTERS = [
       "Horloge : l'heure d'une ville au choix, en numérique (24 h ou AM/PM) ou sur cadran, dans une mini-tuile. La ville se choisit avec ⚙ (fuseau donné par la recherche) ; le bouton 🕐 bascule cadran / numérique. Un petit monument du pays à gauche du nom de la ville (cathédrale pour la France, Big Ben, Colisée, torii, pyramides…). Menu + > Apps > Horloge.",
       "Météo : mini-tuile avec une image (soleil, nuage, pluie, neige, orage…), le nom de la ville et la température. Au survol seulement, l'image s'anime : nuage qui arrive, pluie ou neige qui tombe, soleil qui tourne et brille, éclair, brouillard qui glisse, lune qui luit (coupé en mode économique). Le ⚙ de la tuile permet de chercher une ville et de choisir l'unité (Celsius ou Fahrenheit) ; le bouton °C/°F la change d'un clic. Un clic sur la tuile ouvre le détail : ressenti, humidité, vent, précipitations et prévisions sur 5 jours. Données : Open-Meteo, gratuit, sans compte ni clé.",
       "Santé de l'application : charge machine, CPU/mémoire de la Gateway, moteur LLM, processus MCP et orphelins. « Nettoyer les orphelins » les arrête ; « Stop / Start » arrête tout (Gateway, MCP, LLM) puis relance proprement et recharge la fenêtre.",
-      "Espaces de travail (menu + > ⚙ Réglages) : enregistre la disposition actuelle sous un nom (Matin, Dev, Réunion…) et bascule d'un clic ; l'espace actif suit tes modifications.",
+      "Écrans (menu + > ⚙ Réglages > Écrans) : jusqu'à 4 écrans, chacun avec ses tuiles et son thème. Le « + » à côté du dessin d'écran en crée un, un clic sur une boîte (ou F1 à F4) bascule, le « × » supprime le dernier.",
       "Notifications de bureau : mail urgent, rendez-vous dans 10 min, nouveau ticket Jira (réglables dans le menu +). Elles partent des tuiles ouvertes, sans doublon. Secrets : mots de passe et jetons des MCP, comptes mail et clés d'API ne sont gardés que dans le coffre chiffré ; au démarrage, une fenêtre demande le mot de passe maître et les MCP concernés ne démarrent qu'après. Coffre verrouillé : un MCP qui a un secret ne démarre pas et sa tuile le dit, avec un bouton pour déverrouiller ; la demande au démarrage se règle dans la tuile Coffre. Alerte sonore : le bouton cloche de l'en-tête d'une tuile Skill, MCP ou Agenda l'active en cas de problème (erreur, mail urgent, nouveau ticket), en boucle ou non, avec un son embarqué ou ajouté (mp3, wav, ogg…), sauvegardé avec la configuration. Le même panneau règle tous les sons : coupure générale, volume et plage « ne pas déranger » (qui peut passer minuit). Sur une tuile MCP, des déclencheurs au choix : le MCP devient inactif, un mot apparaît dans le résultat, ou le résultat compte au moins N lignes."] },
     en: { title: "Apps: note, calculator, mail, launcher, weather", intro: "“Apps” section of the + menu. Each click opens a new tile: you can have as many as you like.", points: [
       "Sticky note: free text saved with the tile.",
@@ -4909,7 +4959,7 @@ export const CHAPTERS = [
       "Clock: the time in a city of your choice, digital (24 h or AM/PM) or on a dial, in a mini tile. Pick the city with ⚙ (time zone given by the search); the 🕐 button switches between dial and digital. A small landmark of the country appears left of the city name (cathedral for France, Big Ben, Colosseum, torii, pyramids…). Menu + > Apps > Clock.",
       "Weather: a mini tile with an image (sun, cloud, rain, snow, thunderstorm…), the city name and the temperature. On hover only, the image animates: a cloud drifts in, rain or snow falls, the sun spins and shines, lightning flashes, fog slides, the moon glows (off in eco mode). The tile's ⚙ lets you search a city and pick the unit (Celsius or Fahrenheit); the °C/°F button switches it in one click. Clicking the tile opens the details: feels-like, humidity, wind, precipitation and a 5-day forecast. Data: Open-Meteo, free, no account or key.",
       "Application health: machine load, Gateway CPU/memory, LLM engine, MCP and orphan processes. “Clean up orphans” stops them; “Stop / Start” stops everything (Gateway, MCP, LLM), restarts cleanly and reloads the window.",
-      "Workspaces (+ menu > ⚙ Settings): saves the current layout under a name (Morning, Dev, Meeting…) and switches in one click; the active workspace follows your changes.",
+      "Screens (+ menu > ⚙ Settings > Screens): up to 4 screens, each with its own tiles and theme. The « + » next to the screen drawing creates one, click a box (or F1 to F4) to switch, the « × » deletes the last one.",
       "Desktop notifications: urgent mail, meeting in 10 min, new Jira ticket (configurable in the + menu). They come from open tiles, never repeated. Secrets: MCP passwords and tokens, mail accounts and API keys are kept only in the encrypted vault; at startup a window asks for the master password and the MCPs concerned start only afterwards. Locked vault: an MCP that has a secret does not start and its tile says so, with a button to unlock; the startup prompt is set in the Vault tile. Sound alert: the bell button in the header of a Skill, MCP or Calendar tile turns it on for problems (error, urgent mail, new ticket), looping or not, with a built-in or added sound (mp3, wav, ogg…), saved with the configuration. The same panel sets all sounds: global mute, volume and a “do not disturb” time range (it may cross midnight). On an MCP tile, custom triggers: the MCP goes down, a word appears in the result, or the result has at least N rows."] },
   },
   {
@@ -5880,7 +5930,7 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/locales/en/g4.js sha256=96ca20c8ccb3175c436af468dcdc817824a1c06e25601bf30d531edaee1bad4c -->
+<!-- FILE: frontend/src/locales/en/g4.js sha256=4eab6892b900d2b8fd679428fdc6c804eb34917375c5d5fc2c51faced6ec5749 -->
 ```javascript
 export default {
   // Recherche globale et TOTP
@@ -6014,6 +6064,8 @@ export default {
   "Le build actuel est CPU seul : recompilation Vulkan nécessaire, voir ci-dessous.": "The current build is CPU-only: a Vulkan rebuild is required, see below.",
   "charge": "load", "Mo de mémoire": "MB of memory", "Charge du GPU": "GPU load",
   "Charge non mesurable sur ce GPU (nvidia-smi ou AMD requis).": "Load cannot be measured on this GPU (nvidia-smi or AMD required).",
+  "Écrans": "Screens", "Afficher l'écran {n} (F{n})": "Show screen {n} (F{n})", "Supprimer l'écran {n}": "Delete screen {n}", "Ajouter un écran (4 au maximum)": "Add a screen (4 at most)",
+  "Supprimer l'écran {n} et ses {c} tuiles ?": "Delete screen {n} and its {c} tiles?",
 }
 
 ```

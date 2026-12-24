@@ -149,5 +149,7 @@ export const healthApi = {
   get: () => secureCall("/api/health"),
   cleanup: () => secureCall("/api/health/cleanup", "POST", {}),
 };
+export const getScreens = () => fetch(`${API}/api/screens`).then((r) => r.json());
+export const saveScreens = (s) => put("/api/screens", s);
 export const getWorkspaces = () => fetch(`${API}/api/workspaces`).then((r) => r.json());
 export const saveWorkspaces = (ws) => put("/api/workspaces", ws);

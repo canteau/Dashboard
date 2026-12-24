@@ -30,7 +30,7 @@ const P = { // icônes : tracés SVG 20x20, trait seul (couleur = thème)
 const Icon = ({ d }) => <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
 export default function Sidebar(p) {
-  const { registry, openIds, workspaces, actions: a, display: dsp } = p;
+  const { registry, openIds, workspaces, actions: a, display: dsp, screens, screenActions: sa } = p;
   const { t, pref, lang, setPref } = useI18n();
   const llm = useLlm();
   const np = useNotifyPrefs();
@@ -40,7 +40,6 @@ export default function Sidebar(p) {
   const [status, setStatus] = useState({}); // nom MCP -> "on" | "off"
   const [vaultExists, setVaultExists] = useState(true);
   const [url, setUrl] = useState("");
-  const [spaceName, setSpaceName] = useState("");
   const [err, setErr] = useState("");
   const nav = useRef(null);
   const leave = useRef(null);
@@ -146,14 +145,21 @@ export default function Sidebar(p) {
         {sec(t("Affichage"))}
         {window.dashboard?.fullscreen && row("full", "full", t("Plein écran"), () => window.dashboard.fullscreen.set(!full), full, { toggle: true, sw: true, title: t("Plein écran : le menu du haut est caché, il apparaît quand la souris touche le haut de l'écran. Un nouveau clic revient à l'affichage normal. Le choix est mémorisé et appliqué à chaque démarrage (F11 fait la même chose).") })}
         {full && window.dashboard?.fullscreen?.menubar && row("menubar", "full", t("Afficher le menu de l'interface"), () => { const v = !bar; setBar(v); window.dashboard.fullscreen.menubar.set(v); }, bar, { toggle: true, sw: true, title: t("ON : le menu de l'interface (Fichier, Édition…) apparaît quand la souris touche le haut de l'écran. OFF : il n'est jamais affiché en plein écran. Choix mémorisé.") })}
-        {sec(t("Espaces de travail"))}
-        {workspaces && Object.keys(workspaces.spaces).length === 0 && <p className="sb-note">{t("Aucun espace : enregistre la disposition actuelle ci-dessous")}</p>}
-        {workspaces && Object.keys(workspaces.spaces).map((n) => row(`w-${n}`, "layers", n, () => { a.switchSpace(n); close(); }, workspaces.current === n, {
-          title: t("Afficher cet espace ({n} tuiles)", { n: workspaces.spaces[n].tiles.length }), acts: act("−", t("Supprimer cet espace (les tuiles affichées ne changent pas)"), () => a.deleteSpace(n)) }))}
-        <form className="sb-row sb-form" onSubmit={(e) => { e.preventDefault(); if (spaceName.trim()) { a.saveSpace(spaceName); setSpaceName(""); } }}>
-          <span className="sb-item" title={t("Enregistre la disposition actuelle sous ce nom ; elle suit ensuite tes modifications")}><span className="sb-ico"><Icon d={P.plus} /></span>
-            <span className="sb-label"><input value={spaceName} onChange={(e) => setSpaceName(e.target.value)} placeholder={t("Nom (ex. Matin, Dev, Réunion)")} maxLength={40} /></span></span>
-        </form>
+        {screens && <>
+          {sec(t("Écrans"))}
+          <div className="sb-screens">
+            {Array.from({ length: screens.count }, (_, i) => i + 1).map((n) => (
+              <span key={n} className="scr-wrap">
+                <button className={`scr-box${screens.active === n ? " on" : ""}`} onClick={() => sa.switchScreen(n)} title={t("Afficher l'écran {n} (F{n})", { n })} aria-pressed={screens.active === n}>
+                  <svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="3" width="26" height="17" rx="2.5" /><path d="M12 25h8M16 20v5" /></svg><b>{n}</b>
+                </button>
+                {n === screens.count && n > 1 && <button className="scr-del" onClick={() => sa.removeScreen()} title={t("Supprimer l'écran {n}", { n })}>×</button>}
+              </span>
+            ))}
+            {screens.count < sa.max && <button className="scr-box scr-add" onClick={() => sa.addScreen()} title={t("Ajouter un écran (4 au maximum)")}>
+              <svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="3" width="26" height="17" rx="2.5" /><path d="M12 25h8M16 20v5M16 8v8M12 12h8" /></svg></button>}
+          </div>
+        </>}
         {dsp && <>
           {sec(t("Thème"))}
           {THEME_LIST.map(([id, name]) => row(`th-${id}`, "palette", t(name), () => dsp.setTheme(id), dsp.theme === id, { toggle: true }))}

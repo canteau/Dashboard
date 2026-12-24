@@ -132,7 +132,7 @@ function waitForGateway(retries = 60) {
 // (sans date d'expiration) sont normalement perdus à la fermeture : on leur donne 30 jours pour garder les connexions.
 // Sauvegarde / restauration de la configuration (tuiles, registre, fond, thème, profils MCP, moteur LLM, coffre chiffré) en .zip.
 const DATA_DIR = path.join(GATEWAY_DIR, "data");
-const BACKUP_FILES = ["layout.json", "registry.json", "background.json", "theme.json", "mcp_profiles.json", "llm.json", "skill_prompts.json", "workspaces.json", "window.json", "vault.enc", "secrets_index.json"]; // pas le cache MCP
+const BACKUP_FILES = ["layout.json", "registry.json", "background.json", "theme.json", "mcp_profiles.json", "llm.json", "skill_prompts.json", "workspaces.json", "screens.json", "window.json", "vault.enc", "secrets_index.json"]; // pas le cache MCP
 const pad = (n) => String(n).padStart(2, "0");
 const stamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 // Dossiers ajoutés par l'utilisateur, sauvegardés avec les réglages : MCP ajoutés (marqueur .dashboard-added.json) et skills générés

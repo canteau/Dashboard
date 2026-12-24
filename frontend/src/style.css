@@ -944,3 +944,15 @@ html[data-eco="on"] .sbf, html[data-eco="on"] .sbf * { transition: none !importa
 .sb-flag:hover { opacity: 1; }
 .sb-flag.on { opacity: 1; border-color: var(--sb-accent) !important; }
 .info-lang button { display: inline-grid; place-items: center; padding: 4px 8px; }
+
+/* Écrans du dashboard (menu Réglages) : boîtes cliquables, une par écran, + pour en créer (4 max) */
+.sb-screens { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 4px 8px 6px 0; }
+.scr-wrap { position: relative; display: inline-flex; }
+.scr-box { position: relative; width: 36px; height: 32px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 8px; background: none; color: inherit; cursor: pointer; padding: 0; transition: background .18s, color .18s, border-color .18s; }
+.scr-box:hover { background: var(--sb-hover); color: var(--sb-accent); }
+.scr-box.on { color: var(--sb-accent); border-color: var(--sb-accent); background: color-mix(in srgb, var(--sb-accent) 14%, transparent); }
+.scr-box svg { width: 22px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.scr-box b { position: absolute; top: 7px; left: 0; right: 0; text-align: center; font-size: 9px; line-height: 12px; pointer-events: none; }
+.scr-add { border-style: dashed; opacity: .8; }
+.scr-del { position: absolute; top: -5px; right: -5px; width: 15px; height: 15px; display: none; place-items: center; border: 0; border-radius: 50%; background: #e5483d; color: #fff; font-size: 13px; line-height: 1; cursor: pointer; padding: 0; }
+.scr-wrap:hover .scr-del { display: grid; }

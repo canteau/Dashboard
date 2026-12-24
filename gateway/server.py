@@ -117,6 +117,7 @@ def _register_store(route: str, filename: str, what: str) -> None:
 _register_store("/api/layout", "layout.json", "list")      # tuiles : position / taille
 _register_store("/api/registry", "registry.json", "dict")  # MCP ajoutés + URLs enregistrées
 _register_store("/api/theme", "theme.json", "dict")  # thème de l'interface (glass | zenith)
+_register_store("/api/screens", "screens.json", "dict")  # écrans du dashboard : nombre, écran actif, tuiles des écrans inactifs
 _register_store("/api/workspaces", "workspaces.json", "dict")  # espaces de travail : jeux de tuiles nommés
 _register_store("/api/background", "background.json", "dict")  # dégradé de fond : couleurs + angle
 

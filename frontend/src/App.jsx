@@ -5,12 +5,12 @@ import Sidebar from "./Sidebar.jsx";
 import WaveBackground from "./WaveBackground.jsx";
 import LlmPanel from "./LlmPanel.jsx";
 import InfoPanel from "./InfoPanel.jsx";
-import { useI18n } from "./i18n.jsx";
+import { useI18n, useT } from "./i18n.jsx";
 import { alignTiles } from "./align.js";
 import UnlockGate from "./UnlockGate.jsx";
 import SearchPalette from "./SearchPalette.jsx";
 import BackgroundPanel, { DEFAULT_BG, gradient } from "./BackgroundPanel.jsx";
-import { getLayout, saveLayout, getRegistry, saveRegistry, getMcpCatalog, getBackground, saveBackground, getTheme, saveTheme, llmApi, mcpCreds, getWorkspaces, saveWorkspaces } from "./api.js";
+import { getLayout, saveLayout, getRegistry, saveRegistry, getMcpCatalog, getBackground, saveBackground, getTheme, saveTheme, llmApi, mcpCreds, getWorkspaces, saveWorkspaces, getScreens, saveScreens } from "./api.js";
 
 // 1er lancement (aucune disposition enregistrée) : horloge et météo de Paris, Google et le client mail, calculés pour tenir
 // ENTIERS dans la fenêtre (marge 16, écart 12 comme align.js) : aucune tuile ne dépasse en bas ni à droite.
@@ -35,9 +35,11 @@ const EPHEMERAL = new Set(["detail", "tool", "secret"]); // tuiles de détail : 
 
 export default function App() {
   const { setPref } = useI18n();
+  const t = useT();
   const [infoPanel, setInfoPanel] = useState(false); // informations et didacticiel
   const [searchOpen, setSearchOpen] = useState(false);
   const [tiles, setTiles] = useState(null); // null = pas encore chargé
+  const [screens, setScreens] = useState(null); // écrans : { count (1..4), active, saved: { n: tuiles } } ; layout.json = tuiles de l'écran actif
   const [ws, setWs] = useState(null); // espaces de travail : { current: nom actif, spaces: { nom: { tiles } } }
   const [registry, setRegistry] = useState(null); // { mcps: [noms], urls: [{id, url, title}] }
   const [bg, setBg] = useState(DEFAULT_BG); // dégradé de fond (menu « Fond » d'Electron)
@@ -72,6 +74,7 @@ export default function App() {
     };
     retry(getLayout, (l) => setTiles(colorize(Array.isArray(l) ? l : defaultTiles())));
     // 1er lancement : tous les MCP du catalogue sont ajoutés (retirables ensuite avec −).
+    retry(getScreens, (s) => setScreens(s && s.count ? { saved: {}, looks: {}, ...s } : { count: 1, active: 1, saved: {}, looks: {} }));
     retry(getWorkspaces, (w) => setWs(w && w.spaces ? w : { current: "", spaces: {} }));
     retry(getRegistry, async (r) => setRegistry(r && r.mcps ? { urls: [], ...r } : { mcps: await getMcpCatalog().catch(() => []), urls: [] }));
     retry(getTheme, (t) => { if (t && (["glass", "zenith", "lightning", "mint", "ember"].includes(t.name))) setTheme(t.name); if (t) setWaves(!!t.waves); setFusion(t ? !!t.fusion : true); /* 1er lancement : menus fusionnés */ if (t) setEco(!!t.eco); if (t && t.transp) setTransp({ on: t.transp.on !== false, level: Number(t.transp.level) || 25 }); themeLoaded.current = true; });
@@ -140,6 +143,7 @@ export default function App() {
   };
   useEffect(() => { if (tiles) persist("layout", saveLayout, tiles.filter((t) => !EPHEMERAL.has(t.type))); }, [tiles]);
   useEffect(() => { if (registry) persist("registry", saveRegistry, registry); }, [registry]);
+  useEffect(() => { if (screens) persist("screens", saveScreens, screens); }, [screens]);
   useEffect(() => { if (ws) persist("workspaces", saveWorkspaces, ws); }, [ws]);
   // L'espace actif suit les modifications de la disposition (déplacements, ajouts, retraits) : rien à « enregistrer ».
   useEffect(() => {
@@ -252,7 +256,7 @@ export default function App() {
       if (exists) return ts.map((t) => (t === exists ? { ...t, z: top(ts) } : t));
       const n = ts.length;
       const pos = from ? { x: from.x + 40, y: from.y + 40 } : { x: 40 + 30 * (n % 8), y: 40 + 30 * (n % 8) };
-      const nt = { id, w: 420, h: 360, z: top(ts), ...pos, ...(EPHEMERAL.has(base.type) ? {} : themeColors(ts, base.type)), ...base };
+      const nt = { id, w: 420, h: 360, z: top(ts), ...pos, ...(EPHEMERAL.has(base.type) ? {} : themeColors([...ts, ...otherScreensTiles()], base.type)), ...base };
       { // la tuile reste entièrement dans la fenêtre (rabattue vers la gauche / le haut si elle déborde)
         const W = window.innerWidth, H = window.innerHeight, m = 8;
         nt.w = Math.min(nt.w, W - 2 * m); nt.h = Math.min(nt.h, H - 2 * m);
@@ -297,6 +301,44 @@ export default function App() {
     setWs((w) => ({ current: name, spaces: { ...w.spaces, ...(w.current && w.spaces[w.current] ? { [w.current]: { ...w.spaces[w.current], tiles: snapshot() } } : {}) } }));
     setTiles(colorize(target.tiles));
   });
+  const MAX_SCREENS = 4;
+  // Chaque écran a son apparence (thème, ondulation, transparence, fond) ; theme.json / background.json = celle de l'écran actif.
+  const look = () => ({ name: theme, waves, transp, bg });
+  const applyLook = (l) => { if (!l) return; setTheme(l.name); setWaves(!!l.waves); setTransp(l.transp); setBg(l.bg); };
+  const otherScreensTiles = () => Object.values(screens?.saved || {}).flat(); // couleurs de tuile héritées d'un écran à l'autre
+  const switchScreen = discrete((n) => {
+    if (!screens || !tiles || n === screens.active || n < 1 || n > screens.count) return;
+    setScreens({ ...screens, active: n, saved: { ...screens.saved, [screens.active]: snapshot() }, looks: { ...screens.looks, [screens.active]: look() } });
+    applyLook(screens.looks?.[n]);
+    setTiles(colorize(screens.saved[n] || [], snapshot()));
+    setWs((w) => (w && w.current ? { ...w, current: "" } : w)); // un espace de travail suit UN écran : on le détache
+  });
+  const addScreen = discrete(() => {
+    if (!screens || !tiles || screens.count >= MAX_SCREENS) return;
+    const n = screens.count + 1;
+    setScreens({ count: n, active: n, saved: { ...screens.saved, [screens.active]: snapshot(), [n]: [] }, looks: { ...screens.looks, [screens.active]: look(), [n]: look() } }); // le nouvel écran part de l'apparence courante
+    setTiles([]);
+    setWs((w) => (w && w.current ? { ...w, current: "" } : w));
+  });
+  const removeScreen = discrete(() => {
+    if (!screens || !tiles || screens.count <= 1) return;
+    const n = screens.count, onIt = screens.active === n, c = (onIt ? snapshot() : screens.saved[n] || []).length;
+    if (c && !window.confirm(t("Supprimer l'écran {n} et ses {c} tuiles ?", { n, c }))) return;
+    const saved = { ...screens.saved }, looks = { ...screens.looks }; delete saved[n]; delete looks[n];
+    setScreens({ count: n - 1, active: onIt ? n - 1 : screens.active, saved, looks });
+    if (onIt) { applyLook(looks[n - 1]); setTiles(colorize(saved[n - 1] || [], Object.values(saved).flat())); setWs((w) => (w && w.current ? { ...w, current: "" } : w)); }
+  });
+  const switchRef = useRef(null);
+  switchRef.current = switchScreen;
+  useEffect(() => { // F1..F4 : écran 1..4 (sans effet si l'écran n'existe pas)
+    const onF = (e) => {
+      const m = /^F([1-4])$/.exec(e.key);
+      if (!m || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+      e.preventDefault(); switchRef.current(Number(m[1]));
+    };
+    window.addEventListener("keydown", onF);
+    return () => window.removeEventListener("keydown", onF);
+  }, []);
   const deleteSpace = discrete((name) => setWs((w) => { const spaces = { ...w.spaces }; delete spaces[name]; return { current: w.current === name ? "" : w.current, spaces }; }));
   const openHealth = () => openTile("health", { type: "health", title: "Santé", w: 400, h: 440 });
   const openSystem = () => openTile("sys", { type: "system", title: "Système", interval: 5, w: 460, h: 520 });
@@ -360,7 +402,7 @@ export default function App() {
       {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
       {bgPanel && <BackgroundPanel theme={theme} bg={bg} onChange={(p) => setBg((b) => ({ ...b, ...p }))} onClose={() => setBgPanel(false)} />}
       <Sidebar fusion={fusion} display={{ theme, setTheme, waves, setWaves, eco, setEco, fusion, setFusion, transp, setTransp }} registry={registry} openIds={new Set(tiles.map((t) => t.id))} openTypes={new Set(tiles.map((t) => t.type))}
-        openMcps={new Set(tiles.filter((t) => t.type === "mcp").map((t) => t.mcp))} workspaces={ws}
+        openMcps={new Set(tiles.filter((t) => t.type === "mcp").map((t) => t.mcp))} workspaces={ws} screens={screens} screenActions={{ switchScreen, addScreen, removeScreen, max: MAX_SCREENS }}
         actions={actions} />
     </>
   );
