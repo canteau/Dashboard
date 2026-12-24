@@ -9,4 +9,4 @@ if /i "%~1"=="--version" ( for /f "usebackq delims=" %%v in ("%DIR%\VERSION") do
 powershell -NoProfile -ExecutionPolicy Bypass -File "%DIR%\first-run.ps1" -Dir "%DIR%"
 if errorlevel 1 ( echo. & echo [dashboard] Installation incomplete. Corrige le probleme ci-dessus puis relance. & pause & exit /b 1 )
 start "" "%DIR%\frontend\node_modules\electron\dist\electron.exe" "%DIR%\frontend" %*
-exit /b 0
+exit 0

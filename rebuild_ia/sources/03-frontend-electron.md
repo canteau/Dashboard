@@ -100,7 +100,7 @@ module.exports = { t, setLang, getLang };
 
 ```
 
-<!-- FILE: frontend/electron/main.cjs sha256=720aafde0bb293d624077a36a231e11bf8b7977afeba37c3b3bb3e15f941de69 -->
+<!-- FILE: frontend/electron/main.cjs sha256=ac93e192ada9e3d050cb5f7ebf879ffade34dd309adf7424ca6b575f33d1b3cd -->
 ```javascript
 // Processus principal : démarre la Gateway Python, attend qu'elle réponde, ouvre la fenêtre.
 const { app, BrowserWindow, Menu, screen, session, ipcMain, shell, dialog, Notification } = require("electron");
@@ -176,6 +176,7 @@ function startGateway() {
     env: { ...process.env, DASHBOARD_TOKEN: TOKEN, DASHBOARD_PARENT_PID: String(process.pid), MAIL_PROVIDER: process.env.MAIL_PROVIDER || "outlook" },
     stdio: "inherit",
     detached: process.platform !== "win32",
+    windowsHide: true, // Windows : pas de fenêtre console pour la Gateway
   });
   gateway.on("exit", (code) => console.error(`[electron] Gateway arrêtée (code ${code})`));
 }

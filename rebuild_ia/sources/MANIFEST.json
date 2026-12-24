@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "be3c6d2c6c406a64d44f0b6464a887e290416dd90c524094485b1be00936d6d7"
+  "sha256": "5b57e3b8c153d1d33b0c0f1ee29d3de1bf93232ed95aa78b80fe885e99faa915"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -51,8 +51,8 @@
  },
  "docs/ARCHITECTURE.md": {
   "zone": "01-racine-et-packaging",
-  "bytes": 6466,
-  "sha256": "206c5f8248c0c7b8d5275706e057504099ba8f4109d3dbb9cb0f6b04cb801d76"
+  "bytes": 6510,
+  "sha256": "b6a97f14a7d3803f91f05d5d6e21348152a82a48b0b5c1e17be61e7f43ca713d"
  },
  "docs/MCP_PROFESSIONNELS.md": {
   "zone": "01-racine-et-packaging",
@@ -121,8 +121,8 @@
  },
  "packaging/windows/dashboard.cmd": {
   "zone": "01-racine-et-packaging",
-  "bytes": 813,
-  "sha256": "94252e30964a57f2093a6fa6f7f6b9bd878d6ab97891176946d0391ffc53a781"
+  "bytes": 810,
+  "sha256": "0145c94bf7694fe9abb060dee9974e4dbcfe59dda3d7325fc20a4a3e83c468eb"
  },
  "packaging/windows/dashboard.wixl.wxs": {
   "zone": "01-racine-et-packaging",
@@ -346,8 +346,8 @@
  },
  "frontend/electron/main.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 34037,
-  "sha256": "720aafde0bb293d624077a36a231e11bf8b7977afeba37c3b3bb3e15f941de69"
+  "bytes": 34113,
+  "sha256": "ac93e192ada9e3d050cb5f7ebf879ffade34dd309adf7424ca6b575f33d1b3cd"
  },
  "frontend/electron/preload.cjs": {
   "zone": "03-frontend-electron",
@@ -391,8 +391,8 @@
  },
  "frontend/src/App.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 25282,
-  "sha256": "3ebff51f64362824f912e3be136e788844ad4c6e0a95177e36483028f3e751c4"
+  "bytes": 25949,
+  "sha256": "539df17d088e4216fb0a95668c3d346af6fceecfffffc9d3aedf0201e51afab3"
  },
  "frontend/src/BackgroundPanel.jsx": {
   "zone": "04-frontend-src-code",

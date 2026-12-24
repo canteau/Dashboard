@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=be3c6d2c6c406a64d44f0b6464a887e290416dd90c524094485b1be00936d6d7 -->
+<!-- FILE: VERSION sha256=5b57e3b8c153d1d33b0c0f1ee29d3de1bf93232ed95aa78b80fe885e99faa915 -->
 ```
-0.2.6
+0.2.7
 
 ```
 
@@ -582,7 +582,7 @@ Le Dashboard ne garde **aucun secret en clair** : tout passe par le coffre chiff
 
 ```
 
-<!-- FILE: docs/ARCHITECTURE.md sha256=206c5f8248c0c7b8d5275706e057504099ba8f4109d3dbb9cb0f6b04cb801d76 -->
+<!-- FILE: docs/ARCHITECTURE.md sha256=b6a97f14a7d3803f91f05d5d6e21348152a82a48b0b5c1e17be61e7f43ca713d -->
 ```markdown
 # Architecture du Dashboard
 
@@ -604,7 +604,7 @@ Chaque élément affiché est une tuile : un skill, un MCP, une page web, un ter
 
 Une règle s'applique à tout ce qui s'affiche : un clic sur un élément ouvre son détail dans une nouvelle tuile, que vous fermez avec la croix ou la touche Échap. Un même détail ne s'ouvre jamais deux fois.
 
-La disposition des tuiles est enregistrée dans `gateway/data/layout.json` après chaque modification. Au tout premier lancement (aucune disposition enregistrée, `GET /api/layout` renvoie `null`), `defaultTiles()` (`App.jsx`) place l'horloge et la météo de Paris, une tuile Google et le client mail, calculées pour tenir entièrement dans la fenêtre (marge 16, écart 12, aucune tuile ne dépasse en bas). Les pages web utilisent la balise `webview` d'Electron, parce que beaucoup de sites interdisent d'être affichés dans une `iframe`.
+La disposition des tuiles est enregistrée dans `gateway/data/layout.json` après chaque modification. Au tout premier lancement (aucune disposition enregistrée, `GET /api/layout` renvoie `null`), `defaultTiles()` (`App.jsx`) place l'horloge et la météo de Paris, une tuile Google, le client mail, une note, le coffre de secrets et un terminal, calculés pour tenir entièrement dans la fenêtre (marge 16, écart 12, aucune tuile ne dépasse en bas). Les pages web utilisent la balise `webview` d'Electron, parce que beaucoup de sites interdisent d'être affichés dans une `iframe`.
 
 ## Les skills
 
@@ -1419,7 +1419,7 @@ echo "[msi] OK : $MSI ($(du -h "$MSI" | cut -f1))"
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.cmd sha256=94252e30964a57f2093a6fa6f7f6b9bd878d6ab97891176946d0391ffc53a781 -->
+<!-- FILE: packaging/windows/dashboard.cmd sha256=0145c94bf7694fe9abb060dee9974e4dbcfe59dda3d7325fc20a4a3e83c468eb -->
 ```bat
 @echo off
 REM Lanceur du Dashboard installe par le MSI (raccourcis Menu Demarrer et Bureau).
@@ -1432,7 +1432,7 @@ if /i "%~1"=="--version" ( for /f "usebackq delims=" %%v in ("%DIR%\VERSION") do
 powershell -NoProfile -ExecutionPolicy Bypass -File "%DIR%\first-run.ps1" -Dir "%DIR%"
 if errorlevel 1 ( echo. & echo [dashboard] Installation incomplete. Corrige le probleme ci-dessus puis relance. & pause & exit /b 1 )
 start "" "%DIR%\frontend\node_modules\electron\dist\electron.exe" "%DIR%\frontend" %*
-exit /b 0
+exit 0
 
 ```
 

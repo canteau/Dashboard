@@ -72,6 +72,7 @@ function startGateway() {
     env: { ...process.env, DASHBOARD_TOKEN: TOKEN, DASHBOARD_PARENT_PID: String(process.pid), MAIL_PROVIDER: process.env.MAIL_PROVIDER || "outlook" },
     stdio: "inherit",
     detached: process.platform !== "win32",
+    windowsHide: true, // Windows : pas de fenêtre console pour la Gateway
   });
   gateway.on("exit", (code) => console.error(`[electron] Gateway arrêtée (code ${code})`));
 }

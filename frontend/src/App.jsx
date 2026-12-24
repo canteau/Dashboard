@@ -17,13 +17,18 @@ import { getLayout, saveLayout, getRegistry, saveRegistry, getMcpCatalog, getBac
 const PARIS = { name: "Paris", country: "France", country_code: "FR", region: "Île-de-France", lat: 48.8534, lon: 2.3488, tz: "Europe/Paris" };
 function defaultTiles() {
   const M = 16, G = 12, W = Math.max(document.documentElement.clientWidth, 900), H = Math.max(document.documentElement.clientHeight, 560);
-  const colW = 220, usable = H - 2 * M - G, clockH = Math.min(240, Math.floor(usable * 0.52)), wxH = Math.min(230, usable - clockH);
-  const x0 = M + colW + G, right = W - 64 - x0, /* 64 = pastille « + » à droite */ gW = Math.floor((right - G) / 2), mW = right - G - gW, h = H - 2 * M;
+  const colW = 220, h = H - 2 * M, usable = h - G, clockH = Math.min(240, Math.floor(usable * 0.52)), wxH = Math.min(230, usable - clockH);
+  const x0 = M + colW + G, right = W - 64 - x0 /* 64 = pastille « + » à droite */, botH = Math.max(190, Math.floor(h * 0.34)), topH = h - botH - G;
+  const gW = Math.floor((right - G) / 2), mW = right - G - gW, yb = M + topH + G;
+  const nW = Math.floor((right - 2 * G) * 0.22), vW = Math.floor((right - 2 * G) * 0.28), tW = right - 2 * G - nW - vW;
   return [
     { id: "clk-paris", type: "clock", title: "Paris", clock: { city: PARIS, mode: "digital", h12: false }, x: M, y: M, w: colW, h: clockH, z: 1 },
     { id: "wx-paris", type: "weather", title: "Paris", weather: { city: PARIS, unit: "celsius" }, x: M, y: M + clockH + G, w: colW, h: wxH, z: 2 },
-    { id: "u-google", type: "url", url: "https://www.google.com/", title: "Google", x: x0, y: M, w: gW, h, z: 3 },
-    { id: "mail-client", type: "mail", title: "Client mail", x: x0 + gW + G, y: M, w: mW, h, z: 4 },
+    { id: "u-google", type: "url", url: "https://www.google.com/", title: "Google", x: x0, y: M, w: gW, h: topH, z: 3 },
+    { id: "mail-client", type: "mail", title: "Client mail", x: x0 + gW + G, y: M, w: mW, h: topH, z: 4 },
+    { id: "note-1", type: "note", title: "Note", text: "", bg: "#fff3a3", color: "#3a3320", x: x0, y: yb, w: nW, h: botH, z: 5 },
+    { id: "vault", type: "vault", title: "Coffre de secrets", x: x0 + nW + G, y: yb, w: vW, h: botH, z: 6 },
+    { id: "term-1", type: "terminal", title: window.dashboard?.platform === "win32" ? "PowerShell" : "Terminal", x: x0 + nW + vW + 2 * G, y: yb, w: tW, h: botH, z: 7 },
   ];
 }
 const EPHEMERAL = new Set(["detail", "tool", "secret"]); // tuiles de détail : jamais sauvegardées
@@ -69,7 +74,7 @@ export default function App() {
     // 1er lancement : tous les MCP du catalogue sont ajoutés (retirables ensuite avec −).
     retry(getWorkspaces, (w) => setWs(w && w.spaces ? w : { current: "", spaces: {} }));
     retry(getRegistry, async (r) => setRegistry(r && r.mcps ? { urls: [], ...r } : { mcps: await getMcpCatalog().catch(() => []), urls: [] }));
-    retry(getTheme, (t) => { if (t && (["glass", "zenith", "lightning", "mint", "ember"].includes(t.name))) setTheme(t.name); if (t) setWaves(!!t.waves); if (t) setFusion(!!t.fusion); if (t) setEco(!!t.eco); if (t && t.transp) setTransp({ on: t.transp.on !== false, level: Number(t.transp.level) || 25 }); themeLoaded.current = true; });
+    retry(getTheme, (t) => { if (t && (["glass", "zenith", "lightning", "mint", "ember"].includes(t.name))) setTheme(t.name); if (t) setWaves(!!t.waves); setFusion(t ? !!t.fusion : true); /* 1er lancement : menus fusionnés */ if (t) setEco(!!t.eco); if (t && t.transp) setTransp({ on: t.transp.on !== false, level: Number(t.transp.level) || 25 }); themeLoaded.current = true; });
     retry(getBackground, (b) => { if (b && b.c1) setBg({ ...DEFAULT_BG, ...b }); bgLoaded.current = true; });
     return () => { off = true; };
   }, []);

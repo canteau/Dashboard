@@ -95,7 +95,7 @@ Electron la démarre lui-même (§6). Variables d'environnement : `DASHBOARD_TOK
 
 | Route | Fichier `gateway/data/` | Type |
 |---|---|---|
-| `/api/layout` | `layout.json` | liste de tuiles | (absent = `null` → `defaultTiles()` : horloge + météo Paris, Google, client mail, ajustés à la fenêtre)
+| `/api/layout` | `layout.json` | liste de tuiles | (absent = `null` → `defaultTiles()` : horloge + météo Paris, Google, client mail, note, coffre, terminal ; menus fusionnés par défaut, ajustés à la fenêtre)
 | `/api/registry` | `registry.json` | `{mcps:[noms], urls:[{id,url,title}]}` |
 | `/api/theme` | `theme.json` | `{name, waves, fusion, eco, transp:{on,level}}` |
 | `/api/workspaces` | `workspaces.json` | `{current, spaces:{nom:{tiles:[…]}}}` |
