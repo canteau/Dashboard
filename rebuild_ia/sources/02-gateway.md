@@ -2,7 +2,7 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
-<!-- FILE: gateway/download_model.py sha256=dea94a8346c2d574e290509e6de6536fd2db4d44a6535fbfe2ed4f5778d2b135 -->
+<!-- FILE: gateway/download_model.py sha256=f4852173ffe6c278ff4d7bfbe4f00de7fdfd3f3f152de6a088d75e8026fcf6c5 -->
 ```python
 """Télécharge un GGUF dans gateway/models/ (reprise possible).
 
@@ -36,7 +36,7 @@ with urllib.request.urlopen(req) as r, open(tmp, "ab" if done and r.status == 20
         f.write(chunk)
         got += len(chunk)
         pct = got * 100 // total if total else 0
-        if pct // 5 != last // 5:
+        if pct != last:
             print(f"  {pct} % ({got >> 20} / {total >> 20} Mo)", file=sys.stderr, flush=True)
             last = pct
 tmp.rename(DEST)

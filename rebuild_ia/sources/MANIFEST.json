@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "71015c979ccb0fc8a0be7ca0ae83046ab045cdc2c8faa09fb2f0f7e440f9b4a6"
+  "sha256": "998f6b887ed7a6ef44e84210d0237b715bed42ea7254f48dc418afec0a484103"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -136,13 +136,13 @@
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
-  "bytes": 8700,
-  "sha256": "dd1813db4cd9a8e8b8584e2399f80eda49e2bddfc4cb834c5777267700046b60"
+  "bytes": 11657,
+  "sha256": "8637f7483459dd6751153c80cf28a7059b0aa3603d1c14f53284786b31d73133"
  },
  "gateway/download_model.py": {
   "zone": "02-gateway",
-  "bytes": 1442,
-  "sha256": "dea94a8346c2d574e290509e6de6536fd2db4d44a6535fbfe2ed4f5778d2b135"
+  "bytes": 1432,
+  "sha256": "f4852173ffe6c278ff4d7bfbe4f00de7fdfd3f3f152de6a088d75e8026fcf6c5"
  },
  "gateway/gpu_stats.py": {
   "zone": "02-gateway",

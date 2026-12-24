@@ -5,6 +5,41 @@
 param([Parameter(Mandatory = $true)][string]$Dir)
 $ErrorActionPreference = "Stop"
 function Say($m) { Write-Host "[dashboard] $m" }
+# Les avertissements de pip/Python vont sur stderr : sous PowerShell 5.1 avec $ErrorActionPreference = "Stop" ils deviennent des erreurs rouges
+# (NativeCommandError) et interrompent l'installation. On les coupe a la source, puis chaque commande native passe par Invoke-Step.
+$env:PIP_DISABLE_PIP_VERSION_CHECK = "1"; $env:PIP_NO_WARN_SCRIPT_LOCATION = "1"; $env:PYTHONWARNINGS = "ignore"; $env:PYTHONUTF8 = "1"
+$script:StepNo = 0; $script:StepMax = 3
+function Set-Step([int]$n, [string]$label, [int]$pct = 0) {
+  $script:StepNo = $n
+  Write-Progress -Id 1 -Activity "Installation du Dashboard (premier lancement)" -Status "Etape $n/$($script:StepMax) : $label" -PercentComplete ([Math]::Min(100, [Math]::Max(0, [int](($n - 1) * 100 / $script:StepMax + $pct / $script:StepMax))))
+}
+# Lance une commande native, affiche sa progression (paquets pip, pourcentage de telechargement) et renvoie son code de sortie.
+function Invoke-Step([string]$label, [string]$exe, [string[]]$arguments) {
+  $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  $n = 0; $lastPct = -1
+  try {
+    & $exe @arguments 2>&1 | ForEach-Object {
+      $line = "$_".Trim()
+      if (-not $line) { return }
+      if ($line -match '^(\d{1,3}) % \((\d+) / (\d+) Mo\)') {  # telechargement du modele
+        $p = [int]$Matches[1]
+        if ($p -ne $lastPct) {
+          $lastPct = $p
+          Write-Progress -Id 2 -ParentId 1 -Activity $label -Status "$($Matches[2]) / $($Matches[3]) Mo" -PercentComplete $p
+          Set-Step $script:StepNo $label $p
+          if ($p % 10 -eq 0) { Write-Host "   $p % ($($Matches[2]) / $($Matches[3]) Mo)" }
+        }
+      } elseif ($line -match '^(Collecting|Downloading|Installing collected|Successfully installed|Building wheel)') {
+        if ($line -match '^Collecting') { $n++ }
+        $short = if ($line.Length -gt 90) { $line.Substring(0, 90) + "..." } else { $line }
+        Write-Progress -Id 2 -ParentId 1 -Activity $label -Status $short -PercentComplete -1
+        if ($line -match '^(Installing collected|Successfully installed)') { Write-Host "   $short" }
+      }  # le reste (WARNING, DEPRECATION...) est ignore : sans gravite pour l'installation
+    }
+    $code = $LASTEXITCODE
+  } finally { $ErrorActionPreference = $old; Write-Progress -Id 2 -Activity $label -Completed }
+  return $code
+}
 
 $gw = Join-Path $Dir "gateway"; $addon = Join-Path $Dir "mcp-one4all\Add-on-Mcp-Rag"
 $gwPy = Join-Path $gw ".venv\Scripts\python.exe"; $mcpPy = Join-Path $addon ".venv\Scripts\python.exe"
@@ -27,17 +62,16 @@ foreach ($v in @(@($gwPy, (Join-Path $gw ".venv")), @($mcpPy, (Join-Path $addon 
 }
 # Le Python embarque n'a ni setuptools ni wheel : sans eux, un paquet livre en sources seules (ex. MouseInfo) echoue avec « BackendUnavailable: Cannot import 'setuptools.build_meta' ».
 function Add-BuildTools($py) {
-  & $py -m pip install --disable-pip-version-check -q setuptools wheel
-  if ($LASTEXITCODE -ne 0) { throw "pip : setuptools/wheel" }
+  if ((Invoke-Step "Outils de construction Python" $py @("-m", "pip", "install", "--progress-bar", "off", "setuptools", "wheel")) -ne 0) { throw "pip : setuptools/wheel" }
 }
-function Test-Imports($py, [string]$mods) { & $py -c "import $mods" 2>$null; return ($LASTEXITCODE -eq 0) }
+function Test-Imports($py, [string]$mods) { $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"; & $py -c "import $mods" 2>$null; $ok = ($LASTEXITCODE -eq 0); $ErrorActionPreference = $old; return $ok }
 $forceDeps = -not $done
 
+Set-Step 1 "Gateway (dependances Python)"
 Say "1/3 Gateway : dependances Python (llama-cpp-python : roues precompilees CPU ; quelques minutes, connexion Internet requise)"
 if ($forceDeps -or -not (Test-Imports $gwPy "mcp, httpx, jsonschema, llama_cpp, psutil, cryptography")) {
   Add-BuildTools $gwPy
-  & $gwPy -m pip install --disable-pip-version-check -q --no-build-isolation --prefer-binary --extra-index-url "https://abetlen.github.io/llama-cpp-python/whl/cpu" -r (Join-Path $gw "requirements.txt")
-  if ($LASTEXITCODE -ne 0) { throw "pip : dependances de la Gateway" }
+  if ((Invoke-Step "Gateway : dependances Python" $gwPy @("-m", "pip", "install", "--progress-bar", "off", "--no-build-isolation", "--prefer-binary", "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cpu", "-r", (Join-Path $gw "requirements.txt"))) -ne 0) { throw "pip : dependances de la Gateway" }
 } else { Say "   deja installees" }
 
 # GPU : Vulkan couvre NVIDIA, AMD et Intel avec un seul build. Tente la compilation si un GPU est detecte et que les outils sont la ; DASHBOARD_VULKAN=0 l'evite, =1 la force.
@@ -77,22 +111,21 @@ if ($wantVk) {
   } else {
     Say "   GPU detecte : compilation de llama-cpp-python avec Vulkan (plusieurs minutes)"
     $env:CMAKE_ARGS = "-DGGML_VULKAN=on"
-    & $gwPy -m pip install --disable-pip-version-check -q --force-reinstall --no-cache-dir --no-deps llama-cpp-python
-    $ok = ($LASTEXITCODE -eq 0) -and (Test-Imports $gwPy "llama_cpp")
+    $ok = ((Invoke-Step "Compilation llama.cpp (Vulkan)" $gwPy @("-m", "pip", "install", "--progress-bar", "off", "--force-reinstall", "--no-cache-dir", "--no-deps", "llama-cpp-python")) -eq 0) -and (Test-Imports $gwPy "llama_cpp")
     Remove-Item Env:CMAKE_ARGS -ErrorAction SilentlyContinue
     if ($ok) { Say "   llama.cpp avec Vulkan : active l'acceleration GPU dans le menu LLM" }
     else {
       Say "   compilation Vulkan echouee - retour a la roue CPU"
-      & $gwPy -m pip install --disable-pip-version-check -q --force-reinstall --no-deps --prefer-binary --extra-index-url "https://abetlen.github.io/llama-cpp-python/whl/cpu" llama-cpp-python
+      Invoke-Step "llama-cpp-python (CPU)" $gwPy @("-m", "pip", "install", "--progress-bar", "off", "--force-reinstall", "--no-deps", "--prefer-binary", "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cpu", "llama-cpp-python") | Out-Null
     }
   }
 }
 
+Set-Step 2 "MCP (dependances Python)"
 Say "2/3 MCP (mcp-one4all) : dependances Python"
 if ($forceDeps -or -not (Test-Imports $mcpPy "fastmcp")) {
   Add-BuildTools $mcpPy
-  & $mcpPy -m pip install --disable-pip-version-check -q --no-build-isolation -r (Join-Path $addon "requirements-fastmcp4.lock.txt")
-  if ($LASTEXITCODE -ne 0) { throw "pip : dependances des MCP" }
+  if ((Invoke-Step "MCP : dependances Python" $mcpPy @("-m", "pip", "install", "--progress-bar", "off", "--no-build-isolation", "-r", (Join-Path $addon "requirements-fastmcp4.lock.txt"))) -ne 0) { throw "pip : dependances des MCP" }
 } else { Say "   deja installees" }
 
 New-Item -ItemType Directory -Force (Join-Path $gw "data"), $modelDir | Out-Null
@@ -101,10 +134,12 @@ if (-not (Test-Path $llm)) { Set-Content $llm "{`n  `"provider`": `"local`",`n  
 
 if ($env:DASHBOARD_SKIP_MODEL -eq "1") { Say "3/3 Modele LLM : ignore (DASHBOARD_SKIP_MODEL=1) - a telecharger depuis le menu LLM" }
 elseif (-not $haveModel) {
-  Say "3/3 Modele LLM local Qwen 2.5 1.5B (~1,1 Go)"
-  Push-Location $gw; try { & $gwPy download_model.py 1.5b; if ($LASTEXITCODE -ne 0) { throw "telechargement du modele" } } finally { Pop-Location }
+  Set-Step 3 "Telechargement du modele LLM (~1,1 Go)"
+  Say "3/3 Modele LLM local Qwen 2.5 1.5B (~1,1 Go) : telechargement, reprise automatique si interrompu"
+  Push-Location $gw; try { if ((Invoke-Step "Modele LLM Qwen 2.5 1.5B" $gwPy @("download_model.py", "1.5b")) -ne 0) { throw "telechargement du modele" } } finally { Pop-Location }
 } else { Say "3/3 Modele LLM : deja present" }
 
 Set-Content $marker $version -Encoding ascii
+Write-Progress -Id 1 -Activity "Installation du Dashboard" -Completed
 Say "Installation terminee."
 exit 0

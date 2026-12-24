@@ -38,3 +38,5 @@ GEMINI.md
 .cursor/
 copilot-instructions.md
 mcp-one4all/.github/
+gateway/models
+mcp-one4all/gateway/.tools_snapshot/

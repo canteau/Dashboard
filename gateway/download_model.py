@@ -30,7 +30,7 @@ with urllib.request.urlopen(req) as r, open(tmp, "ab" if done and r.status == 20
         f.write(chunk)
         got += len(chunk)
         pct = got * 100 // total if total else 0
-        if pct // 5 != last // 5:
+        if pct != last:
             print(f"  {pct} % ({got >> 20} / {total >> 20} Mo)", file=sys.stderr, flush=True)
             last = pct
 tmp.rename(DEST)
