@@ -2022,6 +2022,81 @@ if __name__ == "__main__":
 
 ```
 
+<!-- FILE: mcp-one4all/Add-on-Mcp-Rag/mcp-documents/mcp.json sha256=f3fe366e85e481a7875b9e869ceeeeece6746403bf94162ddb7c43c414181e75 -->
+```json
+{
+  "servers": {
+    "documents": {
+      "command": "python3",
+      "args": ["server.py"],
+      "cwd": ".",
+      "env": {}
+    }
+  }
+}
+
+```
+
+<!-- FILE: mcp-one4all/Add-on-Mcp-Rag/mcp-documents/requirements.txt sha256=9175a137b2112291cacbfa897f69acc983870aa79bb85c058a900211a3a2ad5f -->
+```
+fastmcp>=3.4
+
+```
+
+<!-- FILE: mcp-one4all/Add-on-Mcp-Rag/mcp-documents/server.py sha256=088ee476c6b2c561f1dd2618fb62df2c5706396c6c57f863b4281ca067a02175 -->
+```python
+#!/usr/bin/env python3
+"""MCP documents (lecture seule) : interroge les bases de connaissances du Dashboard (tuile « Bases de connaissances »).
+
+Les documents (texte, PDF, Office, images par OCR) sont indexés en BM25 par la Gateway dans gateway/data/knowledge/ ;
+ce MCP ne fait que lire ces index (logique partagée : gateway/knowledge.py). Aucun identifiant, rien à configurer.
+"""
+import sys
+from pathlib import Path
+from typing import Any
+
+from fastmcp import FastMCP
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "gateway"))
+import knowledge
+
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".shared"))
+    from mcp_compat import cache_kwargs, install_error_semantics
+except ImportError:
+    def cache_kwargs(*_a, **_k):
+        return {}
+
+    def install_error_semantics(_mcp):
+        pass
+
+mcp = FastMCP("documents", **cache_kwargs())
+install_error_semantics(mcp)
+
+
+@mcp.tool()
+def list_bases() -> list[dict[str, Any]]:
+    """List the knowledge bases (name, number of documents and passages). Call first to know which base to search."""
+    return knowledge.list_bases()
+
+
+@mcp.tool()
+def search(base: str, query: str, top_k: int = 5) -> list[dict[str, Any]]:
+    """BM25 keyword search in one knowledge base. Returns the best passages: file, chunk number, score and a snippet."""
+    return knowledge.search(base, query, top_k)["results"]
+
+
+@mcp.tool()
+def read_passage(base: str, file: str, chunk: int = 0) -> dict[str, Any]:
+    """Read the full text of one passage (file + chunk number returned by search)."""
+    return knowledge.chunk(base, file, chunk)
+
+
+if __name__ == "__main__":
+    mcp.run()
+
+```
+
 <!-- FILE: mcp-one4all/Add-on-Mcp-Rag/mcp-gitlab/.gitignore sha256=00e4be9e142598af580c0277277d6309b9eae8d0c8d28d38e53738ed6e428d66 -->
 ```
 config.json

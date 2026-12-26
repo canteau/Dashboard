@@ -2,6 +2,7 @@ import Flag from "./Flag.jsx";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getMcps, getSkills, skillGen, vault } from "./api.js";
 import useLlm from "./useLlm.js";
+import { sleepEnabled, setSleepEnabled } from "./sleep.js";
 import { useI18n } from "./i18n.jsx";
 import { setNotifyPrefs, useNotifyPrefs } from "./notify.js";
 
@@ -21,6 +22,7 @@ const P = { // icônes : tracés SVG 20x20, trait seul (couleur = thème)
   term: "M3 5h14v10H3zM6 8.5l2.5 2L6 12.5M10 13h4", mail: "M3 5h14v10H3zM3 6l7 5 7-5", note: "M5 3h10v14H5zM8 7h4M8 10h4M8 13h2",
   calc: "M5 3h10v14H5zM7.5 6h5M8 9.5h.01M10 9.5h.01M12 9.5h.01M8 12.5h.01M10 12.5h.01M12 12.5h.01", wx: "M6 14a3 3 0 010-6 4 4 0 017.5-1A3.5 3.5 0 0114 14z",
   app: "M4 4h5v5H4zM11 4h5v5h-5zM4 11h5v5H4zM11 11h5v5h-5z", health: "M3 10h3l2-5 3 10 2-5h4", vault: "M5 9V7a5 5 0 0110 0v2M4 9h12v8H4z",
+  doc: "M5 3h7l3 3v11H5zM12 3v3h3M8 10h4M8 13h4",
   skill: "M10 3v4M10 13v4M3 10h4M13 10h4M6 6l2 2M12 12l2 2M14 6l-2 2M8 12l-2 2", help: "M10 17a7 7 0 100-14 7 7 0 000 14zM8 8a2 2 0 114 0c0 1.5-2 1.5-2 3M10 14h.01",
   bell: "M6 14V9a4 4 0 118 0v5l1.5 2h-11zM8.5 17.5a1.5 1.5 0 003 0", clock: "M10 17a7 7 0 100-14 7 7 0 000 14zM10 6v4l3 2", ticket: "M3 6h14v3a1.5 1.5 0 000 3v3H3v-3a1.5 1.5 0 000-3zM11 6v9",
   plus: "M10 4v12M4 10h12", close: "M5 5l10 10M15 5L5 15", plug: "M7 3v4M13 3v4M5 7h10v3a5 5 0 01-10 0zM10 15v2",
@@ -28,6 +30,14 @@ const P = { // icônes : tracés SVG 20x20, trait seul (couleur = thème)
   gpu: "M4 6h12v8H4zM7 9h6M7 11.5h4", edit: "M4 16l1-4 8-8 3 3-8 8zM12 5l3 3", power: "M10 3v7M5.6 5.8a6 6 0 108.8 0", palette: "M10 3a7 7 0 100 14c1.4 0 1.8-1 1.2-1.8-.7-1 0-2.2 1.3-2.2H15a2 2 0 002-2A7 7 0 0010 3zM6.5 9h.01M9 6.5h.01M12.5 7h.01", gear: "M16.1 8.7L17.9 9.1L17.9 10.9L16.1 11.3L15.2 13.3L16.3 15.0L15.0 16.3L13.3 15.2L11.3 16.1L10.9 17.9L9.1 17.9L8.7 16.1L6.7 15.2L5.0 16.3L3.7 15.0L4.8 13.3L3.9 11.3L2.1 10.9L2.1 9.1L3.9 8.7L4.8 6.7L3.7 5.0L5.0 3.7L6.7 4.8L8.7 3.9L9.1 2.1L10.9 2.1L11.3 3.9L13.3 4.8L15.0 3.7L16.3 5.0L15.2 6.7zM10 7.4a2.6 2.6 0 100 5.2 2.6 2.6 0 000-5.2z", save: "M4 4h10l2 2v10H4zM7 4v4h6V4M7 16v-5h6v5", full: "M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4",
 };
 const Icon = ({ d }) => <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+
+// Petits écrans [x, y, largeur, hauteur] dans le cadre 32×28 selon le nombre d'écrans.
+const OVERVIEW = {
+  1: [[5, 5, 22, 18]],
+  2: [[4, 7, 11, 14], [17, 7, 11, 14]],
+  3: [[4, 4, 11, 9], [17, 4, 11, 9], [10, 15, 11, 9]],
+  4: [[4, 4, 11, 9], [17, 4, 11, 9], [4, 15, 11, 9], [17, 15, 11, 9]],
+};
 
 export default function Sidebar(p) {
   const { registry, openIds, workspaces, actions: a, display: dsp, screens, screenActions: sa } = p;
@@ -55,6 +65,8 @@ export default function Sidebar(p) {
   const close = () => setOpen(false);
   const readDemo = () => { try { return localStorage.getItem("dashboard-demo") === "on"; } catch { return false; } };
   const [demoOn, setDemoOn] = useState(readDemo);
+  const [sleepOn, setSleepOn] = useState(sleepEnabled);
+  useEffect(() => { const h = () => setSleepOn(sleepEnabled()); window.addEventListener("sleep-changed", h); return () => window.removeEventListener("sleep-changed", h); }, []); // après restauration
   useEffect(() => { const h = () => setDemoOn(readDemo()); window.addEventListener("demo-changed", h); return () => window.removeEventListener("demo-changed", h); }, []);
 
   // llm : vert = actif, orange = LLM local de secours, rouge = injoignable / en échec
@@ -153,6 +165,10 @@ export default function Sidebar(p) {
         {screens && <>
           {sec(t("Écrans"))}
           <div className="sb-screens">
+            <button className="scr-box scr-overview" onClick={() => window.dispatchEvent(new Event("align-tiles"))} title={t("Aligner les fenêtres de cet écran ({n} écran(s) : un petit écran chacun)", { n: screens.count })}>
+              <svg viewBox="0 0 32 28" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="25" rx="3" />
+                {OVERVIEW[Math.min(screens.count, 4)].map(([x, y, w, h], i) => <rect key={i} className={i + 1 === screens.active ? "act" : undefined} x={x} y={y} width={w} height={h} rx="1.2" />)}</svg>
+            </button>
             {Array.from({ length: screens.count }, (_, i) => i + 1).map((n) => (
               <span key={n} className="scr-wrap">
                 <button className={`scr-box${screens.active === n ? " on" : ""}`} onClick={() => sa.switchScreen(n)} title={t("Afficher l'écran {n} (F{n})", { n })} aria-pressed={screens.active === n}>
@@ -172,6 +188,7 @@ export default function Sidebar(p) {
           {row("th-fusion", "palette", t("Fusion des menus"), () => dsp.setFusion(!dsp.fusion), dsp.fusion, { toggle: true, sw: true, title: t("Fusion des menus (menu « + » en sections qui s'ouvrent)") })}
           {row("demo", "palette", t("Mode démo (didacticiel au démarrage)"), () => { const v = !demoOn; try { localStorage.setItem("dashboard-demo", v ? "on" : "off"); } catch { /* sans stockage */ } setDemoOn(v); if (v) { window.dispatchEvent(new Event("open-demo")); close(); } }, demoOn, { toggle: true, sw: true, title: t("Coché : le didacticiel s'affiche à chaque démarrage et se lance tout de suite. Décoché : il n'apparaît plus.") })}
           {row("th-eco", "palette", t("Mode économique (moins de CPU / GPU)"), () => dsp.setEco(!dsp.eco), dsp.eco, { toggle: true, sw: true })}
+          {row("th-sleep", "palette", t("Mode sommeil des autres écrans"), () => { const v = !sleepOn; setSleepEnabled(v); setSleepOn(v); }, sleepOn, { toggle: true, sw: true, title: t("ON : quand la fenêtre est masquée (réduite, autre écran ou bureau), les tuiles suspendent leurs actualisations et les animations. OFF : comportement d'avant.") })}
           {row("th-transp", "palette", t("Transparence des tuiles"), () => dsp.setTransp({ ...dsp.transp, on: !dsp.transp.on }), dsp.transp.on, { toggle: true, sw: true })}
           {dsp.transp.on && <label className="sb-range"><span>{t("Seuil de transparence")} : {dsp.transp.level} %</span>
             <input type="range" min="5" max="90" step="5" value={dsp.transp.level} onChange={(e) => dsp.setTransp({ on: true, level: +e.target.value })} /></label>}
@@ -220,6 +237,7 @@ export default function Sidebar(p) {
     { k: "sys", icon: "system", label: t("Système"), n: 0, body: (<>
         {row("sys", "system", t("Moniteur système"), () => { a.system(); close(); }, openIds.has("sys"), { title: t("CPU, mémoire, processus en temps réel") })}
         {row("health", "health", t("Santé de l'application"), () => { a.health(); close(); }, openIds.has("health"), { title: t("État de la Gateway, charge, LLM, processus orphelins ; Stop / Start pour tout remettre d'aplomb") })}
+        {row("know", "doc", t("Bases de connaissances"), () => { a.knowledge(); close(); }, openIds.has("know") || openIds.has("knowledge"), { title: t("Documents (PDF, texte, Office, images) indexés en BM25 et conservés sur disque ; recherche et sauvegarde incluses") })}
         {row("llmact", "llm", t("Activité LLM"), () => { a.llmActivity(); close(); }, openIds.has("llmact"), { title: t("Appels au LLM : moteur, durée, erreurs, origine") })}
     </>) },
     { k: "not", icon: "bell", label: t("Notifications"), n: 0, body: (<>

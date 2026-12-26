@@ -120,10 +120,11 @@ export default function AlertButton({ tileId, kind, alert, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/App.jsx sha256=017765174cd342b3bd6d27d192e2ae1f992a55f13c5f6edea14dc23f9aba7e9d -->
+<!-- FILE: frontend/src/App.jsx sha256=b0de259c4fac713d44d80acf5b717a2289e4bb1af1a26229c2ef02f64b42ee76 -->
 ```jsx
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Tile from "./Tile.jsx";
+import { initSleep, sleepEnabled, setSleepEnabled } from "./sleep.js";
 import { themeColors, colorize } from "./colors.js";
 import Sidebar from "./Sidebar.jsx";
 import WaveBackground from "./WaveBackground.jsx";
@@ -156,7 +157,7 @@ function defaultTiles() {
     { id: "term-1", type: "terminal", title: window.dashboard?.platform === "win32" ? "PowerShell" : "Terminal", x: x0 + nW + vW + 2 * G, y: yb, w: tW, h: botH, z: 7 },
   ];
 }
-const EPHEMERAL = new Set(["detail", "tool", "secret"]); // tuiles de détail : jamais sauvegardées
+const EPHEMERAL = new Set(["detail", "tool", "secret", "kdoc"]); // tuiles de détail : jamais sauvegardées
 
 export default function App() {
   const { setPref } = useI18n();
@@ -179,7 +180,10 @@ export default function App() {
     window.addEventListener("llm-changed", sync);
     return () => window.removeEventListener("llm-changed", sync);
   }, []);
-  const [eco, setEco] = useState(false); // mode économique (menu Thème) : moins d'effets, moins de CPU/GPU
+  const [eco, setEco] = useState(true); // mode économique (activé par défaut) (menu Thème) : moins d'effets, moins de CPU/GPU
+  useEffect(() => { initSleep(); }, []);
+  const [sleepTick, setSleepTick] = useState(0); // le réglage sommeil (Sidebar) est dans theme.json : sauvegardé/restauré avec data/
+  useEffect(() => { const h = () => setSleepTick((n) => n + 1); window.addEventListener("sleep-changed", h); return () => window.removeEventListener("sleep-changed", h); }, []);
   const [fusion, setFusion] = useState(false); // menu « + » fusionné (menu Thème)
   const [waves, setWaves] = useState(false); // ondulation façon PS3 en arrière-plan (menu Thème)
   const themeLoaded = useRef(false);
@@ -208,7 +212,7 @@ export default function App() {
     retry(getScreens, (s) => setScreens(s && s.count ? { saved: {}, looks: {}, ...s } : { count: 1, active: 1, saved: {}, looks: {} }));
     retry(getWorkspaces, (w) => setWs(w && w.spaces ? w : { current: "", spaces: {} }));
     retry(getRegistry, async (r) => setRegistry(r && r.mcps ? { urls: [], ...r } : { mcps: await getMcpCatalog().catch(() => []), urls: [] }));
-    retry(getTheme, (t) => { if (t && (["glass", "zenith", "lightning", "mint", "ember"].includes(t.name))) setTheme(t.name); if (t) setWaves(!!t.waves); setFusion(t ? !!t.fusion : true); /* 1er lancement : menus fusionnés */ if (t) setEco(!!t.eco); if (t && t.transp) setTransp({ on: t.transp.on !== false, level: Number(t.transp.level) || 25 }); themeLoaded.current = true; });
+    retry(getTheme, (t) => { if (t && (["glass", "zenith", "lightning", "mint", "ember"].includes(t.name))) setTheme(t.name); if (t) setWaves(!!t.waves); setFusion(t ? !!t.fusion : true); /* 1er lancement : menus fusionnés */ setEco(t ? t.eco !== false : true); if (t && typeof t.sleep === "boolean") setSleepEnabled(t.sleep); if (t && t.transp) setTransp({ on: t.transp.on !== false, level: Number(t.transp.level) || 25 }); themeLoaded.current = true; });
     retry(getBackground, (b) => { if (b && b.c1) setBg({ ...DEFAULT_BG, ...b }); bgLoaded.current = true; });
     return () => { off = true; };
   }, []);
@@ -250,8 +254,8 @@ export default function App() {
     document.documentElement.dataset.transp = transp.on ? "on" : "off";
     document.documentElement.dataset.eco = eco ? "on" : "off";
     window.dashboard?.setEco?.(eco);
-    if (themeLoaded.current) { instant.current = false; persist("theme", saveTheme, { name: theme, waves, transp, eco, fusion }); }
-  }, [theme, waves, transp, eco, fusion]);
+    if (themeLoaded.current) { instant.current = false; persist("theme", saveTheme, { name: theme, waves, transp, eco, fusion, sleep: sleepEnabled() }); }
+  }, [theme, waves, transp, eco, fusion, sleepTick]);
   useEffect(() => { if (bgLoaded.current) { instant.current = false; persist("background", saveBackground, bg); } }, [bg]);
 
   // Chaque modification est sauvegardée. Création/suppression/ouverture : immédiat. Déplacement/redimensionnement :
@@ -299,6 +303,7 @@ export default function App() {
   // Actions discrètes : enveloppe qui force l'écriture immédiate.
   const discrete = (fn) => (...a) => { instant.current = true; try { return fn(...a); } finally { setTimeout(() => { instant.current = false; }, 100); } };
   const discreteAlign = discrete(() => setTiles((ts) => alignTiles(ts)));
+  useEffect(() => { const h = () => discreteAlign(); window.addEventListener("align-tiles", h); return () => window.removeEventListener("align-tiles", h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Plein écran : les tuiles s'étirent pour que les marges avec les quatre bords restent celles du dashboard normal (marge haut =
   // plus petit y, marge gauche = plus petit x ; bas et droite = les mêmes) et que les écarts entre tuiles ne changent pas.
@@ -471,6 +476,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onF);
   }, []);
   const deleteSpace = discrete((name) => setWs((w) => { const spaces = { ...w.spaces }; delete spaces[name]; return { current: w.current === name ? "" : w.current, spaces }; }));
+  const openKnowledge = () => openTile("knowledge", { type: "knowledge", title: "Bases de connaissances", w: 460, h: 520 });
   const openHealth = () => openTile("health", { type: "health", title: "Santé", w: 400, h: 440 });
   const openSystem = () => openTile("sys", { type: "system", title: "Système", interval: 5, w: 460, h: 520 });
   const openLlmActivity = () => openTile("llmact", { type: "llmactivity", title: "Activité LLM", w: 480, h: 520 });
@@ -504,7 +510,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const actions = { system: openSystem, llmActivity: openLlmActivity, health: openHealth, calendar: openCalendar, mail: openMail, terminal: openTerminal, weather: openWeather, clock: openClock, launcher: openLauncher,
+  const actions = { system: openSystem, llmActivity: openLlmActivity, health: openHealth, knowledge: openKnowledge, calendar: openCalendar, mail: openMail, terminal: openTerminal, weather: openWeather, clock: openClock, launcher: openLauncher,
           note: openNote, calc: openCalc, vault: openVault, skillGen: openSkillGen, mcpAdd: openMcpAdd, mcp: openMcp, newMcpTile: (n) => openMcp(n, true), addMcp, removeMcp, addUrl, removeUrl, openUrl,
           addSkill, removeSkill, info: () => setInfoPanel(true), saveSpace, switchSpace, deleteSpace };
 
@@ -677,9 +683,10 @@ export default function CalcTile() {
 
 ```
 
-<!-- FILE: frontend/src/CalendarTile.jsx sha256=4e29d1614ac13e22b9a08ec300059acd716e1611720679d7c249c6ea4cdf4262 -->
+<!-- FILE: frontend/src/CalendarTile.jsx sha256=9c99475a1dab199682ffe56bf7023d81bb084d24bf6cf36f84324cbe7154a2cf -->
 ```jsx
 import { useEffect, useMemo, useState } from "react";
+import { asleep } from "./sleep.js";
 import { useRefreshDefault } from "./refreshDefault.js";
 import { useRefreshPulse } from "./refreshPulse.js";
 import { createPortal } from "react-dom";
@@ -763,7 +770,7 @@ export default function CalendarTile({ onProblem, settings, onSettings, onOpenDe
     const id = setTimeout(() => load(), Math.max(5000, ranAt + refresh * 60000 - Date.now()));
     return () => clearTimeout(id);
   }, [ranAt, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(id); }, []);
+  useEffect(() => { const id = setInterval(() => { if (!asleep()) setNow(Date.now()); }, 30000); return () => clearInterval(id); }, []);
 
   const step = period === "week" ? 7 : 1;
   const title = period === "week"
@@ -922,9 +929,10 @@ function WeekGrid({ days, now, isToday, live, open, setTip, locale }) {
 
 ```
 
-<!-- FILE: frontend/src/ClockTile.jsx sha256=40c26cde2dabcdba14395055789fb312214233c5e94cc567cb8e8c464b5cff80 -->
+<!-- FILE: frontend/src/ClockTile.jsx sha256=6d3d77fc629dcea8c7869249046768099b4d3830eb7169940bfbf0e888fcc6dc -->
 ```jsx
 import { useEffect, useMemo, useRef, useState } from "react";
+import { asleep } from "./sleep.js";
 import { weatherApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 import { Landmark } from "./landmarks.jsx";
@@ -935,7 +943,7 @@ const validTz = (tz) => { try { new Intl.DateTimeFormat("fr", { timeZone: tz });
 
 function useNow(ms) {
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const id = setInterval(() => setNow(new Date()), ms); return () => clearInterval(id); }, [ms]);
+  useEffect(() => { const id = setInterval(() => { if (!asleep()) setNow(new Date()); }, ms); return () => clearInterval(id); }, [ms]);
   return now;
 }
 
@@ -1713,6 +1721,132 @@ export default function InfoPanel({ onClose }) {
 
 ```
 
+<!-- FILE: frontend/src/KnowledgeTile.jsx sha256=bb0602e8c760db7b603e7dd8cb7b1318d72edcfd15de4228806bb4da6d00924c -->
+```jsx
+import { useCallback, useEffect, useRef, useState } from "react";
+import { knowledgeApi } from "./api.js";
+import { useI18n } from "./i18n.jsx";
+
+const ACCEPT = ".txt,.md,.rst,.csv,.json,.yaml,.yml,.xml,.html,.htm,.log,.pdf,.docx,.pptx,.xlsx,.odt,.odp,.ods,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.py,.js,.ts,.java,.c,.cpp,.cs,.go,.sh,.sql";
+const MAX = 25_000_000;
+
+const toB64 = (file) => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(String(r.result).split(",")[1] || "");
+  r.onerror = () => rej(new Error(file.name));
+  r.readAsDataURL(file);
+});
+const fmtSize = (n) => (n < 1024 ? `${n} o` : n < 1048576 ? `${Math.round(n / 1024)} Ko` : `${(n / 1048576).toFixed(1)} Mo`);
+
+// Bases de connaissances : on y dépose des documents (texte, PDF, Office, images par OCR) ; ils sont indexés en BM25 et
+// l'index est conservé sur disque (gateway/data/knowledge, inclus dans la sauvegarde). Un clic sur un résultat ouvre le passage.
+export default function KnowledgeTile({ onOpenDetail }) {
+  const { t } = useI18n();
+  const [bases, setBases] = useState([]);
+  const [caps, setCaps] = useState({});
+  const [base, setBase] = useState(() => { try { return localStorage.getItem("dashboard-kbase") || ""; } catch { return ""; } });
+  const [docs, setDocs] = useState([]);
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState(null);
+  const [newName, setNewName] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState("");
+  const [drag, setDrag] = useState(false);
+  const fileRef = useRef(null);
+  const run = async (label, fn) => { setBusy(label); setMsg(""); try { return await fn(); } catch (e) { setMsg(e.message); } finally { setBusy(""); } };
+
+  const loadBases = useCallback(() => knowledgeApi.list().then((r) => {
+    setBases(r.bases); setCaps(r.capabilities || {});
+    setBase((b) => (r.bases.some((x) => x.name === b) ? b : r.bases[0]?.name || ""));
+  }).catch((e) => setMsg(e.message)), []);
+  const loadDocs = useCallback((b) => (b ? knowledgeApi.docs(b).then(setDocs).catch((e) => setMsg(e.message)) : setDocs([])), []);
+  useEffect(() => { loadBases(); }, [loadBases]);
+  useEffect(() => { try { localStorage.setItem("dashboard-kbase", base); } catch { /* sans stockage */ } setRes(null); loadDocs(base); }, [base, loadDocs]);
+
+  const create = () => run("create", async () => {
+    const r = await knowledgeApi.create(newName.trim());
+    setNewName(""); await loadBases(); setBase(r.name);
+  });
+  const del = () => base && confirm(t("Supprimer la base « {base} » et tous ses documents ?", { base })) && run("del", async () => { await knowledgeApi.delete(base); await loadBases(); });
+  const upload = (files) => run("add", async () => {
+    const list = [...files];
+    const notes = [];
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i];
+      setMsg(t("Indexation {i}/{n} : {name}…", { i: i + 1, n: list.length, name: f.name }));
+      if (f.size > MAX) { notes.push(t("{name} : trop lourd (25 Mo maximum)", { name: f.name })); continue; }
+      try {
+        const r = await knowledgeApi.add(base, f.name, await toB64(f));
+        if (r.note) notes.push(`${r.file} : ${t(r.note)}`);
+      } catch (e) { notes.push(`${f.name} : ${e.message}`); }
+    }
+    await loadDocs(base); await loadBases();
+    setMsg(notes.join(" · "));
+  });
+  const search = (e) => { e?.preventDefault(); if (q.trim() && base) run("search", async () => setRes((await knowledgeApi.search(base, q.trim())).results)); };
+  const open = (file, chunk) => onOpenDetail?.({ key: `kdoc:${base}:${file}:${chunk ?? "all"}`, type: "kdoc", base, file, chunk, title: file });
+  const cur = bases.find((b) => b.name === base);
+
+  return (
+    <div className="kb" onDragOver={(e) => { if (base) { e.preventDefault(); setDrag(true); } }} onDragLeave={() => setDrag(false)}
+      onDrop={(e) => { e.preventDefault(); setDrag(false); if (base && e.dataTransfer.files.length) upload(e.dataTransfer.files); }}>
+      <div className="kb-row">
+        <select value={base} onChange={(e) => setBase(e.target.value)} title={t("Base de connaissances")}>
+          {!bases.length && <option value="">{t("(aucune base)")}</option>}
+          {bases.map((b) => <option key={b.name} value={b.name}>{b.name} ({b.docs})</option>)}
+        </select>
+        {base && <button onClick={del} title={t("Supprimer cette base")} disabled={!!busy}>🗑</button>}
+        <form className="kb-new" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) create(); }}>
+          <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t("Nouvelle base…")} maxLength={50} />
+          <button disabled={!newName.trim() || !!busy}>＋</button>
+        </form>
+      </div>
+      {base && <>
+        <div className={`kb-drop${drag ? " on" : ""}`} onClick={() => fileRef.current?.click()} title={t("Texte, PDF, Word/Excel/PowerPoint/LibreOffice, HTML, images (OCR)")}>
+          {busy === "add" ? t("Indexation en cours…") : t("Déposer des documents ici ou cliquer pour choisir")}
+          <input ref={fileRef} type="file" multiple accept={ACCEPT} hidden onChange={(e) => { if (e.target.files.length) upload(e.target.files); e.target.value = ""; }} />
+        </div>
+        {(!caps.ocr || !caps.pdf) && <p className="muted kb-note">{!caps.pdf && t("PDF : installer pypdf (ou pdftotext). ")}{!caps.ocr && t("Images : installer tesseract pour lire leur texte.")}</p>}
+        <form className="kb-row" onSubmit={search}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Rechercher (BM25)…")} />
+          <button disabled={!q.trim() || !!busy}>{t("Chercher")}</button>
+        </form>
+      </>}
+      {msg && <p className="kb-msg">{msg}</p>}
+      <div className="kb-list">
+        {res ? (res.length ? res.map((r) => (
+          <button key={r.id} className="kb-hit" onClick={() => open(r.file, r.chunk)} title={t("Ouvrir le passage")}>
+            <b>{r.file}</b> <em>#{r.chunk + 1} · {r.score}</em><span>{r.snippet}</span>
+          </button>)) : <p className="muted">{t("Aucun résultat.")}</p>)
+          : docs.map((d) => (
+            <div key={d.file} className="kb-doc">
+              <button onClick={() => open(d.file)} title={t("Ouvrir le texte indexé")}>{d.file}</button>
+              <em>{fmtSize(d.size)} · {t("{n} passage(s)", { n: d.chunks })}</em>
+              {d.note && <i title={t(d.note)}>⚠</i>}
+              <button className="kb-x" onClick={() => run("rm", async () => { await knowledgeApi.remove(base, d.file); await loadDocs(base); await loadBases(); })} title={t("Retirer ce document")}>×</button>
+            </div>))}
+        {!res && base && !docs.length && <p className="muted">{t("Aucun document : dépose-en pour constituer la base.")}</p>}
+      </div>
+      {res && <button className="kb-back" onClick={() => setRes(null)}>← {t("Documents")}{cur ? ` (${cur.docs})` : ""}</button>}
+    </div>
+  );
+}
+
+// Détail : un passage (résultat de recherche) ou le texte indexé d'un document.
+export function KnowledgeDetail({ base, file, chunk }) {
+  const { t } = useI18n();
+  const [text, setText] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    (chunk == null ? knowledgeApi.text(base, file) : knowledgeApi.chunk(base, file, chunk)).then((r) => setText(r.text)).catch((e) => setErr(e.message));
+  }, [base, file, chunk]);
+  if (err) return <p className="err" style={{ padding: 10 }}>{err}</p>;
+  if (text == null) return <p className="muted" style={{ padding: 10 }}>{t("Chargement…")}</p>;
+  return <pre className="kb-text">{text}</pre>;
+}
+
+```
+
 <!-- FILE: frontend/src/LauncherTile.jsx sha256=5bce81add7893b636f9784572a1bc39731922957ca69fe163884af1deda47a7b -->
 ```jsx
 import { useEffect, useRef, useState } from "react";
@@ -1805,9 +1939,10 @@ export default function LauncherTile({ launcher, onLauncher, onTitle, onEditing 
 
 ```
 
-<!-- FILE: frontend/src/LlmActivityTile.jsx sha256=eb06262465e55c4caad0a2933ef11b08b9f86a196e8da5561875ebdbc970de41 -->
+<!-- FILE: frontend/src/LlmActivityTile.jsx sha256=4b2316759bc35d4ff4c56d936f51ac3be4f1bad96f24afb25faa9e08984a406e -->
 ```jsx
 import { useEffect, useState } from "react";
+import { asleep } from "./sleep.js";
 import { llmApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 
@@ -1827,7 +1962,7 @@ export default function LlmActivityTile({ onOpenDetail }) {
 
   useEffect(() => {
     let off = false;
-    const tick = () => document.hidden ? null : llmApi.activity()
+    const tick = () => (document.hidden || asleep()) ? null : llmApi.activity()
       .then((r) => { if (!off) { setD(r); setError(""); setGpuHist((h) => (r.gpu?.stats ? [...h, r.gpu.stats.load].slice(-40) : [])); setNow(Date.now() / 1000); } })
       .catch((e) => !off && setError(e.message));
     tick();
@@ -1835,7 +1970,7 @@ export default function LlmActivityTile({ onOpenDetail }) {
     window.addEventListener("llm-changed", tick);
     return () => { off = true; clearInterval(id); window.removeEventListener("llm-changed", tick); };
   }, []);
-  useEffect(() => { const id = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(id); }, []);
+  useEffect(() => { const id = setInterval(() => { if (!asleep()) setNow(Date.now() / 1000); }, 1000); return () => clearInterval(id); }, []);
 
   if (error && !d) return <p className="err">{tt("Erreur : {error}", { error })}</p>;
   if (!d) return <p>{tt("Chargement…")}</p>;
@@ -2584,9 +2719,10 @@ export default function McpAddTile() {
 
 ```
 
-<!-- FILE: frontend/src/McpTile.jsx sha256=6a49cf658d61e689aad84d17bf7932eb1cbbd2e22bee31c9c8e69c6144b0e28d -->
+<!-- FILE: frontend/src/McpTile.jsx sha256=7baf035cbb1b09fce4078731bd33c9e7ff2683f9a9cbc26f6101eee6f4e3d618 -->
 ```jsx
 import { LockedNotice, useLockedMcps } from "./VaultNotice.jsx";
+import { asleep, whenAwake } from "./sleep.js";
 import { resultTrigger } from "./alertRules.js";
 import { Linkify, findLink, openExternal } from "./links.jsx";
 import { getMcps, mcpAsk, mcpCreds } from "./api.js";
@@ -2683,10 +2819,11 @@ function Ask({ onProblem, rules, mcp, tileId, saved, onSave, onOpenDetail, onIte
   useEffect(() => {
     if (!ranAt || !saved?.rewritten || saved.allowWrite || editing || !refresh) return;
     const wait = Math.max(5000, ranAt * 1000 + refresh * 60000 - Date.now());
-    const id = setTimeout(() => execute(saved.rewritten, false, limit), wait);
-    return () => clearTimeout(id);
+    let cancel = () => {};
+    const id = setTimeout(() => { cancel = whenAwake(() => execute(saved.rewritten, false, limit)); }, wait);
+    return () => { clearTimeout(id); cancel(); };
   }, [ranAt, refresh, saved?.rewritten, saved?.allowWrite, editing]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(id); }, []);
+  useEffect(() => { const id = setInterval(() => { if (!asleep()) setNow(Date.now()); }, 30000); return () => clearInterval(id); }, []);
 
   // Données du tableau / graphique : toujours celles de la dernière réponse (relance, cache, actualisation) et au même nombre
   // que la liste affichée (`limit`). On garde les anciennes pendant une relance : elles sont remplacées à l'arrivée de la réponse.
@@ -2893,7 +3030,7 @@ export default function McpTile({ onProblem, rules, mcp, tileId, prompt, onPromp
       wasDown.current = d;
     }).catch(() => {});
     check();
-    const id = setInterval(check, 120000);
+    const id = setInterval(() => { if (!asleep()) check(); }, 120000);
     return () => clearInterval(id);
   }, [mcp, onProblem]);
 
@@ -3018,7 +3155,7 @@ export default function PalettePicker({ color, bg, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/SearchPalette.jsx sha256=7c15504bb5a84d25a9cbd3805037f61c7cbd05c233db36fad398e73a66e156a5 -->
+<!-- FILE: frontend/src/SearchPalette.jsx sha256=b605cc3e6736328b70e63e17d8f0a7909bcc379534927d4ff64f275132f69cb8 -->
 ```jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSkills, vault } from "./api.js";
@@ -3028,7 +3165,7 @@ import { useT } from "./i18n.jsx";
 // (nom / URL / identifiant seulement, jamais de mot de passe). Entrée exécute le résultat, ↑ ↓ naviguent, Échap ferme.
 const NEW_TILES = [
   ["note", "Note"], ["calc", "Calculatrice"], ["weather", "Météo"], ["clock", "Horloge"], ["launcher", "Lanceur"], ["mail", "Client mail"],
-  ["calendar", "Agenda Outlook"], ["terminal", "Terminal"], ["system", "Système"], ["health", "Santé"], ["vault", "Coffre de secrets"],
+  ["calendar", "Agenda Outlook"], ["terminal", "Terminal"], ["system", "Système"], ["health", "Santé"], ["knowledge", "Bases de connaissances"], ["vault", "Coffre de secrets"],
   ["skillGen", "Générateur de skill"], ["mcpAdd", "Ajouter un MCP"],
 ];
 const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -3203,12 +3340,13 @@ export default function SecretTile({ secretId, onClose }) {
 
 ```
 
-<!-- FILE: frontend/src/Sidebar.jsx sha256=53e6d45cbe4c078ba64916c851782c601494c38456fa1ceb2a8968fbe8295933 -->
+<!-- FILE: frontend/src/Sidebar.jsx sha256=85f96ca23f20dbf78987b0e1e2f7782c7d7f9179f7da1b8bca707592485f1ec6 -->
 ```jsx
 import Flag from "./Flag.jsx";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getMcps, getSkills, skillGen, vault } from "./api.js";
 import useLlm from "./useLlm.js";
+import { sleepEnabled, setSleepEnabled } from "./sleep.js";
 import { useI18n } from "./i18n.jsx";
 import { setNotifyPrefs, useNotifyPrefs } from "./notify.js";
 
@@ -3228,6 +3366,7 @@ const P = { // icônes : tracés SVG 20x20, trait seul (couleur = thème)
   term: "M3 5h14v10H3zM6 8.5l2.5 2L6 12.5M10 13h4", mail: "M3 5h14v10H3zM3 6l7 5 7-5", note: "M5 3h10v14H5zM8 7h4M8 10h4M8 13h2",
   calc: "M5 3h10v14H5zM7.5 6h5M8 9.5h.01M10 9.5h.01M12 9.5h.01M8 12.5h.01M10 12.5h.01M12 12.5h.01", wx: "M6 14a3 3 0 010-6 4 4 0 017.5-1A3.5 3.5 0 0114 14z",
   app: "M4 4h5v5H4zM11 4h5v5h-5zM4 11h5v5H4zM11 11h5v5h-5z", health: "M3 10h3l2-5 3 10 2-5h4", vault: "M5 9V7a5 5 0 0110 0v2M4 9h12v8H4z",
+  doc: "M5 3h7l3 3v11H5zM12 3v3h3M8 10h4M8 13h4",
   skill: "M10 3v4M10 13v4M3 10h4M13 10h4M6 6l2 2M12 12l2 2M14 6l-2 2M8 12l-2 2", help: "M10 17a7 7 0 100-14 7 7 0 000 14zM8 8a2 2 0 114 0c0 1.5-2 1.5-2 3M10 14h.01",
   bell: "M6 14V9a4 4 0 118 0v5l1.5 2h-11zM8.5 17.5a1.5 1.5 0 003 0", clock: "M10 17a7 7 0 100-14 7 7 0 000 14zM10 6v4l3 2", ticket: "M3 6h14v3a1.5 1.5 0 000 3v3H3v-3a1.5 1.5 0 000-3zM11 6v9",
   plus: "M10 4v12M4 10h12", close: "M5 5l10 10M15 5L5 15", plug: "M7 3v4M13 3v4M5 7h10v3a5 5 0 01-10 0zM10 15v2",
@@ -3235,6 +3374,14 @@ const P = { // icônes : tracés SVG 20x20, trait seul (couleur = thème)
   gpu: "M4 6h12v8H4zM7 9h6M7 11.5h4", edit: "M4 16l1-4 8-8 3 3-8 8zM12 5l3 3", power: "M10 3v7M5.6 5.8a6 6 0 108.8 0", palette: "M10 3a7 7 0 100 14c1.4 0 1.8-1 1.2-1.8-.7-1 0-2.2 1.3-2.2H15a2 2 0 002-2A7 7 0 0010 3zM6.5 9h.01M9 6.5h.01M12.5 7h.01", gear: "M16.1 8.7L17.9 9.1L17.9 10.9L16.1 11.3L15.2 13.3L16.3 15.0L15.0 16.3L13.3 15.2L11.3 16.1L10.9 17.9L9.1 17.9L8.7 16.1L6.7 15.2L5.0 16.3L3.7 15.0L4.8 13.3L3.9 11.3L2.1 10.9L2.1 9.1L3.9 8.7L4.8 6.7L3.7 5.0L5.0 3.7L6.7 4.8L8.7 3.9L9.1 2.1L10.9 2.1L11.3 3.9L13.3 4.8L15.0 3.7L16.3 5.0L15.2 6.7zM10 7.4a2.6 2.6 0 100 5.2 2.6 2.6 0 000-5.2z", save: "M4 4h10l2 2v10H4zM7 4v4h6V4M7 16v-5h6v5", full: "M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4",
 };
 const Icon = ({ d }) => <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+
+// Petits écrans [x, y, largeur, hauteur] dans le cadre 32×28 selon le nombre d'écrans.
+const OVERVIEW = {
+  1: [[5, 5, 22, 18]],
+  2: [[4, 7, 11, 14], [17, 7, 11, 14]],
+  3: [[4, 4, 11, 9], [17, 4, 11, 9], [10, 15, 11, 9]],
+  4: [[4, 4, 11, 9], [17, 4, 11, 9], [4, 15, 11, 9], [17, 15, 11, 9]],
+};
 
 export default function Sidebar(p) {
   const { registry, openIds, workspaces, actions: a, display: dsp, screens, screenActions: sa } = p;
@@ -3262,6 +3409,8 @@ export default function Sidebar(p) {
   const close = () => setOpen(false);
   const readDemo = () => { try { return localStorage.getItem("dashboard-demo") === "on"; } catch { return false; } };
   const [demoOn, setDemoOn] = useState(readDemo);
+  const [sleepOn, setSleepOn] = useState(sleepEnabled);
+  useEffect(() => { const h = () => setSleepOn(sleepEnabled()); window.addEventListener("sleep-changed", h); return () => window.removeEventListener("sleep-changed", h); }, []); // après restauration
   useEffect(() => { const h = () => setDemoOn(readDemo()); window.addEventListener("demo-changed", h); return () => window.removeEventListener("demo-changed", h); }, []);
 
   // llm : vert = actif, orange = LLM local de secours, rouge = injoignable / en échec
@@ -3360,6 +3509,10 @@ export default function Sidebar(p) {
         {screens && <>
           {sec(t("Écrans"))}
           <div className="sb-screens">
+            <button className="scr-box scr-overview" onClick={() => window.dispatchEvent(new Event("align-tiles"))} title={t("Aligner les fenêtres de cet écran ({n} écran(s) : un petit écran chacun)", { n: screens.count })}>
+              <svg viewBox="0 0 32 28" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="25" rx="3" />
+                {OVERVIEW[Math.min(screens.count, 4)].map(([x, y, w, h], i) => <rect key={i} className={i + 1 === screens.active ? "act" : undefined} x={x} y={y} width={w} height={h} rx="1.2" />)}</svg>
+            </button>
             {Array.from({ length: screens.count }, (_, i) => i + 1).map((n) => (
               <span key={n} className="scr-wrap">
                 <button className={`scr-box${screens.active === n ? " on" : ""}`} onClick={() => sa.switchScreen(n)} title={t("Afficher l'écran {n} (F{n})", { n })} aria-pressed={screens.active === n}>
@@ -3379,6 +3532,7 @@ export default function Sidebar(p) {
           {row("th-fusion", "palette", t("Fusion des menus"), () => dsp.setFusion(!dsp.fusion), dsp.fusion, { toggle: true, sw: true, title: t("Fusion des menus (menu « + » en sections qui s'ouvrent)") })}
           {row("demo", "palette", t("Mode démo (didacticiel au démarrage)"), () => { const v = !demoOn; try { localStorage.setItem("dashboard-demo", v ? "on" : "off"); } catch { /* sans stockage */ } setDemoOn(v); if (v) { window.dispatchEvent(new Event("open-demo")); close(); } }, demoOn, { toggle: true, sw: true, title: t("Coché : le didacticiel s'affiche à chaque démarrage et se lance tout de suite. Décoché : il n'apparaît plus.") })}
           {row("th-eco", "palette", t("Mode économique (moins de CPU / GPU)"), () => dsp.setEco(!dsp.eco), dsp.eco, { toggle: true, sw: true })}
+          {row("th-sleep", "palette", t("Mode sommeil des autres écrans"), () => { const v = !sleepOn; setSleepEnabled(v); setSleepOn(v); }, sleepOn, { toggle: true, sw: true, title: t("ON : quand la fenêtre est masquée (réduite, autre écran ou bureau), les tuiles suspendent leurs actualisations et les animations. OFF : comportement d'avant.") })}
           {row("th-transp", "palette", t("Transparence des tuiles"), () => dsp.setTransp({ ...dsp.transp, on: !dsp.transp.on }), dsp.transp.on, { toggle: true, sw: true })}
           {dsp.transp.on && <label className="sb-range"><span>{t("Seuil de transparence")} : {dsp.transp.level} %</span>
             <input type="range" min="5" max="90" step="5" value={dsp.transp.level} onChange={(e) => dsp.setTransp({ on: true, level: +e.target.value })} /></label>}
@@ -3427,6 +3581,7 @@ export default function Sidebar(p) {
     { k: "sys", icon: "system", label: t("Système"), n: 0, body: (<>
         {row("sys", "system", t("Moniteur système"), () => { a.system(); close(); }, openIds.has("sys"), { title: t("CPU, mémoire, processus en temps réel") })}
         {row("health", "health", t("Santé de l'application"), () => { a.health(); close(); }, openIds.has("health"), { title: t("État de la Gateway, charge, LLM, processus orphelins ; Stop / Start pour tout remettre d'aplomb") })}
+        {row("know", "doc", t("Bases de connaissances"), () => { a.knowledge(); close(); }, openIds.has("know") || openIds.has("knowledge"), { title: t("Documents (PDF, texte, Office, images) indexés en BM25 et conservés sur disque ; recherche et sauvegarde incluses") })}
         {row("llmact", "llm", t("Activité LLM"), () => { a.llmActivity(); close(); }, openIds.has("llmact"), { title: t("Appels au LLM : moteur, durée, erreurs, origine") })}
     </>) },
     { k: "not", icon: "bell", label: t("Notifications"), n: 0, body: (<>
@@ -3609,9 +3764,10 @@ export default function SkillGenTile() {
 
 ```
 
-<!-- FILE: frontend/src/SkillTile.jsx sha256=71a6f4bc100f3c7f0ec2bb09d9333d467d3a5393d340f394592d7d39780283ed -->
+<!-- FILE: frontend/src/SkillTile.jsx sha256=3bb0ecbf6cc70b82adde99d462ea01683bc042ec46b4f33a21f0a4e7e83a7270 -->
 ```jsx
 import { useEffect, useRef, useState } from "react";
+import { asleep, whenAwake } from "./sleep.js";
 import { useRefreshDefault } from "./refreshDefault.js";
 import { useRefreshPulse } from "./refreshPulse.js";
 import { skillPrompt } from "./api.js";
@@ -3697,10 +3853,11 @@ export default function SkillTile({ onProblem, skill, refresh: tileRefresh, onRe
   // Une seule actualisation, `refresh` minutes après la dernière réponse (pas de boucle serrée : ménage le LLM distant).
   useEffect(() => {
     if (!refresh || !ranAt) return;
-    const id = setTimeout(() => load(true), Math.max(5000, ranAt * 1000 + refresh * 60000 - Date.now()));
-    return () => clearTimeout(id);
+    let cancel = () => {};
+    const id = setTimeout(() => { cancel = whenAwake(() => load(true)); }, Math.max(5000, ranAt * 1000 + refresh * 60000 - Date.now()));
+    return () => { clearTimeout(id); cancel(); };
   }, [ranAt, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), state.loading ? 1000 : 30000); return () => clearInterval(id); }, [state.loading]);
+  useEffect(() => { const id = setInterval(() => { if (!asleep()) setNow(Date.now()); }, state.loading ? 1000 : 30000); return () => clearInterval(id); }, [state.loading]);
 
   const mins = (ms) => Math.max(0, Math.round(ms / 60000));
   return (
@@ -3942,7 +4099,7 @@ export default function TerminalTile({ tileId, theme, onFocus }) {
 
 ```
 
-<!-- FILE: frontend/src/Tile.jsx sha256=ce3bb0c3e483789e8ae88a074bbb288d92b0a3562f62cbf211bae0a45874b141 -->
+<!-- FILE: frontend/src/Tile.jsx sha256=f72beb2e93910310da95f0148f2ae944ccd36443d6ea746d8240fe857cc513ef -->
 ```jsx
 import { useCallback, useEffect, useRef, useState, lazy, memo, Suspense } from "react";
 import { RefreshPulse } from "./refreshPulse.js";
@@ -3961,6 +4118,8 @@ import SecretTile from "./SecretTile.jsx";
 import NoteTile from "./NoteTile.jsx";
 const CalcTile = lazy(() => import("./CalcTile.jsx"));
 import MailTile from "./MailTile.jsx";
+const KnowledgeTile = lazy(() => import("./KnowledgeTile.jsx"));
+const KnowledgeDetail = lazy(() => import("./KnowledgeTile.jsx").then((m) => ({ default: m.KnowledgeDetail })));
 const HealthTile = lazy(() => import("./HealthTile.jsx"));
 import WeatherTile from "./WeatherTile.jsx";
 import ClockTile from "./ClockTile.jsx";
@@ -4096,6 +4255,8 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
         {tile.type === "launcher" && <LauncherTile launcher={tile.launcher} onLauncher={(launcher) => onChange({ launcher, w: 130, h: 150 })} onTitle={(title) => onChange({ title })}
           onEditing={(v) => { setLaunchEdit(v); if (v) onChange({ w: Math.max(ref.current.w, 280), h: Math.max(ref.current.h, 400) }); }} />}
         {tile.type === "health" && <HealthTile />}
+        {tile.type === "knowledge" && <KnowledgeTile onOpenDetail={onOpenDetail} />}
+        {tile.type === "kdoc" && <KnowledgeDetail base={tile.base} file={tile.file} chunk={tile.chunk} />}
         {tile.type === "weather" && <WeatherTile weather={tile.weather} onWeather={(weather, opts) => onChange({ weather, ...(opts?.resize ? { w: 190, h: 230 } : {}), ...(weather.city.name !== tile.weather?.city?.name ? { title: weather.city.name } : {}) })} onOpenDetail={onOpenDetail}
           onEditing={(v) => { setLaunchEdit(v); if (v) onChange({ w: Math.max(ref.current.w, 280), h: Math.max(ref.current.h, 380) }); }} />}
         {tile.type === "clock" && <ClockTile clock={tile.clock} onClock={(clock, opts) => onChange({ clock, ...(opts?.resize ? { w: 220, h: 240 } : {}), ...(clock.city.name !== tile.clock?.city?.name ? { title: clock.city.name } : {}) })}
@@ -4410,9 +4571,10 @@ export default function WaveBackground({ theme }) {
 
 ```
 
-<!-- FILE: frontend/src/WeatherTile.jsx sha256=1317067e3365ee5f8c558d99cca6b82c42632c28badf446bf0eeae3f1164a648 -->
+<!-- FILE: frontend/src/WeatherTile.jsx sha256=b05ca8ddb90cd64f845023579baaa7e594dc1d4548a879143dff8d0849c46a11 -->
 ```jsx
 import { useCallback, useEffect, useRef, useState } from "react";
+import { asleep } from "./sleep.js";
 import { weatherApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 import { useRefreshPulse } from "./refreshPulse.js";
@@ -4448,7 +4610,7 @@ export default function WeatherTile({ weather, onWeather, onOpenDetail, onEditin
   }, [city?.lat, city?.lon, unit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setData(null); load(false, true); }, [load]);
-  useEffect(() => { if (!city) return; const id = setInterval(() => load(true), REFRESH_MIN * 60000); return () => clearInterval(id); }, [load, city]);
+  useEffect(() => { if (!city) return; const id = setInterval(() => { if (!asleep()) load(true); }, REFRESH_MIN * 60000); return () => clearInterval(id); }, [load, city]);
 
   const label = (k) => t(WEATHER_LABELS[k] || "Couvert");
   const openDetail = () => data && onOpenDetail?.({
@@ -4683,7 +4845,7 @@ export function alignTiles(tiles, areaW = window.innerWidth) {
 
 ```
 
-<!-- FILE: frontend/src/api.js sha256=ce5bcd0c689545b95c6054ba68cd54e419ed3c53207c69b547adbbdc2a4a168b -->
+<!-- FILE: frontend/src/api.js sha256=21be227af8bada3e8696209d680398697d7ac53e7c24d9bdd18e411c164e32e1 -->
 ```javascript
 // En dev, le proxy Vite sert /api ; en prod (file:// dans Electron) on vise la Gateway directement.
 export const API = import.meta.env.DEV ? "" : "http://127.0.0.1:8000";
@@ -4831,6 +4993,19 @@ export const weatherApi = {
   get: (lat, lon, unit, force) => secureCall(`/api/weather?lat=${lat}&lon=${lon}&unit=${unit}${force ? "&force=1" : ""}`),
 };
 
+// Bases de connaissances (documents indexés en BM25, persistants)
+export const knowledgeApi = {
+  list: () => secureCall("/api/knowledge"),
+  create: (name) => secureCall("/api/knowledge/create", "POST", { name }),
+  delete: (name) => secureCall("/api/knowledge/delete", "POST", { name }),
+  docs: (base) => secureCall(`/api/knowledge/docs?base=${encodeURIComponent(base)}`),
+  add: (base, name, data) => secureCall("/api/knowledge/add", "POST", { base, name, data }),
+  remove: (base, file) => secureCall("/api/knowledge/remove", "POST", { base, file }),
+  search: (base, q, k = 8) => secureCall(`/api/knowledge/search?base=${encodeURIComponent(base)}&q=${encodeURIComponent(q)}&k=${k}`),
+  chunk: (base, file, n) => secureCall(`/api/knowledge/chunk?base=${encodeURIComponent(base)}&file=${encodeURIComponent(file)}&n=${n}`),
+  text: (base, file) => secureCall(`/api/knowledge/text?base=${encodeURIComponent(base)}&file=${encodeURIComponent(file)}`),
+};
+
 // Santé de l'application (tuile « Santé ») et espaces de travail (jeux de tuiles nommés)
 export const healthApi = {
   get: () => secureCall("/api/health"),
@@ -4943,7 +5118,7 @@ export const useT = () => useContext(Ctx).t;
 
 ```
 
-<!-- FILE: frontend/src/infoContent.js sha256=8d207eda7a18b771c71bbb15e8cdb24432ba43c0cd09d88a1e6f56304376d1cb -->
+<!-- FILE: frontend/src/infoContent.js sha256=f3f483d586cb8127329c44528556596acaa173a2f66cb48601068aba647e1567 -->
 ```javascript
 // Contenu du didacticiel, FR et EN côte à côte (aucune clé de traduction à synchroniser).
 // imgs : noms de captures (src/assets/tutorial/<langue>-<nom>.jpg, générées par scripts/screenshots).
@@ -5069,6 +5244,21 @@ export const CHAPTERS = [
       "Data follow the tile's cycle: on every answer (run, refresh, cache) and according to the “Show” count. Colours follow the active theme.",
       "In the table: click a column header to sort (ascending, descending, none; alphabetical, numeric or chronological). Hover a cell: = keeps only this value and ≠ excludes it: the filter is added for you, a second click removes it. Enlarged tile: the table uses the full height.",
       "Your column, filter, sort and chart choices are saved in the tile."] },
+  },
+  {
+    id: "knowledge", icon: "📚", imgs: [],
+    fr: { title: "Bases de connaissances", intro: "Dépose des documents (texte, PDF, Word/Excel/PowerPoint/LibreOffice, HTML, images) : ils sont indexés en BM25 et conservés sur disque.", points: [
+      "Menu « + » > Système > Bases de connaissances (ou Ctrl+K). Crée une base nommée, puis dépose les fichiers dans la zone pointillée ou clique pour les choisir (25 Mo maximum chacun).",
+      "La recherche est lexicale (BM25), sans LLM : insensible aux accents, elle accepte pluriels et débuts de mot. Un clic sur un résultat ouvre le passage, un clic sur un document ouvre son texte indexé.",
+      "Les images sont lues par OCR (tesseract à installer) ; un PDF scanné sans texte est signalé par ⚠. Les PDF demandent pypdf (installé avec la Gateway) ou pdftotext.",
+      "Tout est dans gateway/data/knowledge/<base>/ (documents d'origine + index) : les index survivent aux redémarrages et sont inclus dans la sauvegarde / restauration.",
+      "Pour interroger tes documents en langage naturel : ouvre la tuile du MCP « documents » (outils list_bases, search, read_passage, lecture seule) et pose ta question."] },
+    en: { title: "Knowledge bases", intro: "Drop documents (text, PDF, Word/Excel/PowerPoint/LibreOffice, HTML, images): they are indexed with BM25 and kept on disk.", points: [
+      "“+” menu > System > Knowledge bases (or Ctrl+K). Create a named base, then drop files in the dashed area or click to pick them (25 MB max each).",
+      "Search is lexical (BM25), with no LLM: accent-insensitive, it accepts plurals and word beginnings. Click a result to open the passage, click a document to open its indexed text.",
+      "Images are read by OCR (install tesseract); a scanned PDF with no text is flagged with ⚠. PDFs need pypdf (installed with the Gateway) or pdftotext.",
+      "Everything lives in gateway/data/knowledge/<base>/ (original documents + index): indexes survive restarts and are included in backup / restore.",
+      "To question your documents in natural language: open the “documents” MCP tile (tools list_bases, search, read_passage, read-only) and ask your question."] },
   },
   {
     id: "skills", icon: "🧠", imgs: ["skill", "skillgen"],
@@ -5277,6 +5467,10 @@ export const TECH = {
   mcp: {
     fr: ["MCP (Model Context Protocol) : standard ouvert qui expose des outils à un LLM. Ici, le projet mcp-one4all agrège Outlook, Jira, Confluence, GitLab, SSH… et est lancé en stdio.", "Le LLM appelle les outils au format « Hermes » (<tool_call>) géré à la main : fiable même avec un petit modèle. Liste blanche d'outils imposée à l'appel, lecture seule par défaut.", "Les identifiants Jira/Confluence sont enregistrés côté Gateway ; les longs identifiants Exchange sont remplacés par des alias courts puis restitués."],
     en: ["MCP (Model Context Protocol): an open standard that exposes tools to an LLM. Here the mcp-one4all project aggregates Outlook, Jira, Confluence, GitLab, SSH… and runs over stdio.", "The LLM calls tools in the “Hermes” format (<tool_call>) handled by hand: reliable even with a small model. Tool allow-list enforced at call time, read-only by default.", "Jira/Confluence credentials are stored on the Gateway side; long Exchange ids are replaced with short aliases, then restored."],
+  },
+  knowledge: {
+    fr: ["Index BM25 écrit en Python standard (gateway/knowledge.py) : morceaux de ~1200 caractères avec recouvrement, fréquences de termes, k1=1,5 et b=0,75 ; index JSON persistant par base.", "Extraction : pypdf (ou pdftotext) pour les PDF, zipfile + XML pour docx/pptx/xlsx/odt, tesseract pour l'OCR des images.", "Le MCP « documents » (mcp-documents) relit les mêmes index en lecture seule."],
+    en: ["BM25 index written in standard Python (gateway/knowledge.py): ~1200-character chunks with overlap, term frequencies, k1=1.5 and b=0.75; one persistent JSON index per base.", "Extraction: pypdf (or pdftotext) for PDFs, zipfile + XML for docx/pptx/xlsx/odt, tesseract for image OCR.", "The “documents” MCP (mcp-documents) reads the same indexes, read-only."],
   },
   charts: {
     fr: ["Graphiques en SVG écrits à la main (DataChart.jsx), sans bibliothèque : anneau, barres à dégradé, courbe lissée (Catmull-Rom → Bézier).", "Palette --dc-1..8 définie par thème en CSS : le graphique hérite du thème par variables CSS ; animations coupées en mode économique.", "Le JSON brut (champ raw) est extrait côté Gateway (mcp_chat.py) et mis en cache dans data/mcp_cache.json."],
@@ -6099,7 +6293,7 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/locales/en/g4.js sha256=e7c55b7a5aada781f3c3b3b3e48fea0fd9a11a99a27b3b83e1f0a7149998baa9 -->
+<!-- FILE: frontend/src/locales/en/g4.js sha256=d0808e4f199f74b8eaeb9272312c14c0ea3d279040f53f5a5380dd21b15c37fe -->
 ```javascript
 export default {
   // Recherche globale et TOTP
@@ -6218,6 +6412,22 @@ export default {
   "Thème": "Theme", "Menthe": "Mint", "Braise": "Ember",
   "Ondulation d'arrière-plan (style PS3)": "Background waves (PS3 style)", "Indisponible en mode économique": "Unavailable in eco mode",
   "Fusion des menus": "Merged menus", "Fusion des menus (menu « + » en sections qui s'ouvrent)": "Merged menus (the + menu as sections that open)",
+  "Aligner les fenêtres de cet écran ({n} écran(s) : un petit écran chacun)": "Align the windows of this screen ({n} screen(s): one small screen each)",
+  "Bases de connaissances": "Knowledge bases", "Base de connaissances": "Knowledge base", "(aucune base)": "(no base)",
+  "Supprimer la base « {base} » et tous ses documents ?": "Delete the base “{base}” and all its documents?",
+  "Indexation {i}/{n} : {name}…": "Indexing {i}/{n}: {name}…", "{name} : trop lourd (25 Mo maximum)": "{name}: too large (25 MB max)",
+  "Supprimer cette base": "Delete this base", "Nouvelle base…": "New base…",
+  "Texte, PDF, Word/Excel/PowerPoint/LibreOffice, HTML, images (OCR)": "Text, PDF, Word/Excel/PowerPoint/LibreOffice, HTML, images (OCR)",
+  "Indexation en cours…": "Indexing…", "Déposer des documents ici ou cliquer pour choisir": "Drop documents here or click to choose",
+  "PDF : installer pypdf (ou pdftotext). ": "PDF: install pypdf (or pdftotext). ", "Images : installer tesseract pour lire leur texte.": "Images: install tesseract to read their text.",
+  "Rechercher (BM25)…": "Search (BM25)…", "Chercher": "Search", "Ouvrir le passage": "Open the passage", "Aucun résultat.": "No result.",
+  "Ouvrir le texte indexé": "Open the indexed text", "{n} passage(s)": "{n} passage(s)", "Retirer ce document": "Remove this document", "Documents": "Documents",
+  "Aucun document : dépose-en pour constituer la base.": "No document: drop some to build the base.",
+  "PDF sans texte extractible (scanné ?)": "PDF without extractable text (scanned?)", "aucun texte reconnu dans l'image": "no text recognised in the image",
+  "OCR indisponible : installer tesseract pour lire le texte des images": "OCR unavailable: install tesseract to read the text of images",
+  "Documents (PDF, texte, Office, images) indexés en BM25 et conservés sur disque ; recherche et sauvegarde incluses": "Documents (PDF, text, Office, images) indexed with BM25 and kept on disk; search and backup included",
+  "Mode sommeil des autres écrans": "Sleep mode for other screens",
+  "ON : quand la fenêtre est masquée (réduite, autre écran ou bureau), les tuiles suspendent leurs actualisations et les animations. OFF : comportement d'avant.": "ON: when the window is hidden (minimised, other screen or desktop), tiles pause their refreshes and animations. OFF: previous behaviour.",
   "Mode économique (moins de CPU / GPU)": "Eco mode (less CPU / GPU)", "Transparence des tuiles": "Tile transparency", "Seuil de transparence": "Transparency level",
   "Réglages de tous les sons": "Settings for all sounds", "Couper tous les sons": "Mute all sounds", "Volume": "Volume",
   "Ne pas déranger de": "Do not disturb from", "à": "to",
@@ -6399,6 +6609,46 @@ import { createContext, useContext } from "react";
 // Chaque tuile fournit une fonction « pulse » : une tuile qui vient de se rafraîchir l'appelle (le thème Braise joue alors un lever de soleil).
 export const RefreshPulse = createContext(() => {});
 export const useRefreshPulse = () => useContext(RefreshPulse);
+
+```
+
+<!-- FILE: frontend/src/sleep.js sha256=e1b1b872c3c424ed221753fd5763ea9ec1e5b48307be3755c0479c6f70bf96a0 -->
+```javascript
+// Mode sommeil des autres écrans : quand la fenêtre est masquée (réduite, autre bureau/écran), les tuiles
+// suspendent leurs minuteries et les animations CSS sont gelées. Réglage localStorage `dashboard-sleep`
+// (défaut ON ; OFF = comportement d'avant).
+const KEY = "dashboard-sleep";
+
+export function sleepEnabled() {
+  try { return localStorage.getItem(KEY) !== "off"; } catch { return true; }
+}
+
+export function setSleepEnabled(on) {
+  try { localStorage.setItem(KEY, on ? "on" : "off"); } catch { /* sans stockage */ }
+  applySleep();
+  window.dispatchEvent(new Event("sleep-changed"));
+}
+
+// Vrai si les tâches de fond doivent être suspendues.
+export const asleep = () => sleepEnabled() && document.hidden;
+
+// Exécute `fn` tout de suite, ou au réveil si la fenêtre dort ; renvoie une fonction d'annulation.
+export function whenAwake(fn) {
+  if (!asleep()) { fn(); return () => {}; }
+  const h = () => { if (!asleep()) { document.removeEventListener("visibilitychange", h); window.removeEventListener("sleep-changed", h); fn(); } };
+  document.addEventListener("visibilitychange", h);
+  window.addEventListener("sleep-changed", h);
+  return () => { document.removeEventListener("visibilitychange", h); window.removeEventListener("sleep-changed", h); };
+}
+
+export function applySleep() {
+  document.documentElement.dataset.sleep = asleep() ? "on" : "off";
+}
+
+export function initSleep() {
+  applySleep();
+  document.addEventListener("visibilitychange", applySleep);
+}
 
 ```
 

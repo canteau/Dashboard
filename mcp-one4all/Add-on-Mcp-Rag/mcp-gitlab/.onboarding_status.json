@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "step": "find_entrypoint",
+  "reason": "aucun script avec FastMCP(...) + .run() trouve"
+}

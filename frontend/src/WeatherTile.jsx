@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { asleep } from "./sleep.js";
 import { weatherApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 import { useRefreshPulse } from "./refreshPulse.js";
@@ -34,7 +35,7 @@ export default function WeatherTile({ weather, onWeather, onOpenDetail, onEditin
   }, [city?.lat, city?.lon, unit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setData(null); load(false, true); }, [load]);
-  useEffect(() => { if (!city) return; const id = setInterval(() => load(true), REFRESH_MIN * 60000); return () => clearInterval(id); }, [load, city]);
+  useEffect(() => { if (!city) return; const id = setInterval(() => { if (!asleep()) load(true); }, REFRESH_MIN * 60000); return () => clearInterval(id); }, [load, city]);
 
   const label = (k) => t(WEATHER_LABELS[k] || "Couvert");
   const openDetail = () => data && onOpenDetail?.({

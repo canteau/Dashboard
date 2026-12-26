@@ -118,6 +118,7 @@ Le handler tourne dans un thread (`asyncio.to_thread`) ; coroutines relancées p
 | MCP en langage naturel | `POST /api/mcps/{name}/rewrite {request}`, `POST /api/mcps/{name}/run {request, allow_write, limit(1..200), tile, max_age}` |
 | Identifiants MCP | `GET /api/mcps/{name}/credentials?tile=`, `PUT …/credentials/save {values,tile,scope:"shared"|"tile"}`, `POST …/credentials/test`, `POST /api/mcps/credentials/reset {tile}` |
 | LLM | `GET /api/llm`, `PUT /api/llm/save`, `POST /api/llm/local/download {model}`, `POST /api/llm/models {base_url,api_key,provider}`, `GET /api/llm/activity`, `POST /api/llm/activity/clear`, `POST /api/llm/test` |
+| Bases de connaissances | `GET /api/knowledge`, `POST /api/knowledge/create|delete|add|remove`, `GET /api/knowledge/docs|search|chunk|text` (`knowledge.py` : BM25 stdlib, index persistant `data/knowledge/<base>/index.json` + `files/`, sauvegarde `knowledge/…`) ; tuile `KnowledgeTile.jsx` ; MCP `mcp-documents` |
 | Divers | `GET /api/outlook/calendar?period=day|week&start&end&force=1`, `GET /api/health`, `POST /api/health/cleanup`, `GET /api/weather/search?q`, `GET /api/weather?lat&lon&unit&force` |
 
 ### 4.2 Moteur de Skills (`runner.py`)

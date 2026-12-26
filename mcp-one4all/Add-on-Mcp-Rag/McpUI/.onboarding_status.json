@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "step": "done",
+  "entrypoint": "src/mcp_desktop_control/server.py",
+  "packages_installed": [
+    "pyautogui",
+    "mss",
+    "pywinctl"
+  ],
+  "smoke_test": "SMOKE_OK 11"
+}

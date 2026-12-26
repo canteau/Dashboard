@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { asleep } from "./sleep.js";
 import { llmApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 
@@ -18,7 +19,7 @@ export default function LlmActivityTile({ onOpenDetail }) {
 
   useEffect(() => {
     let off = false;
-    const tick = () => document.hidden ? null : llmApi.activity()
+    const tick = () => (document.hidden || asleep()) ? null : llmApi.activity()
       .then((r) => { if (!off) { setD(r); setError(""); setGpuHist((h) => (r.gpu?.stats ? [...h, r.gpu.stats.load].slice(-40) : [])); setNow(Date.now() / 1000); } })
       .catch((e) => !off && setError(e.message));
     tick();
@@ -26,7 +27,7 @@ export default function LlmActivityTile({ onOpenDetail }) {
     window.addEventListener("llm-changed", tick);
     return () => { off = true; clearInterval(id); window.removeEventListener("llm-changed", tick); };
   }, []);
-  useEffect(() => { const id = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(id); }, []);
+  useEffect(() => { const id = setInterval(() => { if (!asleep()) setNow(Date.now() / 1000); }, 1000); return () => clearInterval(id); }, []);
 
   if (error && !d) return <p className="err">{tt("Erreur : {error}", { error })}</p>;
   if (!d) return <p>{tt("Chargement…")}</p>;

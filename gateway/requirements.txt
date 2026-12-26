@@ -4,3 +4,4 @@ jsonschema
 llama-cpp-python
 psutil
 cryptography
+pypdf

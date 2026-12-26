@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { asleep, whenAwake } from "./sleep.js";
 import { useRefreshDefault } from "./refreshDefault.js";
 import { useRefreshPulse } from "./refreshPulse.js";
 import { skillPrompt } from "./api.js";
@@ -84,10 +85,11 @@ export default function SkillTile({ onProblem, skill, refresh: tileRefresh, onRe
   // Une seule actualisation, `refresh` minutes après la dernière réponse (pas de boucle serrée : ménage le LLM distant).
   useEffect(() => {
     if (!refresh || !ranAt) return;
-    const id = setTimeout(() => load(true), Math.max(5000, ranAt * 1000 + refresh * 60000 - Date.now()));
-    return () => clearTimeout(id);
+    let cancel = () => {};
+    const id = setTimeout(() => { cancel = whenAwake(() => load(true)); }, Math.max(5000, ranAt * 1000 + refresh * 60000 - Date.now()));
+    return () => { clearTimeout(id); cancel(); };
   }, [ranAt, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), state.loading ? 1000 : 30000); return () => clearInterval(id); }, [state.loading]);
+  useEffect(() => { const id = setInterval(() => { if (!asleep()) setNow(Date.now()); }, state.loading ? 1000 : 30000); return () => clearInterval(id); }, [state.loading]);
 
   const mins = (ms) => Math.max(0, Math.round(ms / 60000));
   return (

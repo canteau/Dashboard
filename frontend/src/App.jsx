@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Tile from "./Tile.jsx";
+import { initSleep, sleepEnabled, setSleepEnabled } from "./sleep.js";
 import { themeColors, colorize } from "./colors.js";
 import Sidebar from "./Sidebar.jsx";
 import WaveBackground from "./WaveBackground.jsx";
@@ -32,7 +33,7 @@ function defaultTiles() {
     { id: "term-1", type: "terminal", title: window.dashboard?.platform === "win32" ? "PowerShell" : "Terminal", x: x0 + nW + vW + 2 * G, y: yb, w: tW, h: botH, z: 7 },
   ];
 }
-const EPHEMERAL = new Set(["detail", "tool", "secret"]); // tuiles de détail : jamais sauvegardées
+const EPHEMERAL = new Set(["detail", "tool", "secret", "kdoc"]); // tuiles de détail : jamais sauvegardées
 
 export default function App() {
   const { setPref } = useI18n();
@@ -55,7 +56,10 @@ export default function App() {
     window.addEventListener("llm-changed", sync);
     return () => window.removeEventListener("llm-changed", sync);
   }, []);
-  const [eco, setEco] = useState(false); // mode économique (menu Thème) : moins d'effets, moins de CPU/GPU
+  const [eco, setEco] = useState(true); // mode économique (activé par défaut) (menu Thème) : moins d'effets, moins de CPU/GPU
+  useEffect(() => { initSleep(); }, []);
+  const [sleepTick, setSleepTick] = useState(0); // le réglage sommeil (Sidebar) est dans theme.json : sauvegardé/restauré avec data/
+  useEffect(() => { const h = () => setSleepTick((n) => n + 1); window.addEventListener("sleep-changed", h); return () => window.removeEventListener("sleep-changed", h); }, []);
   const [fusion, setFusion] = useState(false); // menu « + » fusionné (menu Thème)
   const [waves, setWaves] = useState(false); // ondulation façon PS3 en arrière-plan (menu Thème)
   const themeLoaded = useRef(false);
@@ -84,7 +88,7 @@ export default function App() {
     retry(getScreens, (s) => setScreens(s && s.count ? { saved: {}, looks: {}, ...s } : { count: 1, active: 1, saved: {}, looks: {} }));
     retry(getWorkspaces, (w) => setWs(w && w.spaces ? w : { current: "", spaces: {} }));
     retry(getRegistry, async (r) => setRegistry(r && r.mcps ? { urls: [], ...r } : { mcps: await getMcpCatalog().catch(() => []), urls: [] }));
-    retry(getTheme, (t) => { if (t && (["glass", "zenith", "lightning", "mint", "ember"].includes(t.name))) setTheme(t.name); if (t) setWaves(!!t.waves); setFusion(t ? !!t.fusion : true); /* 1er lancement : menus fusionnés */ if (t) setEco(!!t.eco); if (t && t.transp) setTransp({ on: t.transp.on !== false, level: Number(t.transp.level) || 25 }); themeLoaded.current = true; });
+    retry(getTheme, (t) => { if (t && (["glass", "zenith", "lightning", "mint", "ember"].includes(t.name))) setTheme(t.name); if (t) setWaves(!!t.waves); setFusion(t ? !!t.fusion : true); /* 1er lancement : menus fusionnés */ setEco(t ? t.eco !== false : true); if (t && typeof t.sleep === "boolean") setSleepEnabled(t.sleep); if (t && t.transp) setTransp({ on: t.transp.on !== false, level: Number(t.transp.level) || 25 }); themeLoaded.current = true; });
     retry(getBackground, (b) => { if (b && b.c1) setBg({ ...DEFAULT_BG, ...b }); bgLoaded.current = true; });
     return () => { off = true; };
   }, []);
@@ -126,8 +130,8 @@ export default function App() {
     document.documentElement.dataset.transp = transp.on ? "on" : "off";
     document.documentElement.dataset.eco = eco ? "on" : "off";
     window.dashboard?.setEco?.(eco);
-    if (themeLoaded.current) { instant.current = false; persist("theme", saveTheme, { name: theme, waves, transp, eco, fusion }); }
-  }, [theme, waves, transp, eco, fusion]);
+    if (themeLoaded.current) { instant.current = false; persist("theme", saveTheme, { name: theme, waves, transp, eco, fusion, sleep: sleepEnabled() }); }
+  }, [theme, waves, transp, eco, fusion, sleepTick]);
   useEffect(() => { if (bgLoaded.current) { instant.current = false; persist("background", saveBackground, bg); } }, [bg]);
 
   // Chaque modification est sauvegardée. Création/suppression/ouverture : immédiat. Déplacement/redimensionnement :
@@ -175,6 +179,7 @@ export default function App() {
   // Actions discrètes : enveloppe qui force l'écriture immédiate.
   const discrete = (fn) => (...a) => { instant.current = true; try { return fn(...a); } finally { setTimeout(() => { instant.current = false; }, 100); } };
   const discreteAlign = discrete(() => setTiles((ts) => alignTiles(ts)));
+  useEffect(() => { const h = () => discreteAlign(); window.addEventListener("align-tiles", h); return () => window.removeEventListener("align-tiles", h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Plein écran : les tuiles s'étirent pour que les marges avec les quatre bords restent celles du dashboard normal (marge haut =
   // plus petit y, marge gauche = plus petit x ; bas et droite = les mêmes) et que les écarts entre tuiles ne changent pas.
@@ -347,6 +352,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onF);
   }, []);
   const deleteSpace = discrete((name) => setWs((w) => { const spaces = { ...w.spaces }; delete spaces[name]; return { current: w.current === name ? "" : w.current, spaces }; }));
+  const openKnowledge = () => openTile("knowledge", { type: "knowledge", title: "Bases de connaissances", w: 460, h: 520 });
   const openHealth = () => openTile("health", { type: "health", title: "Santé", w: 400, h: 440 });
   const openSystem = () => openTile("sys", { type: "system", title: "Système", interval: 5, w: 460, h: 520 });
   const openLlmActivity = () => openTile("llmact", { type: "llmactivity", title: "Activité LLM", w: 480, h: 520 });
@@ -380,7 +386,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const actions = { system: openSystem, llmActivity: openLlmActivity, health: openHealth, calendar: openCalendar, mail: openMail, terminal: openTerminal, weather: openWeather, clock: openClock, launcher: openLauncher,
+  const actions = { system: openSystem, llmActivity: openLlmActivity, health: openHealth, knowledge: openKnowledge, calendar: openCalendar, mail: openMail, terminal: openTerminal, weather: openWeather, clock: openClock, launcher: openLauncher,
           note: openNote, calc: openCalc, vault: openVault, skillGen: openSkillGen, mcpAdd: openMcpAdd, mcp: openMcp, newMcpTile: (n) => openMcp(n, true), addMcp, removeMcp, addUrl, removeUrl, openUrl,
           addSkill, removeSkill, info: () => setInfoPanel(true), saveSpace, switchSpace, deleteSpace };
 

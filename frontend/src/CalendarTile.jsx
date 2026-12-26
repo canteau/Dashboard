@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { asleep } from "./sleep.js";
 import { useRefreshDefault } from "./refreshDefault.js";
 import { useRefreshPulse } from "./refreshPulse.js";
 import { createPortal } from "react-dom";
@@ -82,7 +83,7 @@ export default function CalendarTile({ onProblem, settings, onSettings, onOpenDe
     const id = setTimeout(() => load(), Math.max(5000, ranAt + refresh * 60000 - Date.now()));
     return () => clearTimeout(id);
   }, [ranAt, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(id); }, []);
+  useEffect(() => { const id = setInterval(() => { if (!asleep()) setNow(Date.now()); }, 30000); return () => clearInterval(id); }, []);
 
   const step = period === "week" ? 7 : 1;
   const title = period === "week"

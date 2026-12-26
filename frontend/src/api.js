@@ -144,6 +144,19 @@ export const weatherApi = {
   get: (lat, lon, unit, force) => secureCall(`/api/weather?lat=${lat}&lon=${lon}&unit=${unit}${force ? "&force=1" : ""}`),
 };
 
+// Bases de connaissances (documents indexés en BM25, persistants)
+export const knowledgeApi = {
+  list: () => secureCall("/api/knowledge"),
+  create: (name) => secureCall("/api/knowledge/create", "POST", { name }),
+  delete: (name) => secureCall("/api/knowledge/delete", "POST", { name }),
+  docs: (base) => secureCall(`/api/knowledge/docs?base=${encodeURIComponent(base)}`),
+  add: (base, name, data) => secureCall("/api/knowledge/add", "POST", { base, name, data }),
+  remove: (base, file) => secureCall("/api/knowledge/remove", "POST", { base, file }),
+  search: (base, q, k = 8) => secureCall(`/api/knowledge/search?base=${encodeURIComponent(base)}&q=${encodeURIComponent(q)}&k=${k}`),
+  chunk: (base, file, n) => secureCall(`/api/knowledge/chunk?base=${encodeURIComponent(base)}&file=${encodeURIComponent(file)}&n=${n}`),
+  text: (base, file) => secureCall(`/api/knowledge/text?base=${encodeURIComponent(base)}&file=${encodeURIComponent(file)}`),
+};
+
 // Santé de l'application (tuile « Santé ») et espaces de travail (jeux de tuiles nommés)
 export const healthApi = {
   get: () => secureCall("/api/health"),

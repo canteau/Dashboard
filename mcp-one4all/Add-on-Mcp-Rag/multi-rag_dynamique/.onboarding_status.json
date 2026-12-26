@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "step": "done",
+  "entrypoint": "mcp_server.py",
+  "packages_installed": [
+    "rank-bm25",
+    "nltk",
+    "anthropic",
+    "pathspec",
+    "rich",
+    "tqdm",
+    "click",
+    "diskcache"
+  ],
+  "smoke_test": "SMOKE_OK 6"
+}

@@ -2,7 +2,7 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
-<!-- FILE: frontend/src/style.css sha256=7cef8556e69dfd982a6c58f0809f37c50ce59d4179072e5c8d1ddd1c387a01f7 -->
+<!-- FILE: frontend/src/style.css sha256=cbc40abf775b52add7cb39099962dc4d76ebdaf1364d018c4611e67f62f558bb -->
 ```css
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -987,6 +987,41 @@ html[data-eco="on"] .demo-cur, html[data-eco="on"] .demo-bar { transition: none;
 /* Météo : palette et × toujours visibles, comme sur les autres tuiles (les autres mini-tuiles gardent l'en-tête au survol) */
 .tile-wx.tile-mini .tile-head { opacity: 1; }
 .tile-wx.tile-mini .tile-head .tile-btn, .tile-wx.tile-mini .tile-head .tile-close { color: inherit; }
+
+/* Mode sommeil : fenêtre masquée → animations gelées */
+html[data-sleep="on"] *, html[data-sleep="on"] *::before, html[data-sleep="on"] *::after { animation-play-state: paused !important; }
+
+/* Aperçu des écrans : à gauche de la rangée, un petit écran (contour seul) par écran créé ; clic = alignement des fenêtres */
+.scr-overview { margin-right: auto; background: none !important; }
+.scr-overview svg { width: 26px; height: 23px; }
+.scr-overview svg rect:not(:first-child) { fill: none; stroke-width: 1.3; }
+.scr-overview svg rect.act { stroke: var(--sb-accent); stroke-width: 1.8; }
+.sb-screens { flex-wrap: nowrap; gap: 4px; padding-left: 8px; }
+.sb-screens .scr-box { width: 31px; flex: none; }
+.sb-screens .scr-overview { width: 36px; }
+
+/* Bases de connaissances */
+.kb { display: flex; flex-direction: column; gap: 8px; padding: 10px; height: 100%; box-sizing: border-box; font-size: 12.5px; }
+.kb-row, .kb-new { display: flex; gap: 6px; align-items: center; }
+.kb-row input, .kb-row select, .kb-new input { flex: 1; min-width: 0; }
+.kb-new { flex: 1; }
+.kb .kb-row input, .kb .kb-row select, .kb .kb-new input, .kb .kb-row button, .kb .kb-new button { box-sizing: border-box; height: 38px; min-height: 38px; padding: 0 12px; font-size: 14px; line-height: 1.2; }
+.kb .kb-row button, .kb .kb-new button { flex: none; min-width: 38px; }
+.kb .kb-row, .kb .kb-new { gap: 8px; }
+.kb-drop { border: 1.5px dashed color-mix(in srgb, currentColor 35%, transparent); border-radius: 10px; padding: 12px; text-align: center; cursor: pointer; opacity: .85; }
+.kb-drop.on, .kb-drop:hover { border-color: var(--sb-accent); background: color-mix(in srgb, var(--sb-accent) 10%, transparent); }
+.kb-note, .kb-msg { margin: 0; font-size: 11.5px; }
+.kb-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.kb-doc { display: flex; gap: 8px; align-items: center; }
+.kb-doc > button:first-child { flex: 1; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 0; }
+.kb-doc em { opacity: .6; font-size: 11px; white-space: nowrap; }
+.kb-x { background: none; border: 0; color: inherit; cursor: pointer; font-size: 15px; }
+.kb-hit { display: flex; flex-direction: column; gap: 2px; text-align: left; background: color-mix(in srgb, currentColor 6%, transparent); border: 0; border-radius: 8px; padding: 6px 8px; color: inherit; cursor: pointer; }
+.kb-hit:hover { background: color-mix(in srgb, var(--sb-accent) 14%, transparent); }
+.kb-hit em { opacity: .6; font-size: 11px; font-style: normal; }
+.kb-hit span { opacity: .85; }
+.kb-back { align-self: flex-start; background: none; border: 0; color: inherit; cursor: pointer; opacity: .75; }
+.kb-text { margin: 0; padding: 10px; height: 100%; overflow: auto; box-sizing: border-box; white-space: pre-wrap; word-break: break-word; font: 12px/1.5 inherit; }
 
 ```
 

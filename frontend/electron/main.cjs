@@ -143,6 +143,7 @@ const USER_DIRS = [
   { prefix: "skills", dir: path.join(GATEWAY_DIR, "skills"), mark: ".generated" },
 ];
 const SOUNDS_DIR = path.join(GATEWAY_DIR, "data", "sounds"); // sons d'alerte ajoutés : fichiers à plat, sauvegardés sous sounds/
+const KNOWLEDGE_DIR = path.join(GATEWAY_DIR, "data", "knowledge"); // bases de connaissances : <base>/index.json + <base>/files/<doc>, sauvegardées sous knowledge/
 const SKIP_DIRS = new Set([".git", ".venv", "venv", "node_modules", "__pycache__"]);
 const SKIP_FILES = new Set([".deps-installed"]);
 function collectUserDirs() {
@@ -180,6 +181,18 @@ function restoreSounds(entries) { // sounds/<fichier> : nom à plat, extension a
     fs.writeFileSync(path.join(SOUNDS_DIR, m[1]), Buffer.from(data), { mode: 0o600 });
   }
 }
+function restoreKnowledge(entries) { // knowledge/<base>/index.json | files/<nom> ; remplace les bases actuelles seulement si la sauvegarde en contient
+  const fs = require("node:fs");
+  const items = Object.entries(entries).filter(([n]) => /^knowledge\/[^/\\.][^/\\]*\/(index\.json|files\/[^/\\]+)$/.test(n));
+  if (!items.length) return;
+  fs.rmSync(KNOWLEDGE_DIR, { recursive: true, force: true });
+  for (const [name, data] of items) {
+    const dest = path.join(KNOWLEDGE_DIR, ...name.split("/").slice(1));
+    if (!dest.startsWith(KNOWLEDGE_DIR + path.sep)) continue;
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, Buffer.from(data), { mode: 0o600 });
+  }
+}
 function restoreUserDirs(entries) { // écrit mcps/<nom>/… et skills/<nom>/… ; chemins validés (pas de .. ni de chemin absolu)
   const fs = require("node:fs");
   for (const [name, data] of Object.entries(entries)) {
@@ -215,6 +228,10 @@ function zipData() {
   Object.assign(files, collectUserDirs());
   for (const f of MCP_CFG_FILES) { const p = path.join(ADD_ON_DIR, f); if (fs.existsSync(p)) files[`mcpcfg/${f}`] = new Uint8Array(fs.readFileSync(p)); }
   if (fs.existsSync(SOUNDS_DIR)) for (const f of fs.readdirSync(SOUNDS_DIR)) { const p = path.join(SOUNDS_DIR, f); if (fs.statSync(p).isFile()) files[`sounds/${f}`] = new Uint8Array(fs.readFileSync(p)); }
+  if (fs.existsSync(KNOWLEDGE_DIR)) {
+    const walkK = (abs, rel) => { for (const e of fs.readdirSync(abs, { withFileTypes: true })) { const p = path.join(abs, e.name); if (e.isDirectory()) walkK(p, `${rel}/${e.name}`); else if (e.isFile()) files[`${rel}/${e.name}`] = new Uint8Array(fs.readFileSync(p)); } };
+    walkK(KNOWLEDGE_DIR, "knowledge");
+  }
   files["backup-info.json"] = strToU8(JSON.stringify({ app: "dashboard", date: new Date().toISOString(), files: Object.keys(files) }, null, 2));
   return zipSync(files, { level: 6 });
 }
@@ -237,7 +254,7 @@ async function restoreConfig(win) {
   try {
     entries = require("fflate").unzipSync(new Uint8Array(fs.readFileSync(r.filePaths[0])));
   } catch (e) { return dialog.showErrorBox(t("Restauration impossible"), t("Archive illisible : {message}", { message: e.message })); }
-  const names = [...BACKUP_FILES.filter((f) => entries[f]), ...new Set(Object.keys(entries).filter((n) => /^(mcps|skills|sounds|mcpcfg)\//.test(n)).map((n) => n.split("/").slice(0, 2).join("/")))];
+  const names = [...BACKUP_FILES.filter((f) => entries[f]), ...new Set(Object.keys(entries).filter((n) => /^(mcps|skills|sounds|mcpcfg|knowledge)\//.test(n)).map((n) => n.split("/").slice(0, 2).join("/")))];
   if (!entries["backup-info.json"] || !names.length) return dialog.showErrorBox(t("Restauration impossible"), t("Ce zip n'est pas une sauvegarde du Dashboard."));
   const ok = await dialog.showMessageBox(win, { type: "warning", buttons: [t("Restaurer"), t("Annuler")], defaultId: 1, cancelId: 1, message: t("Restaurer cette sauvegarde ?"),
     detail: t("Les tuiles et la configuration actuelles seront remplacées par celles de la sauvegarde ({names}). L'état actuel est d'abord archivé dans gateway/data/backups/.", { names: names.join(", ") }) });
@@ -256,6 +273,7 @@ async function restoreConfig(win) {
     }
     restoreUserDirs(entries);
     restoreSounds(entries);
+    restoreKnowledge(entries);
     restoreMcpCfg(entries);
     repairMcps();
     win.webContents.reloadIgnoringCache();

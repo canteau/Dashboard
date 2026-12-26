@@ -1,4 +1,5 @@
 import { LockedNotice, useLockedMcps } from "./VaultNotice.jsx";
+import { asleep, whenAwake } from "./sleep.js";
 import { resultTrigger } from "./alertRules.js";
 import { Linkify, findLink, openExternal } from "./links.jsx";
 import { getMcps, mcpAsk, mcpCreds } from "./api.js";
@@ -95,10 +96,11 @@ function Ask({ onProblem, rules, mcp, tileId, saved, onSave, onOpenDetail, onIte
   useEffect(() => {
     if (!ranAt || !saved?.rewritten || saved.allowWrite || editing || !refresh) return;
     const wait = Math.max(5000, ranAt * 1000 + refresh * 60000 - Date.now());
-    const id = setTimeout(() => execute(saved.rewritten, false, limit), wait);
-    return () => clearTimeout(id);
+    let cancel = () => {};
+    const id = setTimeout(() => { cancel = whenAwake(() => execute(saved.rewritten, false, limit)); }, wait);
+    return () => { clearTimeout(id); cancel(); };
   }, [ranAt, refresh, saved?.rewritten, saved?.allowWrite, editing]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(id); }, []);
+  useEffect(() => { const id = setInterval(() => { if (!asleep()) setNow(Date.now()); }, 30000); return () => clearInterval(id); }, []);
 
   // Données du tableau / graphique : toujours celles de la dernière réponse (relance, cache, actualisation) et au même nombre
   // que la liste affichée (`limit`). On garde les anciennes pendant une relance : elles sont remplacées à l'arrivée de la réponse.
@@ -305,7 +307,7 @@ export default function McpTile({ onProblem, rules, mcp, tileId, prompt, onPromp
       wasDown.current = d;
     }).catch(() => {});
     check();
-    const id = setInterval(check, 120000);
+    const id = setInterval(() => { if (!asleep()) check(); }, 120000);
     return () => clearInterval(id);
   }, [mcp, onProblem]);
 

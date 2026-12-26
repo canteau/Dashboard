@@ -6,7 +6,7 @@ import { useT } from "./i18n.jsx";
 // (nom / URL / identifiant seulement, jamais de mot de passe). Entrée exécute le résultat, ↑ ↓ naviguent, Échap ferme.
 const NEW_TILES = [
   ["note", "Note"], ["calc", "Calculatrice"], ["weather", "Météo"], ["clock", "Horloge"], ["launcher", "Lanceur"], ["mail", "Client mail"],
-  ["calendar", "Agenda Outlook"], ["terminal", "Terminal"], ["system", "Système"], ["health", "Santé"], ["vault", "Coffre de secrets"],
+  ["calendar", "Agenda Outlook"], ["terminal", "Terminal"], ["system", "Système"], ["health", "Santé"], ["knowledge", "Bases de connaissances"], ["vault", "Coffre de secrets"],
   ["skillGen", "Générateur de skill"], ["mcpAdd", "Ajouter un MCP"],
 ];
 const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

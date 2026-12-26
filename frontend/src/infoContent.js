@@ -124,6 +124,21 @@ export const CHAPTERS = [
       "Your column, filter, sort and chart choices are saved in the tile."] },
   },
   {
+    id: "knowledge", icon: "📚", imgs: [],
+    fr: { title: "Bases de connaissances", intro: "Dépose des documents (texte, PDF, Word/Excel/PowerPoint/LibreOffice, HTML, images) : ils sont indexés en BM25 et conservés sur disque.", points: [
+      "Menu « + » > Système > Bases de connaissances (ou Ctrl+K). Crée une base nommée, puis dépose les fichiers dans la zone pointillée ou clique pour les choisir (25 Mo maximum chacun).",
+      "La recherche est lexicale (BM25), sans LLM : insensible aux accents, elle accepte pluriels et débuts de mot. Un clic sur un résultat ouvre le passage, un clic sur un document ouvre son texte indexé.",
+      "Les images sont lues par OCR (tesseract à installer) ; un PDF scanné sans texte est signalé par ⚠. Les PDF demandent pypdf (installé avec la Gateway) ou pdftotext.",
+      "Tout est dans gateway/data/knowledge/<base>/ (documents d'origine + index) : les index survivent aux redémarrages et sont inclus dans la sauvegarde / restauration.",
+      "Pour interroger tes documents en langage naturel : ouvre la tuile du MCP « documents » (outils list_bases, search, read_passage, lecture seule) et pose ta question."] },
+    en: { title: "Knowledge bases", intro: "Drop documents (text, PDF, Word/Excel/PowerPoint/LibreOffice, HTML, images): they are indexed with BM25 and kept on disk.", points: [
+      "“+” menu > System > Knowledge bases (or Ctrl+K). Create a named base, then drop files in the dashed area or click to pick them (25 MB max each).",
+      "Search is lexical (BM25), with no LLM: accent-insensitive, it accepts plurals and word beginnings. Click a result to open the passage, click a document to open its indexed text.",
+      "Images are read by OCR (install tesseract); a scanned PDF with no text is flagged with ⚠. PDFs need pypdf (installed with the Gateway) or pdftotext.",
+      "Everything lives in gateway/data/knowledge/<base>/ (original documents + index): indexes survive restarts and are included in backup / restore.",
+      "To question your documents in natural language: open the “documents” MCP tile (tools list_bases, search, read_passage, read-only) and ask your question."] },
+  },
+  {
     id: "skills", icon: "🧠", imgs: ["skill", "skillgen"],
     fr: { title: "Les skills", intro: "Un skill est une recette figée : un objectif, des outils précis, un format de sortie strict. Exemple livré : mail-prioritizer, qui lit tes 10 derniers mails Outlook et les classe par priorité.", points: [
       "La tuile d'un skill s'actualise toute seule (délai réglable, 0 = manuel) et propose ↻ pour relancer. Elle indique l'âge du résultat et le LLM utilisé.",
@@ -330,6 +345,10 @@ export const TECH = {
   mcp: {
     fr: ["MCP (Model Context Protocol) : standard ouvert qui expose des outils à un LLM. Ici, le projet mcp-one4all agrège Outlook, Jira, Confluence, GitLab, SSH… et est lancé en stdio.", "Le LLM appelle les outils au format « Hermes » (<tool_call>) géré à la main : fiable même avec un petit modèle. Liste blanche d'outils imposée à l'appel, lecture seule par défaut.", "Les identifiants Jira/Confluence sont enregistrés côté Gateway ; les longs identifiants Exchange sont remplacés par des alias courts puis restitués."],
     en: ["MCP (Model Context Protocol): an open standard that exposes tools to an LLM. Here the mcp-one4all project aggregates Outlook, Jira, Confluence, GitLab, SSH… and runs over stdio.", "The LLM calls tools in the “Hermes” format (<tool_call>) handled by hand: reliable even with a small model. Tool allow-list enforced at call time, read-only by default.", "Jira/Confluence credentials are stored on the Gateway side; long Exchange ids are replaced with short aliases, then restored."],
+  },
+  knowledge: {
+    fr: ["Index BM25 écrit en Python standard (gateway/knowledge.py) : morceaux de ~1200 caractères avec recouvrement, fréquences de termes, k1=1,5 et b=0,75 ; index JSON persistant par base.", "Extraction : pypdf (ou pdftotext) pour les PDF, zipfile + XML pour docx/pptx/xlsx/odt, tesseract pour l'OCR des images.", "Le MCP « documents » (mcp-documents) relit les mêmes index en lecture seule."],
+    en: ["BM25 index written in standard Python (gateway/knowledge.py): ~1200-character chunks with overlap, term frequencies, k1=1.5 and b=0.75; one persistent JSON index per base.", "Extraction: pypdf (or pdftotext) for PDFs, zipfile + XML for docx/pptx/xlsx/odt, tesseract for image OCR.", "The “documents” MCP (mcp-documents) reads the same indexes, read-only."],
   },
   charts: {
     fr: ["Graphiques en SVG écrits à la main (DataChart.jsx), sans bibliothèque : anneau, barres à dégradé, courbe lissée (Catmull-Rom → Bézier).", "Palette --dc-1..8 définie par thème en CSS : le graphique hérite du thème par variables CSS ; animations coupées en mode économique.", "Le JSON brut (champ raw) est extrait côté Gateway (mcp_chat.py) et mis en cache dans data/mcp_cache.json."],

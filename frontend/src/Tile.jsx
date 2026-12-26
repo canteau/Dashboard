@@ -15,6 +15,8 @@ import SecretTile from "./SecretTile.jsx";
 import NoteTile from "./NoteTile.jsx";
 const CalcTile = lazy(() => import("./CalcTile.jsx"));
 import MailTile from "./MailTile.jsx";
+const KnowledgeTile = lazy(() => import("./KnowledgeTile.jsx"));
+const KnowledgeDetail = lazy(() => import("./KnowledgeTile.jsx").then((m) => ({ default: m.KnowledgeDetail })));
 const HealthTile = lazy(() => import("./HealthTile.jsx"));
 import WeatherTile from "./WeatherTile.jsx";
 import ClockTile from "./ClockTile.jsx";
@@ -150,6 +152,8 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
         {tile.type === "launcher" && <LauncherTile launcher={tile.launcher} onLauncher={(launcher) => onChange({ launcher, w: 130, h: 150 })} onTitle={(title) => onChange({ title })}
           onEditing={(v) => { setLaunchEdit(v); if (v) onChange({ w: Math.max(ref.current.w, 280), h: Math.max(ref.current.h, 400) }); }} />}
         {tile.type === "health" && <HealthTile />}
+        {tile.type === "knowledge" && <KnowledgeTile onOpenDetail={onOpenDetail} />}
+        {tile.type === "kdoc" && <KnowledgeDetail base={tile.base} file={tile.file} chunk={tile.chunk} />}
         {tile.type === "weather" && <WeatherTile weather={tile.weather} onWeather={(weather, opts) => onChange({ weather, ...(opts?.resize ? { w: 190, h: 230 } : {}), ...(weather.city.name !== tile.weather?.city?.name ? { title: weather.city.name } : {}) })} onOpenDetail={onOpenDetail}
           onEditing={(v) => { setLaunchEdit(v); if (v) onChange({ w: Math.max(ref.current.w, 280), h: Math.max(ref.current.h, 380) }); }} />}
         {tile.type === "clock" && <ClockTile clock={tile.clock} onClock={(clock, opts) => onChange({ clock, ...(opts?.resize ? { w: 220, h: 240 } : {}), ...(clock.city.name !== tile.clock?.city?.name ? { title: clock.city.name } : {}) })}

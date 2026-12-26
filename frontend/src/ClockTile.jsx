@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { asleep } from "./sleep.js";
 import { weatherApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 import { Landmark } from "./landmarks.jsx";
@@ -9,7 +10,7 @@ const validTz = (tz) => { try { new Intl.DateTimeFormat("fr", { timeZone: tz });
 
 function useNow(ms) {
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const id = setInterval(() => setNow(new Date()), ms); return () => clearInterval(id); }, [ms]);
+  useEffect(() => { const id = setInterval(() => { if (!asleep()) setNow(new Date()); }, ms); return () => clearInterval(id); }, [ms]);
   return now;
 }
 

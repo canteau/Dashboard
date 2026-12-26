@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "step": "done",
+  "entrypoint": "server.py",
+  "packages_installed": [
+    "tzdata"
+  ],
+  "smoke_test": "SMOKE_OK 4"
+}

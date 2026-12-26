@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "mcp-convertisseur": {
+      "command": ".venv/bin/python",
+      "args": [
+        "server.py"
+      ],
+      "cwd": "."
+    }
+  }
+}

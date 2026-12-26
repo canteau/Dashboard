@@ -33,6 +33,7 @@ import mailclient
 import skill_prompts
 import skill_generator
 import sounds
+import knowledge
 from runner import SkillError, get_detail, parse_skill, run_skill
 
 SKILLS_DIR = Path(__file__).parent / "skills"
@@ -203,6 +204,16 @@ _secure_route("/api/sounds", ["GET"], lambda r, b: sounds.list_sounds())
 _secure_route("/api/sounds/add", ["POST"], lambda r, b: sounds.add(b["name"], b["data"]))
 _secure_route("/api/sounds/get", ["GET"], lambda r, b: sounds.get(r.query_params.get("name", "")))
 _secure_route("/api/sounds/remove", ["POST"], lambda r, b: sounds.remove(b["name"]))
+# Bases de connaissances (documents indexés en BM25, persistantes dans data/knowledge/)
+_secure_route("/api/knowledge", ["GET"], lambda r, b: {"bases": knowledge.list_bases(), "capabilities": knowledge.capabilities()})
+_secure_route("/api/knowledge/create", ["POST"], lambda r, b: knowledge.create(b["name"]))
+_secure_route("/api/knowledge/delete", ["POST"], lambda r, b: knowledge.delete(b["name"]))
+_secure_route("/api/knowledge/docs", ["GET"], lambda r, b: knowledge.docs(r.query_params.get("base", "")))
+_secure_route("/api/knowledge/add", ["POST"], lambda r, b: knowledge.add_document(b["base"], b["name"], b["data"]))
+_secure_route("/api/knowledge/remove", ["POST"], lambda r, b: knowledge.remove_document(b["base"], b["file"]))
+_secure_route("/api/knowledge/search", ["GET"], lambda r, b: knowledge.search(r.query_params.get("base", ""), r.query_params.get("q", ""), int(r.query_params.get("k", "8"))))
+_secure_route("/api/knowledge/chunk", ["GET"], lambda r, b: knowledge.chunk(r.query_params.get("base", ""), r.query_params.get("file", ""), r.query_params.get("n", "0")))
+_secure_route("/api/knowledge/text", ["GET"], lambda r, b: knowledge.document_text(r.query_params.get("base", ""), r.query_params.get("file", "")))
 def _vault_status(r, b):
     st = vault.status()
     return {**st, "locked_mcps": [] if st["unlocked"] else mcp_runtime.locked_mcps()}  # MCP qui ne démarrent pas tant que le coffre est verrouillé

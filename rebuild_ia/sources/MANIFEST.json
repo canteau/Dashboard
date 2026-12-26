@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "2f2b333be8858cb384114251b668bb1c9e45a0bb8393600b7ad4093d0e8e72f6"
+  "sha256": "d915cc95d6ca8f47ae297713ed46d4e5c5d99ddd29fc3c61e263bdf305f2b5b0"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -164,6 +164,11 @@
   "bytes": 9080,
   "sha256": "1e5f7f08fb0e6ea5da5245ba8ca05d425abf1731eb69d0c6106760c59dccfcec"
  },
+ "gateway/knowledge.py": {
+  "zone": "02-gateway",
+  "bytes": 13390,
+  "sha256": "837aad582e7f59e54734dd1dd85d221a73a52d28685538eac65378c8adebb9e9"
+ },
  "gateway/llm.py": {
   "zone": "02-gateway",
   "bytes": 8359,
@@ -241,8 +246,8 @@
  },
  "gateway/requirements.txt": {
   "zone": "02-gateway",
-  "bytes": 66,
-  "sha256": "83eefd114c74835e067670a31ec6e077fd2abe3b17041f6b632b66f2dbcda947"
+  "bytes": 72,
+  "sha256": "5ef47a81d122ccc9b640710c3ea86de63c8d1e7e651b5a1a1584ac2522d1574c"
  },
  "gateway/runner.py": {
   "zone": "02-gateway",
@@ -251,8 +256,8 @@
  },
  "gateway/server.py": {
   "zone": "02-gateway",
-  "bytes": 21839,
-  "sha256": "b8c634faa4b446516d1f490481566cb9bcc65c22a621c238ebfcc709a835bbbf"
+  "bytes": 23086,
+  "sha256": "273af52c8e6e6348a078d9b633dd5ae4762cb90ab6454568cb77e40c35a0acc7"
  },
  "gateway/skill_generator.py": {
   "zone": "02-gateway",
@@ -346,8 +351,8 @@
  },
  "frontend/electron/main.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 34129,
-  "sha256": "9365e7cc352abe67bc151b454b6638ef13ae36a92883997e274c90e5c0770a5d"
+  "bytes": 35392,
+  "sha256": "3ad7039677477269ff0fd39e7f197c45928a91d80ba92043924917f64b914769"
  },
  "frontend/electron/preload.cjs": {
   "zone": "03-frontend-electron",
@@ -391,8 +396,8 @@
  },
  "frontend/src/App.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 30184,
-  "sha256": "017765174cd342b3bd6d27d192e2ae1f992a55f13c5f6edea14dc23f9aba7e9d"
+  "bytes": 31116,
+  "sha256": "b0de259c4fac713d44d80acf5b717a2289e4bb1af1a26229c2ef02f64b42ee76"
  },
  "frontend/src/BackgroundPanel.jsx": {
   "zone": "04-frontend-src-code",
@@ -406,13 +411,13 @@
  },
  "frontend/src/CalendarTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 14734,
-  "sha256": "4e29d1614ac13e22b9a08ec300059acd716e1611720679d7c249c6ea4cdf4262"
+  "bytes": 14791,
+  "sha256": "9c99475a1dab199682ffe56bf7023d81bb084d24bf6cf36f84324cbe7154a2cf"
  },
  "frontend/src/ClockTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 7286,
-  "sha256": "40c26cde2dabcdba14395055789fb312214233c5e94cc567cb8e8c464b5cff80"
+  "bytes": 7343,
+  "sha256": "6d3d77fc629dcea8c7869249046768099b4d3830eb7169940bfbf0e888fcc6dc"
  },
  "frontend/src/DataChart.jsx": {
   "zone": "04-frontend-src-code",
@@ -444,6 +449,11 @@
   "bytes": 3963,
   "sha256": "3ae43256ffa0424e2d1c34dc69f78e7207e0c4cfe79940c5f391252c6fc2f40c"
  },
+ "frontend/src/KnowledgeTile.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 7638,
+  "sha256": "bb0602e8c760db7b603e7dd8cb7b1318d72edcfd15de4228806bb4da6d00924c"
+ },
  "frontend/src/LauncherTile.jsx": {
   "zone": "04-frontend-src-code",
   "bytes": 5936,
@@ -451,8 +461,8 @@
  },
  "frontend/src/LlmActivityTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 5866,
-  "sha256": "eb06262465e55c4caad0a2933ef11b08b9f86a196e8da5561875ebdbc970de41"
+  "bytes": 5937,
+  "sha256": "4b2316759bc35d4ff4c56d936f51ac3be4f1bad96f24afb25faa9e08984a406e"
  },
  "frontend/src/LlmPanel.jsx": {
   "zone": "04-frontend-src-code",
@@ -471,8 +481,8 @@
  },
  "frontend/src/McpTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 21178,
-  "sha256": "6a49cf658d61e689aad84d17bf7932eb1cbbd2e22bee31c9c8e69c6144b0e28d"
+  "bytes": 21347,
+  "sha256": "7baf035cbb1b09fce4078731bd33c9e7ff2683f9a9cbc26f6101eee6f4e3d618"
  },
  "frontend/src/NoteTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -486,8 +496,8 @@
  },
  "frontend/src/SearchPalette.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 4651,
-  "sha256": "7c15504bb5a84d25a9cbd3805037f61c7cbd05c233db36fad398e73a66e156a5"
+  "bytes": 4692,
+  "sha256": "b605cc3e6736328b70e63e17d8f0a7909bcc379534927d4ff64f275132f69cb8"
  },
  "frontend/src/SecretTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -496,8 +506,8 @@
  },
  "frontend/src/Sidebar.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 29045,
-  "sha256": "53e6d45cbe4c078ba64916c851782c601494c38456fa1ceb2a8968fbe8295933"
+  "bytes": 30912,
+  "sha256": "85f96ca23f20dbf78987b0e1e2f7782c7d7f9179f7da1b8bca707592485f1ec6"
  },
  "frontend/src/SkillGenTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -506,8 +516,8 @@
  },
  "frontend/src/SkillTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 9095,
-  "sha256": "71a6f4bc100f3c7f0ec2bb09d9333d467d3a5393d340f394592d7d39780283ed"
+  "bytes": 9236,
+  "sha256": "3bb0ecbf6cc70b82adde99d462ea01683bc042ec46b4f33a21f0a4e7e83a7270"
  },
  "frontend/src/SystemTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -521,8 +531,8 @@
  },
  "frontend/src/Tile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 12086,
-  "sha256": "ce3bb0c3e483789e8ae88a074bbb288d92b0a3562f62cbf211bae0a45874b141"
+  "bytes": 12456,
+  "sha256": "f72beb2e93910310da95f0148f2ae944ccd36443d6ea746d8240fe857cc513ef"
  },
  "frontend/src/UnlockGate.jsx": {
   "zone": "04-frontend-src-code",
@@ -546,8 +556,8 @@
  },
  "frontend/src/WeatherTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 7315,
-  "sha256": "1317067e3365ee5f8c558d99cca6b82c42632c28badf446bf0eeae3f1164a648"
+  "bytes": 7372,
+  "sha256": "b05ca8ddb90cd64f845023579baaa7e594dc1d4548a879143dff8d0849c46a11"
  },
  "frontend/src/WebTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -566,8 +576,8 @@
  },
  "frontend/src/api.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 9566,
-  "sha256": "ce5bcd0c689545b95c6054ba68cd54e419ed3c53207c69b547adbbdc2a4a168b"
+  "bytes": 10524,
+  "sha256": "21be227af8bada3e8696209d680398697d7ac53e7c24d9bdd18e411c164e32e1"
  },
  "frontend/src/colors.js": {
   "zone": "04-frontend-src-code",
@@ -581,8 +591,8 @@
  },
  "frontend/src/infoContent.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 70394,
-  "sha256": "8d207eda7a18b771c71bbb15e8cdb24432ba43c0cd09d88a1e6f56304376d1cb"
+  "bytes": 73390,
+  "sha256": "f3f483d586cb8127329c44528556596acaa173a2f66cb48601068aba647e1567"
  },
  "frontend/src/landmarks.jsx": {
   "zone": "04-frontend-src-code",
@@ -626,8 +636,8 @@
  },
  "frontend/src/locales/en/g4.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 23032,
-  "sha256": "e7c55b7a5aada781f3c3b3b3e48fea0fd9a11a99a27b3b83e1f0a7149998baa9"
+  "bytes": 25415,
+  "sha256": "d0808e4f199f74b8eaeb9272312c14c0ea3d279040f53f5a5380dd21b15c37fe"
  },
  "frontend/src/locales/en/index.js": {
   "zone": "04-frontend-src-code",
@@ -659,6 +669,11 @@
   "bytes": 317,
   "sha256": "f62da352005a8d122419575fd9bd910c49c912cadf5c6cecd194310680d4f315"
  },
+ "frontend/src/sleep.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 1488,
+  "sha256": "e1b1b872c3c424ed221753fd5763ea9ec1e5b48307be3755c0479c6f70bf96a0"
+ },
  "frontend/src/sound.js": {
   "zone": "04-frontend-src-code",
   "bytes": 4700,
@@ -681,8 +696,8 @@
  },
  "frontend/src/style.css": {
   "zone": "05-frontend-src-css",
-  "bytes": 101042,
-  "sha256": "7cef8556e69dfd982a6c58f0809f37c50ce59d4179072e5c8d1ddd1c387a01f7"
+  "bytes": 103993,
+  "sha256": "cbc40abf775b52add7cb39099962dc4d76ebdaf1364d018c4611e67f62f558bb"
  },
  "frontend/src/theme-ember.css": {
   "zone": "05-frontend-src-css",
@@ -778,6 +793,21 @@
   "zone": "06-mcp-one4all",
   "bytes": 5258,
   "sha256": "f3c694e566a2a5daf962659f26ce3cce506244aa171c5ac1c9d76a1bf236ff0a"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-documents/mcp.json": {
+  "zone": "06-mcp-one4all",
+  "bytes": 139,
+  "sha256": "f3fe366e85e481a7875b9e869ceeeeece6746403bf94162ddb7c43c414181e75"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-documents/requirements.txt": {
+  "zone": "06-mcp-one4all",
+  "bytes": 13,
+  "sha256": "9175a137b2112291cacbfa897f69acc983870aa79bb85c058a900211a3a2ad5f"
+ },
+ "mcp-one4all/Add-on-Mcp-Rag/mcp-documents/server.py": {
+  "zone": "06-mcp-one4all",
+  "bytes": 1653,
+  "sha256": "088ee476c6b2c561f1dd2618fb62df2c5706396c6c57f863b4281ca067a02175"
  },
  "mcp-one4all/Add-on-Mcp-Rag/mcp-gitlab/.gitignore": {
   "zone": "06-mcp-one4all",
