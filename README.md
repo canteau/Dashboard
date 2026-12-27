@@ -33,6 +33,8 @@ Téléchargez le fichier `Dashboard-<version>-x64.msi` dans la page « Releases 
 
 Au premier lancement, une fenêtre de commandes s'ouvre : elle installe les dépendances Python et télécharge le modèle léger. Cette étape dure quelques minutes et demande Internet. Les lancements suivants sont immédiats.
 
+Le MSI a été validé sous Windows 11 Professionnel 26H2 (build 26300.10251, français, x64) ; le détail est dans `packaging/windows/README.md`.
+
 Depuis le code source, utilisez `install.ps1` puis `launch.bat`.
 
 ## Un seul Dashboard à la fois

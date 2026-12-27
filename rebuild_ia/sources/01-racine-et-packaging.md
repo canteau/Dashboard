@@ -423,7 +423,7 @@ CMD ["help"]
 
 ```
 
-<!-- FILE: README.md sha256=f6ee6763c39e12f1f9022a8f5c46d1ecaaba2dd262c814d4ccb51e1ead35326f -->
+<!-- FILE: README.md sha256=40c262e48fa3601c82e2a579d865768234ed799ef3be12fd85b551b1f565d82d -->
 ````markdown
 # Dashboard
 
@@ -459,6 +459,8 @@ Si vous partez du code source, depuis le dossier du projet :
 Téléchargez le fichier `Dashboard-<version>-x64.msi` dans la page « Releases », puis double-cliquez dessus. L'installation se fait pour votre utilisateur seulement, sans droits d'administrateur. Elle crée deux raccourcis « Dashboard », l'un dans le menu Démarrer et l'autre sur le Bureau.
 
 Au premier lancement, une fenêtre de commandes s'ouvre : elle installe les dépendances Python et télécharge le modèle léger. Cette étape dure quelques minutes et demande Internet. Les lancements suivants sont immédiats.
+
+Le MSI a été validé sous Windows 11 Professionnel 26H2 (build 26300.10251, français, x64) ; le détail est dans `packaging/windows/README.md`.
 
 Depuis le code source, utilisez `install.ps1` puis `launch.bat`.
 
@@ -1157,11 +1159,23 @@ esac
 
 ```
 
-<!-- FILE: packaging/windows/README.md sha256=0ea6cd17f0b12afe6f03f60ddd7db6fad5552e12555b31ce1865628a50c8da21 -->
+<!-- FILE: packaging/windows/README.md sha256=0d5a95ebb26fba0f53de7fd3111705400be5e561d48758e9c46da5e0a570d1a6 -->
 ````markdown
 # MSI Windows du Dashboard
 
 Construit par la CI GitHub (WiX) et **testé sous Windows 11 x64** (installation, premier lancement, mise à jour, désinstallation).
+
+## Environnement de test validé
+
+| Élément | Valeur |
+|---|---|
+| Système | Windows 11 Professionnel, version **26H2**, build **26300.10251**, français (fr-FR), x64 |
+| Image d'origine | `Win11_26H2_Pro_fr-fr_x64.iso` |
+| Machine | machine virtuelle QEMU/KVM (q35, UEFI Secure Boot, TPM 2.0 émulé `swtpm`), 6 vCPU, 8 Go de RAM, disque NVMe virtuel, réseau en mode utilisateur (NAT), carte graphique VGA émulée (pas de GPU : le LLM local tourne sur le processeur) |
+| Compte | utilisateur standard (installation par utilisateur, sans droits d'administrateur) |
+| MSI essayés | de 0.2.7 à 0.3.9 (installation, premier lancement, mise à jour, pastilles des MCP, coffre) ; le 0.4.0 (réglage Réseau) est monté pour validation |
+| Non couvert | Windows 10, autres versions de Windows 11, accélération Vulkan sous Windows, proxy d'entreprise réel |
+
 
 ## Construire depuis Linux (Docker, rien à installer sur la machine)
 
