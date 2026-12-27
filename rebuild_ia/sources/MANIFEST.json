@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "40b8eb4000a913a7791090535f291d3d369874162a89ef3c9e3d4e887a1b9e79"
+  "sha256": "f62184cee8787f2f6941c82041a5725d4edc9aa293ebe5dbf664406e82ec1fe1"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -131,8 +131,8 @@
  },
  "packaging/windows/dashboard.wxs": {
   "zone": "01-racine-et-packaging",
-  "bytes": 4715,
-  "sha256": "602f8ed012131fec49d2d5f1768bc8b7b880bff77518f6a9971f77ed32563a48"
+  "bytes": 5223,
+  "sha256": "9a7ad1e45dae411850e96b5e3116e0ca35ec8b0b5add953ca1c91b0544532e80"
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
@@ -141,8 +141,8 @@
  },
  "packaging/windows/uninstall-clean.cmd": {
   "zone": "01-racine-et-packaging",
-  "bytes": 864,
-  "sha256": "4da98f1a7cbfe1377c407b7f2d7db2028b918b9229fbd0a35b606ce06289ef64"
+  "bytes": 862,
+  "sha256": "52d76c61a8c56e273e1d7da0d566a5eef4e45a6ba787e8a884cc8996654653a9"
  },
  "gateway/chat.py": {
   "zone": "02-gateway",

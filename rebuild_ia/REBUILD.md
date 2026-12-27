@@ -387,4 +387,4 @@ Bouton cloche dans l'en-tête des tuiles skill/mcp/calendar (`AlertButton.jsx`),
 - Tableur : `sheet/actions.js` (menu Outils / clic droit), `sheet/fn_extra.js` et `sheet/fn_math.js` (fonctions et lois), `sheet/xls.js` + `sheet/xlsformula.js` (lecture `.xls`), `sheet/memory.js`, `sheet/charts.js`.
 
 
-**Mise à jour et fermeture** : le `prerm` du .deb (remove/upgrade) tue tout processus lancé depuis `/opt/dashboard` ; le MSI WiX v4 (`dashboard.wxs`) a l'action `CloseApp` (PowerShell, `Win32_Process.ExecutablePath` sous le dossier d'installation) avant `InstallValidate`. `UnlockGate.jsx` floute et rend inerte `.sidebar` tant que la fenêtre du coffre est affichée (`html.vault-gate`).
+**Mise à jour et fermeture** : le `prerm` du .deb (remove/upgrade) tue tout processus lancé depuis `/opt/dashboard` ; le MSI WiX v4 (`dashboard.wxs`) a l'action `CheckApp` (util:QuietExec, sans console, refuse l'installation tant que le Dashboard tourne ; `Win32_Process.ExecutablePath` sous le dossier d'installation) avant `InstallValidate`. `UnlockGate.jsx` floute et rend inerte `.sidebar` tant que la fenêtre du coffre est affichée (`html.vault-gate`).

@@ -6,7 +6,7 @@ setlocal
 if "%~1"=="--run" goto run
 set "COPY=%TEMP%\dashboard-clean-%RANDOM%.cmd"
 copy /y "%~f0" "%COPY%" >nul
-start "" /min cmd /c ""%COPY%" --run "%~dp0""
+start "" /b cmd /c ""%COPY%" --run "%~dp0""
 exit /b 0
 
 :run

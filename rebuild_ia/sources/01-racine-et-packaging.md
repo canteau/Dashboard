@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=40b8eb4000a913a7791090535f291d3d369874162a89ef3c9e3d4e887a1b9e79 -->
+<!-- FILE: VERSION sha256=f62184cee8787f2f6941c82041a5725d4edc9aa293ebe5dbf664406e82ec1fe1 -->
 ```
-0.4.0
+0.4.1
 
 ```
 
@@ -1547,7 +1547,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=602f8ed012131fec49d2d5f1768bc8b7b880bff77518f6a9971f77ed32563a48 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=9a7ad1e45dae411850e96b5e3116e0ca35ec8b0b5add953ca1c91b0544532e80 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1601,11 +1601,15 @@ exit 0
 
     <!-- Desinstallation (et seulement elle, pas une mise a jour) : efface tout le dossier, donnees et modele compris -->
     <!-- Installation, mise a jour ou desinstallation : ferme obligatoirement le Dashboard (Electron, Gateway, MCP) avant de toucher aux fichiers -->
-    <CustomAction Id="CloseApp" Directory="INSTALLFOLDER" Return="ignore" Execute="immediate"
-      ExeCommand="powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '[INSTALLFOLDER]*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2&quot;" />
-    <CustomAction Id="CleanAll" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;" Return="asyncNoWait" />
+    <!-- util:QuietExec (extension WiX Util) : lance la commande sans aucune fenetre de console. CheckApp REFUSE l'installation (code de sortie 1)
+         tant que le Dashboard est ouvert : aucun processus n'est tue, l'utilisateur le ferme puis relance l'installation -->
+    <util:QuietExec Id="CheckApp" Execute="immediate"
+      Command="powershell.exe -NoProfile -NonInteractive -Command &quot;if (Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '[INSTALLFOLDER]*' }) { Write-Output 'Le Dashboard est ouvert : fermez-le puis relancez l installation.'; exit 1 }&quot;" />
+    <!-- Start-Process detache le nettoyage (ShellExecute, sans heritage des tubes de QuietExec) : sinon l'action attendrait la fin de la suppression du dossier -->
+    <util:QuietExec Id="CleanAll" Execute="immediate" IgnoreExitCode="yes"
+      Command="powershell.exe -NoProfile -NonInteractive -Command &quot;Start-Process -FilePath cmd.exe -ArgumentList '/c','&quot;&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;&quot;' -WindowStyle Hidden&quot;" />
     <InstallExecuteSequence>
-      <Custom Action="CloseApp" Before="InstallValidate" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
+      <Custom Action="CheckApp" Before="InstallValidate" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
       <Custom Action="CleanAll" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 
@@ -1801,7 +1805,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/uninstall-clean.cmd sha256=4da98f1a7cbfe1377c407b7f2d7db2028b918b9229fbd0a35b606ce06289ef64 -->
+<!-- FILE: packaging/windows/uninstall-clean.cmd sha256=52d76c61a8c56e273e1d7da0d566a5eef4e45a6ba787e8a884cc8996654653a9 -->
 ```bat
 @echo off
 REM Appele par le MSI a la DESINSTALLATION (pas lors d'une mise a jour) : supprime tout ce qui reste dans le dossier
@@ -1811,7 +1815,7 @@ setlocal
 if "%~1"=="--run" goto run
 set "COPY=%TEMP%\dashboard-clean-%RANDOM%.cmd"
 copy /y "%~f0" "%COPY%" >nul
-start "" /min cmd /c ""%COPY%" --run "%~dp0""
+start "" /b cmd /c ""%COPY%" --run "%~dp0""
 exit /b 0
 
 :run
