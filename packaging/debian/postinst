@@ -63,6 +63,7 @@ if [ "${DASHBOARD_SKIP_MODEL:-0}" = 1 ]; then
   say "3/4 Modèle LLM : ignoré (DASHBOARD_SKIP_MODEL=1) — à télécharger depuis le menu LLM"
 else
   say "3/4 Modèle LLM local Qwen 2.5 1.5B (~1,1 Go)"
+  (cd "$DIR/gateway" && "$DIR/gateway/.venv/bin/python" -c "import llm; llm.repair_partial()" 2>/dev/null) || true
   if ls "$DIR/gateway/models/"*.gguf >/dev/null 2>&1; then say "   modèle déjà présent"; else (cd "$DIR/gateway" && "$DIR/gateway/.venv/bin/python" download_model.py 1.5b); fi
 fi
 

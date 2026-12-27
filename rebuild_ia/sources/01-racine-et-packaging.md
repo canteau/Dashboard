@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=027a61167f091a427fa7844dcac0c5141bafbcbdcadc7e04a93578147ab956f2 -->
+<!-- FILE: VERSION sha256=d5d1d767be9218f02ebda081a83a2b2fede85055e910e5a94a09329966486fcc -->
 ```
-0.3.4
+0.3.5
 
 ```
 
@@ -962,7 +962,7 @@ StartupWMClass=Dashboard
 
 ```
 
-<!-- FILE: packaging/debian/postinst sha256=2bc11ffa386ee542df0049150ac2ad13aaf691c811a154790ad9448e7fd282b0 -->
+<!-- FILE: packaging/debian/postinst sha256=e0aecddac4cf0bed3c6502bc89583c1a0da20ce4369fcd9056d0a366fae0dc4f -->
 ```
 #!/bin/bash
 # Installation complète du Dashboard : environnements Python (Gateway + MCP), compilation de llama-cpp-python,
@@ -1029,6 +1029,7 @@ if [ "${DASHBOARD_SKIP_MODEL:-0}" = 1 ]; then
   say "3/4 Modèle LLM : ignoré (DASHBOARD_SKIP_MODEL=1) — à télécharger depuis le menu LLM"
 else
   say "3/4 Modèle LLM local Qwen 2.5 1.5B (~1,1 Go)"
+  (cd "$DIR/gateway" && "$DIR/gateway/.venv/bin/python" -c "import llm; llm.repair_partial()" 2>/dev/null) || true
   if ls "$DIR/gateway/models/"*.gguf >/dev/null 2>&1; then say "   modèle déjà présent"; else (cd "$DIR/gateway" && "$DIR/gateway/.venv/bin/python" download_model.py 1.5b); fi
 fi
 
@@ -1583,7 +1584,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/first-run.ps1 sha256=632d8217cc04653b3657b2168f416b31b47db5530dc9f3c06cf496bac27d0317 -->
+<!-- FILE: packaging/windows/first-run.ps1 sha256=5c755ee9405dcb21473870a95de5566c9c30abeb1a2da8708bfe62e73fa9c4f0 -->
 ```powershell
 # Premier lancement du Dashboard sous Windows (equivalent du postinst Linux) : dependances des 2 environnements Python
 # (interpreteur EMBARQUE par le MSI dans gateway\.venv et mcp-one4all\Add-on-Mcp-Rag\.venv), modele LLM local 1.5B. Rejouable : ne refait que ce qui manque ; refait les dependances si VERSION change.
@@ -1633,6 +1634,8 @@ $gwPy = Join-Path $gw ".venv\Scripts\python.exe"; $mcpPy = Join-Path $addon ".ve
 $modelDir = Join-Path $gw "models"; $marker = Join-Path $Dir ".setup-done"
 $version = (Get-Content (Join-Path $Dir "VERSION") -ErrorAction SilentlyContinue | Select-Object -First 1)
 $done = (Test-Path $marker) -and ((Get-Content $marker -ErrorAction SilentlyContinue | Select-Object -First 1) -eq $version)
+# Un .gguf tronque (telechargement coupe) est remis en .part : le telechargement le reprend au lieu de le croire present.
+if (Test-Path $gwPy) { Push-Location $gw; try { & $gwPy -c "import llm; llm.repair_partial()" 2>$null | Out-Null } catch {} finally { Pop-Location } }
 $haveModel = (Get-ChildItem $modelDir -Filter *.gguf -ErrorAction SilentlyContinue | Select-Object -First 1) -ne $null
 if ($done -and (Test-Path $gwPy) -and (Test-Path $mcpPy) -and ($haveModel -or $env:DASHBOARD_SKIP_MODEL -eq "1")) { exit 0 }
 

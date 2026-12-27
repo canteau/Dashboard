@@ -15,6 +15,7 @@ if key not in llm.MODELS:
 URL = llm.MODELS[key]["url"]
 DEST = llm.MODELS_DIR / llm.MODELS[key]["file"]
 
+llm.repair_partial()
 if DEST.is_file():
     print("déjà présent", DEST, file=sys.stderr)
     sys.exit(0)
@@ -33,5 +34,7 @@ with urllib.request.urlopen(req) as r, open(tmp, "ab" if done and r.status == 20
         if pct != last:
             print(f"  {pct} % ({got >> 20} / {total >> 20} Mo)", file=sys.stderr, flush=True)
             last = pct
+if total and got < total:
+    sys.exit(f"téléchargement interrompu ({got >> 20} / {total >> 20} Mo) : relancer pour reprendre")
 tmp.rename(DEST)
 print("OK", DEST, file=sys.stderr)

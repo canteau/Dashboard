@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "027a61167f091a427fa7844dcac0c5141bafbcbdcadc7e04a93578147ab956f2"
+  "sha256": "d5d1d767be9218f02ebda081a83a2b2fede85055e910e5a94a09329966486fcc"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -86,8 +86,8 @@
  },
  "packaging/debian/postinst": {
   "zone": "01-racine-et-packaging",
-  "bytes": 6139,
-  "sha256": "2bc11ffa386ee542df0049150ac2ad13aaf691c811a154790ad9448e7fd282b0"
+  "bytes": 6254,
+  "sha256": "e0aecddac4cf0bed3c6502bc89583c1a0da20ce4369fcd9056d0a366fae0dc4f"
  },
  "packaging/debian/postrm": {
   "zone": "01-racine-et-packaging",
@@ -136,8 +136,8 @@
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
-  "bytes": 13962,
-  "sha256": "632d8217cc04653b3657b2168f416b31b47db5530dc9f3c06cf496bac27d0317"
+  "bytes": 14235,
+  "sha256": "5c755ee9405dcb21473870a95de5566c9c30abeb1a2da8708bfe62e73fa9c4f0"
  },
  "packaging/windows/uninstall-clean.cmd": {
   "zone": "01-racine-et-packaging",
@@ -151,8 +151,8 @@
  },
  "gateway/download_model.py": {
   "zone": "02-gateway",
-  "bytes": 1432,
-  "sha256": "f4852173ffe6c278ff4d7bfbe4f00de7fdfd3f3f152de6a088d75e8026fcf6c5"
+  "bytes": 1583,
+  "sha256": "843cfc4b11bc7d952313981287b7aa997e04f3b2ec6506af0e54383c5c0d2881"
  },
  "gateway/excel_store.py": {
   "zone": "02-gateway",
@@ -181,8 +181,8 @@
  },
  "gateway/llm.py": {
   "zone": "02-gateway",
-  "bytes": 8359,
-  "sha256": "d6d1b51576706eb2dca99fdfdc8fc324cac458da27f3b8e9f29f68a9f3bb3435"
+  "bytes": 9007,
+  "sha256": "2005de8df85d6b30f48f1f34ceeb9393d629b21decf42538fae950db01a22ec9"
  },
  "gateway/llm_activity.py": {
   "zone": "02-gateway",

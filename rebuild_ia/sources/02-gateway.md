@@ -50,7 +50,7 @@ async def reply(messages, mcp: str | None = None) -> dict:
 
 ```
 
-<!-- FILE: gateway/download_model.py sha256=f4852173ffe6c278ff4d7bfbe4f00de7fdfd3f3f152de6a088d75e8026fcf6c5 -->
+<!-- FILE: gateway/download_model.py sha256=843cfc4b11bc7d952313981287b7aa997e04f3b2ec6506af0e54383c5c0d2881 -->
 ```python
 """Télécharge un GGUF dans gateway/models/ (reprise possible).
 
@@ -69,6 +69,7 @@ if key not in llm.MODELS:
 URL = llm.MODELS[key]["url"]
 DEST = llm.MODELS_DIR / llm.MODELS[key]["file"]
 
+llm.repair_partial()
 if DEST.is_file():
     print("déjà présent", DEST, file=sys.stderr)
     sys.exit(0)
@@ -87,6 +88,8 @@ with urllib.request.urlopen(req) as r, open(tmp, "ab" if done and r.status == 20
         if pct != last:
             print(f"  {pct} % ({got >> 20} / {total >> 20} Mo)", file=sys.stderr, flush=True)
             last = pct
+if total and got < total:
+    sys.exit(f"téléchargement interrompu ({got >> 20} / {total >> 20} Mo) : relancer pour reprendre")
 tmp.rename(DEST)
 print("OK", DEST, file=sys.stderr)
 
@@ -876,7 +879,7 @@ def capabilities() -> dict:
 
 ```
 
-<!-- FILE: gateway/llm.py sha256=d6d1b51576706eb2dca99fdfdc8fc324cac458da27f3b8e9f29f68a9f3bb3435 -->
+<!-- FILE: gateway/llm.py sha256=2005de8df85d6b30f48f1f34ceeb9393d629b21decf42538fae950db01a22ec9 -->
 ````python
 """LLM local embarqué (llama.cpp en processus). Aucun service externe requis.
 
@@ -967,6 +970,17 @@ def _load():
     return _llm
 
 
+def repair_partial() -> list[str]:
+    """Un .gguf tronqué (téléchargement coupé) empêche le chargement : il redevient un .part que le téléchargement reprend."""
+    fixed = []
+    for m in MODELS.values():
+        f = MODELS_DIR / m["file"]
+        if f.is_file() and f.stat().st_size < m["mb"] * 1048576 * 0.9:
+            f.replace(f.with_suffix(".part"))
+            fixed.append(m["file"])
+    return fixed
+
+
 # ---- Téléchargement des modèles (fil d'arrière-plan, reprise possible) ----
 download_state = {"key": "", "done": 0, "total": 0, "error": "", "running": False}
 
@@ -976,6 +990,7 @@ def download(key: str) -> None:
         raise ValueError(f"modèle inconnu : {key}")
     if download_state["running"]:
         return
+    repair_partial()
     dest = MODELS_DIR / MODELS[key]["file"]
     if dest.is_file():
         return
@@ -994,6 +1009,8 @@ def download(key: str) -> None:
                 while chunk := r.read(1 << 20):
                     f.write(chunk)
                     download_state["done"] += len(chunk)
+            if download_state["total"] and download_state["done"] < download_state["total"]:
+                raise OSError("téléchargement interrompu, relancez-le pour le reprendre")
             tmp.rename(dest)
         except Exception as e:  # noqa: BLE001 - affiché dans le panneau
             download_state["error"] = str(e)
@@ -1004,6 +1021,7 @@ def download(key: str) -> None:
 
 
 def models_info() -> list[dict]:
+    repair_partial()
     return [{"id": k, "label": m["label"], "present": (MODELS_DIR / m["file"]).is_file(), "mb": m["mb"]} for k, m in MODELS.items()]
 
 

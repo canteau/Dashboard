@@ -46,6 +46,8 @@ $gwPy = Join-Path $gw ".venv\Scripts\python.exe"; $mcpPy = Join-Path $addon ".ve
 $modelDir = Join-Path $gw "models"; $marker = Join-Path $Dir ".setup-done"
 $version = (Get-Content (Join-Path $Dir "VERSION") -ErrorAction SilentlyContinue | Select-Object -First 1)
 $done = (Test-Path $marker) -and ((Get-Content $marker -ErrorAction SilentlyContinue | Select-Object -First 1) -eq $version)
+# Un .gguf tronque (telechargement coupe) est remis en .part : le telechargement le reprend au lieu de le croire present.
+if (Test-Path $gwPy) { Push-Location $gw; try { & $gwPy -c "import llm; llm.repair_partial()" 2>$null | Out-Null } catch {} finally { Pop-Location } }
 $haveModel = (Get-ChildItem $modelDir -Filter *.gguf -ErrorAction SilentlyContinue | Select-Object -First 1) -ne $null
 if ($done -and (Test-Path $gwPy) -and (Test-Path $mcpPy) -and ($haveModel -or $env:DASHBOARD_SKIP_MODEL -eq "1")) { exit 0 }
 
