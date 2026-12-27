@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "79e3f22ca37c7fdf4c29ae3648d6b008c3cb6547260a453409275470919dc674"
+  "sha256": "511a100eedfb9ea66441e5d506392dba2d8aa290f98c4c544c70ae75ec3c3396"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -271,8 +271,8 @@
  },
  "gateway/server.py": {
   "zone": "02-gateway",
-  "bytes": 27463,
-  "sha256": "408903052800cff00cd72c1525961b2194c9a010e39bf5c706ce2b89d3ff852a"
+  "bytes": 27770,
+  "sha256": "e723f506929f25096a7fec362e820205145b7fd5034de9593dad1cc9cdb97eb7"
  },
  "gateway/skill_generator.py": {
   "zone": "02-gateway",

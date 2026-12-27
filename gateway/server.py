@@ -281,6 +281,10 @@ def _secure_route(path: str, methods: list[str], handler) -> None:  # noqa: C901
             return _cors(JSONResponse({"error": str(e)}, status_code=e.status))
         except (ValueError, KeyError) as e:
             return _cors(JSONResponse({"error": f"requête invalide : {e}"}, status_code=400))
+        except Exception as e:  # noqa: BLE001 - sans ceci l'interface ne voit que « Internal Server Error » (ex. llama_cpp qui ne se charge pas)
+            import traceback
+            traceback.print_exc()
+            return _cors(JSONResponse({"error": f"{type(e).__name__} : {e}"}, status_code=500))
 
 
 _secure_route("/api/reports/fetch", ["POST"], _report_fetch)

@@ -4103,7 +4103,7 @@ async def _run_skill(name: str) -> dict:
 
 ```
 
-<!-- FILE: gateway/server.py sha256=408903052800cff00cd72c1525961b2194c9a010e39bf5c706ce2b89d3ff852a -->
+<!-- FILE: gateway/server.py sha256=e723f506929f25096a7fec362e820205145b7fd5034de9593dad1cc9cdb97eb7 -->
 ```python
 """Gateway MCP : expose les Skills avec chargement progressif du contexte."""
 import json
@@ -4388,6 +4388,10 @@ def _secure_route(path: str, methods: list[str], handler) -> None:  # noqa: C901
             return _cors(JSONResponse({"error": str(e)}, status_code=e.status))
         except (ValueError, KeyError) as e:
             return _cors(JSONResponse({"error": f"requête invalide : {e}"}, status_code=400))
+        except Exception as e:  # noqa: BLE001 - sans ceci l'interface ne voit que « Internal Server Error » (ex. llama_cpp qui ne se charge pas)
+            import traceback
+            traceback.print_exc()
+            return _cors(JSONResponse({"error": f"{type(e).__name__} : {e}"}, status_code=500))
 
 
 _secure_route("/api/reports/fetch", ["POST"], _report_fetch)
