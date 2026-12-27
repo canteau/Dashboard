@@ -1,6 +1,7 @@
 """Catalogue et état des MCP de mcp-one4all (copie projet) : nom, actif/inactif, outils."""
 import asyncio
 import json
+import os
 import shutil
 import time
 
@@ -49,10 +50,11 @@ def catalog() -> list[str]:
 
 async def _fetch() -> list[dict]:
     names = catalog()
-    async with stdio_client(one4all_params(), errlog=open("/dev/null", "w")) as (r, w):
-        async with ClientSession(r, w) as session:
-            await session.initialize()
-            tools = (await session.list_tools()).tools
+    with open(os.devnull, "w") as errlog:  # "/dev/null" n'existe pas sous Windows
+        async with stdio_client(one4all_params(), errlog=errlog) as (r, w):
+            async with ClientSession(r, w) as session:
+                await session.initialize()
+                tools = (await session.list_tools()).tools
     out = []
     blocked = unavailable()
     for n in names:

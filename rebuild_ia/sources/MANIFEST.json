@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "2e376439ec341f14ae018b8aa4796b9336702e6a59d6c42b91f61d84baac9807"
+  "sha256": "ad5adcac95aff5c3ad7deea82369f78901765729dbc12933056cad1483e27f39"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -206,8 +206,8 @@
  },
  "gateway/mcp_catalog.py": {
   "zone": "02-gateway",
-  "bytes": 3128,
-  "sha256": "7cd939d46d567aa13940800e3fadbcc234e54e30130e5747ff20f55c5184fe86"
+  "bytes": 3221,
+  "sha256": "60eac79858ddf3657c45ce49ec9177608c750469a3135cb493c2ebe2cdde28e9"
  },
  "gateway/mcp_chat.py": {
   "zone": "02-gateway",
