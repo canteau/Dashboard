@@ -72,6 +72,18 @@ $gwFp = Join-Path $Dir ".deps-gateway"; $mcpFp = Join-Path $Dir ".deps-mcp"
 function Changed($fp, $req) { (Test-Path $fp) -and ((Get-Content $fp -ErrorAction SilentlyContinue | Select-Object -First 1) -ne (Get-Fp $req)) }
 $forceGw = Changed $gwFp $gwReq; $forceMcp = Changed $mcpFp $mcpReq
 
+# llama.dll exige le runtime Visual C++ (msvcp140, vcruntime140_1) : absent d'un Windows neuf (« Could not find module llama.dll (or one of its dependencies) »). Installe, en silence, s'il manque.
+$sys32 = Join-Path $env:SystemRoot "System32"
+if (-not ((Test-Path (Join-Path $sys32 "msvcp140.dll")) -and (Test-Path (Join-Path $sys32 "vcruntime140_1.dll")))) {
+  Say "Runtime Visual C++ manquant : telechargement et installation (necessaire au LLM local)"
+  $vc = Join-Path $env:TEMP "vc_redist.x64.exe"
+  try {
+    $ProgressPreference = "SilentlyContinue"
+    Invoke-WebRequest -UseBasicParsing "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile $vc
+    Start-Process $vc -ArgumentList "/install", "/quiet", "/norestart" -Wait
+  } catch { Write-Host "   Runtime Visual C++ non installe ($($_.Exception.Message)) : installe-le depuis https://aka.ms/vs/17/release/vc_redist.x64.exe" -ForegroundColor Yellow }
+}
+
 Set-Step 1 "Gateway (dependances Python)"
 Say "1/3 Gateway : dependances Python (llama-cpp-python : roues precompilees CPU ; quelques minutes, connexion Internet requise)"
 if ($forceGw -or -not (Test-Imports $gwPy "mcp, httpx, jsonschema, llama_cpp, psutil, cryptography")) {

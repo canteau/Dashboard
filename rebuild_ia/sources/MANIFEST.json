@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "511a100eedfb9ea66441e5d506392dba2d8aa290f98c4c544c70ae75ec3c3396"
+  "sha256": "a0dc8325e2fbe558e09bf7d61260ca378151b0a3f875dd8b46ecd3693e34c10b"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -136,8 +136,8 @@
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
-  "bytes": 12514,
-  "sha256": "d9b015b1d865f0fa6f569f5d5eea98051080150ed10ebe6fc1e6d512e56a4219"
+  "bytes": 13433,
+  "sha256": "623ab7d28968dd10068fef29065ec09a6c8ddba8f41c29e005fdd26296e24bca"
  },
  "packaging/windows/uninstall-clean.cmd": {
   "zone": "01-racine-et-packaging",

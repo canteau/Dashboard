@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=511a100eedfb9ea66441e5d506392dba2d8aa290f98c4c544c70ae75ec3c3396 -->
+<!-- FILE: VERSION sha256=a0dc8325e2fbe558e09bf7d61260ca378151b0a3f875dd8b46ecd3693e34c10b -->
 ```
-0.3.2
+0.3.3
 
 ```
 
@@ -1578,7 +1578,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/first-run.ps1 sha256=d9b015b1d865f0fa6f569f5d5eea98051080150ed10ebe6fc1e6d512e56a4219 -->
+<!-- FILE: packaging/windows/first-run.ps1 sha256=623ab7d28968dd10068fef29065ec09a6c8ddba8f41c29e005fdd26296e24bca -->
 ```powershell
 # Premier lancement du Dashboard sous Windows (equivalent du postinst Linux) : dependances des 2 environnements Python
 # (interpreteur EMBARQUE par le MSI dans gateway\.venv et mcp-one4all\Add-on-Mcp-Rag\.venv), modele LLM local 1.5B. Rejouable : ne refait que ce qui manque ; refait les dependances si VERSION change.
@@ -1653,6 +1653,18 @@ $gwReq = Join-Path $gw "requirements.txt"; $mcpReq = Join-Path $addon "requireme
 $gwFp = Join-Path $Dir ".deps-gateway"; $mcpFp = Join-Path $Dir ".deps-mcp"
 function Changed($fp, $req) { (Test-Path $fp) -and ((Get-Content $fp -ErrorAction SilentlyContinue | Select-Object -First 1) -ne (Get-Fp $req)) }
 $forceGw = Changed $gwFp $gwReq; $forceMcp = Changed $mcpFp $mcpReq
+
+# llama.dll exige le runtime Visual C++ (msvcp140, vcruntime140_1) : absent d'un Windows neuf (« Could not find module llama.dll (or one of its dependencies) »). Installe, en silence, s'il manque.
+$sys32 = Join-Path $env:SystemRoot "System32"
+if (-not ((Test-Path (Join-Path $sys32 "msvcp140.dll")) -and (Test-Path (Join-Path $sys32 "vcruntime140_1.dll")))) {
+  Say "Runtime Visual C++ manquant : telechargement et installation (necessaire au LLM local)"
+  $vc = Join-Path $env:TEMP "vc_redist.x64.exe"
+  try {
+    $ProgressPreference = "SilentlyContinue"
+    Invoke-WebRequest -UseBasicParsing "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile $vc
+    Start-Process $vc -ArgumentList "/install", "/quiet", "/norestart" -Wait
+  } catch { Write-Host "   Runtime Visual C++ non installe ($($_.Exception.Message)) : installe-le depuis https://aka.ms/vs/17/release/vc_redist.x64.exe" -ForegroundColor Yellow }
+}
 
 Set-Step 1 "Gateway (dependances Python)"
 Say "1/3 Gateway : dependances Python (llama-cpp-python : roues precompilees CPU ; quelques minutes, connexion Internet requise)"
