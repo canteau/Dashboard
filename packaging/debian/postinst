@@ -3,9 +3,17 @@
 # modèle LLM local Qwen 2.5 1.5B, droits. Rejouable (mise à jour, `dpkg --configure -a` après un échec réseau).
 #   DASHBOARD_SKIP_MODEL=1    ne télécharge pas le modèle (LLM distant seul)
 #   DASHBOARD_DIR=...         dossier d'installation (tests ; défaut /opt/dashboard)
+#   DASHBOARD_PROXY=http://hôte:port   proxy pour pip et le téléchargement du modèle (sinon /etc/dashboard/proxy, une ligne ; sudo
+#                             et apt effacent l'environnement : `sudo --preserve-env=DASHBOARD_PROXY apt install ./dashboard.deb`)
 set -e
 [ "$1" = "configure" ] || exit 0
 DIR="${DASHBOARD_DIR:-/opt/dashboard}"
+PROXY="${DASHBOARD_PROXY:-}"
+[ -z "$PROXY" ] && [ -r /etc/dashboard/proxy ] && PROXY="$(head -n1 /etc/dashboard/proxy | tr -d '[:space:]')"
+if [ -n "$PROXY" ]; then
+  export http_proxy="$PROXY" https_proxy="$PROXY" HTTP_PROXY="$PROXY" HTTPS_PROXY="$PROXY"
+  export no_proxy="127.0.0.1,localhost,::1" NO_PROXY="127.0.0.1,localhost,::1"
+fi
 say() { printf '\n[dashboard] %s\n' "$*"; }
 
 # Propriétaire : l'application écrit ses données (tuiles, coffre, réglages, skills générés, modèles) dans son dossier.

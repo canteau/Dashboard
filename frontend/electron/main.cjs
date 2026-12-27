@@ -147,7 +147,7 @@ function waitForGateway(retries = 60) {
 // (sans date d'expiration) sont normalement perdus à la fermeture : on leur donne 30 jours pour garder les connexions.
 // Sauvegarde / restauration de la configuration (tuiles, registre, fond, thème, profils MCP, moteur LLM, coffre chiffré) en .zip.
 const DATA_DIR = path.join(GATEWAY_DIR, "data");
-const BACKUP_FILES = ["layout.json", "registry.json", "background.json", "theme.json", "mcp_profiles.json", "llm.json", "skill_prompts.json", "workspaces.json", "screens.json", "window.json", "vault.enc", "secrets_index.json"]; // pas le cache MCP
+const BACKUP_FILES = ["layout.json", "registry.json", "background.json", "theme.json", "mcp_profiles.json", "llm.json", "skill_prompts.json", "workspaces.json", "screens.json", "window.json", "network.json", "vault.enc", "secrets_index.json"]; // pas le cache MCP
 const pad = (n) => String(n).padStart(2, "0");
 const stamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 // Dossiers ajoutés par l'utilisateur, sauvegardés avec les réglages : MCP ajoutés (marqueur .dashboard-added.json) et skills générés
@@ -500,6 +500,22 @@ ipcMain.on("llm-local-changed", (e, model, gpu) => {  // la page annonce le rég
   llmLocal = { model: model === "1.5b" ? "1.5b" : "3b", gpu: !!gpu };
   const win = BrowserWindow.fromWebContents(e.sender);
   if (win) buildMenu(win);
+});
+// Proxy sortant (réglage « Réseau ») : page principale et tuiles web. Les identifiants restent en mémoire, jamais sur disque.
+let proxyAuth = null;
+app.on("login", (event, _wc, _req, info, cb) => {
+  if (!info.isProxy || !proxyAuth?.username) return;
+  event.preventDefault();
+  cb(proxyAuth.username, proxyAuth.password || "");
+});
+ipcMain.handle("proxy-set", async (_e, c) => {
+  const mode = c?.mode === "manual" && /^https?:\/\//.test(c.url || "") ? "manual" : c?.mode === "none" ? "none" : "system";
+  proxyAuth = mode === "manual" ? { username: c.username || "", password: c.password || "" } : null;
+  const cfg = mode === "manual"
+    ? { mode: "fixed_servers", proxyRules: c.url, proxyBypassRules: `${c.bypass || ""};<local>` }
+    : { mode: mode === "none" ? "direct" : "system" };
+  for (const s of [session.defaultSession, session.fromPartition("persist:dashboard-web")]) await s.setProxy(cfg);
+  return mode;
 });
 ipcMain.on("app-relaunch", () => { app.relaunch(); app.exit(0); });  // redémarrage demandé par le panneau LLM (Vulkan, nouveau build)
 

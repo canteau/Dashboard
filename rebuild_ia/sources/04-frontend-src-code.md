@@ -120,7 +120,7 @@ export default function AlertButton({ tileId, kind, alert, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/App.jsx sha256=557ba8c8eb883963659791ded80619855811024b21ca947019174fdd7543500c -->
+<!-- FILE: frontend/src/App.jsx sha256=b4988aa64074d6b17e32e190b98189970c5b9d42928bb9ddecd9eea06b2a3431 -->
 ```jsx
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Tile from "./Tile.jsx";
@@ -136,8 +136,9 @@ import { useI18n, useT } from "./i18n.jsx";
 import { alignTiles } from "./align.js";
 import UnlockGate from "./UnlockGate.jsx";
 import SearchPalette from "./SearchPalette.jsx";
+import NetworkPanel from "./NetworkPanel.jsx";
 import BackgroundPanel, { DEFAULT_BG, gradient } from "./BackgroundPanel.jsx";
-import { getLayout, saveLayout, getRegistry, saveRegistry, getMcpCatalog, getBackground, saveBackground, getTheme, saveTheme, llmApi, mcpCreds, getWorkspaces, saveWorkspaces, getScreens, saveScreens } from "./api.js";
+import { getLayout, saveLayout, getRegistry, saveRegistry, getMcpCatalog, getBackground, saveBackground, getTheme, saveTheme, llmApi, mcpCreds, getWorkspaces, saveWorkspaces, getScreens, saveScreens, networkApi } from "./api.js";
 
 // 1er lancement (aucune disposition enregistrée) : horloge et météo de Paris, Google et le client mail, calculés pour tenir
 // ENTIERS dans la fenêtre (marge 16, écart 12 comme align.js) : aucune tuile ne dépasse en bas ni à droite.
@@ -189,9 +190,17 @@ export default function App() {
   const [waves, setWaves] = useState(false); // ondulation façon PS3 en arrière-plan (menu Thème)
   const themeLoaded = useRef(false);
   useEffect(() => { if (eco && waves) setWaves(false); }, [eco, waves]); // PS3 incompatible avec le mode économique
+  useEffect(() => { const h = () => setNetPanel(true); window.addEventListener("open-net-panel", h); return () => window.removeEventListener("open-net-panel", h); }, []);
+  useEffect(() => { // proxy d'Electron aligné sur le réglage Réseau (la Gateway peut mettre un moment à répondre)
+    let n = 0, stop = false;
+    const go = () => networkApi.get().then(() => networkApi.sync()).catch(() => { if (!stop && n++ < 20) setTimeout(go, 2000); });
+    go();
+    return () => { stop = true; };
+  }, []);
   useEffect(() => { const h = () => setLlmPanel(true); window.addEventListener("open-llm-panel", h); return () => window.removeEventListener("open-llm-panel", h); }, []);
   const [bgPanel, setBgPanel] = useState(false);
   const [llmPanel, setLlmPanel] = useState(false);
+  const [netPanel, setNetPanel] = useState(false);
   useEffect(() => { const h = () => setBgPanel(true); window.addEventListener("open-bg-panel", h); return () => window.removeEventListener("open-bg-panel", h); }, []);
   const bgLoaded = useRef(false);
   const timers = useRef({});
@@ -541,6 +550,7 @@ export default function App() {
         onOpenSecret={(e) => openDetail(undefined, { key: `secret:${e.id}`, type: "secret", secretId: e.id, title: e.name })} />}
       <Suspense fallback={null}>
         {llmPanel && <LlmPanel onClose={() => setLlmPanel(false)} />}
+        {netPanel && <NetworkPanel onClose={() => setNetPanel(false)} />}
         {demo && <DemoTour fusion={fusion}
           onClose={(never) => { setDemo(false); try { localStorage.setItem("dashboard-demo", never ? "off" : "on"); } catch { /* sans stockage */ } window.dispatchEvent(new Event("demo-changed")); }} />}
         {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
@@ -3327,6 +3337,101 @@ export default function McpTile({ onProblem, rules, mcp, tileId, prompt, onPromp
 
 ```
 
+<!-- FILE: frontend/src/NetworkPanel.jsx sha256=c82f71d042c4cb8bb80de4526fdacb93faa5de3b0ae55288857cd0c4b11a343e -->
+```jsx
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { networkApi } from "./api.js";
+import { useT } from "./i18n.jsx";
+
+// Panneau « Réseau » (⚙ Réglages) : proxy sortant du Dashboard, de ses MCP et des tuiles web. Déplaçable, fermable.
+export default function NetworkPanel({ onClose }) {
+  const t = useT();
+  const [cfg, setCfg] = useState(null);
+  const [mode, setMode] = useState("system");
+  const [f, setF] = useState({ url: "", username: "", password: "", no_proxy: "", ca_file: "" });
+  const [msg, setMsg] = useState({ kind: "", text: "" });
+  const [busy, setBusy] = useState(false);
+  const [pos, setPos] = useState({ x: 40, y: 60 });
+  const box = useRef();
+  const M = 8;
+  const clamp = (p) => ({
+    x: Math.min(Math.max(M, p.x), Math.max(M, window.innerWidth - (box.current?.offsetWidth || 340) - M)),
+    y: Math.min(Math.max(M, p.y), Math.max(M, window.innerHeight - (box.current?.offsetHeight || 420) - M)),
+  });
+  const moved = useRef(false);
+  const center = () => { const w = box.current?.offsetWidth || 340, h = box.current?.offsetHeight || 420; setPos(clamp({ x: (window.innerWidth - w) / 2, y: (window.innerHeight - h) / 2 })); };
+  useLayoutEffect(() => {
+    center();
+    const ro = typeof ResizeObserver !== "undefined" && box.current ? new ResizeObserver(() => { if (!moved.current) center(); }) : null;
+    ro?.observe(box.current);
+    return () => ro?.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const r = () => setPos(clamp); window.addEventListener("resize", r); return () => window.removeEventListener("resize", r); }, []);
+  useEffect(() => {
+    networkApi.get().then((c) => { setCfg(c); setMode(c.mode); setF((x) => ({ ...x, url: c.url, username: c.username, no_proxy: c.no_proxy, ca_file: c.ca_file })); })
+      .catch((e) => setMsg({ kind: "err", text: e.message }));
+  }, []);
+
+  const drag = (e) => {
+    if (e.target.closest("button")) return;
+    e.preventDefault();
+    const bar = e.currentTarget;
+    try { bar.setPointerCapture(e.pointerId); } catch { /* geste poursuivi sans capture */ }
+    moved.current = true;
+    const x0 = e.clientX - pos.x, y0 = e.clientY - pos.y;
+    const move = (ev) => setPos(clamp({ x: ev.clientX - x0, y: ev.clientY - y0 }));
+    const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); };
+    bar.addEventListener("pointermove", move);
+    bar.addEventListener("pointerup", up);
+  };
+
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const save = async (andTest) => {
+    setBusy(true); setMsg({ kind: "", text: "" });
+    try {
+      const c = await networkApi.save({ mode, ...f });
+      setCfg(c); setF((x) => ({ ...x, password: "" }));
+      if (andTest) {
+        const r = await networkApi.test();
+        setMsg(r.ok ? { kind: "ok", text: t("Connexion à Internet réussie.") } : { kind: "err", text: r.error });
+      } else setMsg({ kind: "ok", text: t("Enregistré. Les MCP déjà lancés le prennent au prochain démarrage.") });
+    } catch (e) { setMsg({ kind: "err", text: e.message }); }
+    setBusy(false);
+  };
+  const choices = [["system", t("Système"), t("Utilise le proxy du système ou des variables HTTP_PROXY / HTTPS_PROXY")], ["manual", t("Manuel"), t("Adresse, identifiants et certificat ci-dessous, chiffrés dans le coffre")], ["none", t("Aucun"), t("Connexion directe")]];
+
+  return (
+    <div className="bgp llmp" ref={box} style={{ left: pos.x, top: pos.y }}>
+      <div className="pal-bar" onPointerDown={drag} title={t("Glisser pour déplacer")}>
+        <span>{t("Réseau : proxy")}</span>
+        <button className="pal-x" onClick={onClose} title={t("Fermer")} aria-label={t("Fermer")}>×</button>
+      </div>
+      {cfg?.locked && <p className="err">{t("Réglage manuel enregistré, mais le coffre est verrouillé : le proxy ne s'applique qu'une fois déverrouillé.")}</p>}
+      <div className="llmp-choices">
+        {choices.map(([id, l, d]) => (
+          <label key={id} className={mode === id ? "on" : ""}>
+            <input type="radio" name="net-mode" checked={mode === id} onChange={() => setMode(id)} />
+            <span><b>{l}</b><small>{d}</small></span>
+          </label>
+        ))}
+      </div>
+      {mode === "manual" && <>
+        <label className="llmp-f">{t("Adresse du proxy")}<input value={f.url} onChange={set("url")} placeholder="http://proxy.example.com:3128" spellCheck={false} /></label>
+        <label className="llmp-f">{t("Identifiant (facultatif)")}<input value={f.username} onChange={set("username")} autoComplete="off" spellCheck={false} /></label>
+        <label className="llmp-f">{t("Mot de passe (facultatif)")}<input type="password" value={f.password} onChange={set("password")} autoComplete="new-password"
+          placeholder={cfg?.password_set ? t("enregistré : laisser vide pour le garder") : ""} /></label>
+        <label className="llmp-f">{t("Sans proxy pour (séparés par des virgules)")}<input value={f.no_proxy} onChange={set("no_proxy")} placeholder="*.example.com, 10.0.0.0/8" spellCheck={false} /></label>
+        <label className="llmp-f">{t("Certificat racine de l'entreprise (fichier .pem, facultatif)")}<input value={f.ca_file} onChange={set("ca_file")} placeholder="/chemin/vers/ca.pem" spellCheck={false} /></label>
+      </>}
+      <button className="llmp-save" onClick={() => save(true)} disabled={busy}>{busy ? <span className="spin" style={{ display: "inline-block" }}>↻</span> : t("Enregistrer et tester")}</button>
+      {msg.text && <p className={msg.kind === "ok" ? "muted" : "err"}>{msg.kind === "ok" ? "✓ " : ""}{msg.text}</p>}
+      <p className="muted llmp-note">{t("127.0.0.1 et localhost ne passent jamais par le proxy. Adresse, identifiants et certificat vivent dans le coffre ; le test interroge Internet avec ce réglage.")}</p>
+    </div>
+  );
+}
+
+```
+
 <!-- FILE: frontend/src/NoteTile.jsx sha256=a927f0cf09515b14a9d84072ccc403ac6c7c4db71f70c9c0865640798002b4c6 -->
 ```jsx
 import { useT } from "./i18n.jsx";
@@ -4547,7 +4652,7 @@ void cmp; void parseLiteral; void parseCsv; void toCsv;
 
 ```
 
-<!-- FILE: frontend/src/Sidebar.jsx sha256=16f54e53639bec7b3d1e9f0fe1fd6d572dae069b665e7c645d1a44992691b6b8 -->
+<!-- FILE: frontend/src/Sidebar.jsx sha256=f5074e60ec0e09cd5569777fd745def71f173e6a2a3e278715fb969b6e3400ed -->
 ```jsx
 import Flag from "./Flag.jsx";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -4769,6 +4874,8 @@ export default function Sidebar(p) {
         {row("dbg", "gear", t("Mode débogage"), () => (dbg.on ? stopDebug() : startDebug()), dbg.on, { toggle: true, sw: true, title: t("Enregistre console, erreurs et appels réseau ; à la désactivation, une fenêtre propose d'enregistrer le rapport complet") })}
         {sec("LLM")}
         {row("cfg-llm", "llm", t("Moteur LLM…"), () => { window.dispatchEvent(new Event("open-llm-panel")); close(); }, false, { title: t("Moteur, modèle local, accélération GPU, threads, actualisation") })}
+        {sec(t("Réseau"))}
+        {row("cfg-net", "globe", t("Proxy et réseau…"), () => { window.dispatchEvent(new Event("open-net-panel")); close(); }, false, { title: t("Proxy sortant : système, manuel (identifiants dans le coffre) ou aucun") })}
         {sec("Language")}
         <div className="sb-flags" role="group" aria-label="Language">
           {[["auto", t("Automatique")], ["fr", "Français"], ["en", "English"]].map(([v, l]) => (
@@ -6285,7 +6392,7 @@ export function alignTiles(tiles, areaW = window.innerWidth) {
 
 ```
 
-<!-- FILE: frontend/src/api.js sha256=bee1097b2a1036eafdeeed2b9093275afb8e7b6ab82ef9aa7d0b6d6570d7a447 -->
+<!-- FILE: frontend/src/api.js sha256=e44b88efcbde0961d52a80a49fff253682d6bfc3301dc9d2a919aa88ea840c21 -->
 ```javascript
 // En dev, le proxy Vite sert /api ; en prod (file:// dans Electron) on vise la Gateway directement.
 export const API = import.meta.env?.DEV ? "" : "http://127.0.0.1:8000";
@@ -6406,6 +6513,14 @@ export const llmApi = {
   test: (cfg) => secureCall("/api/llm/test", "POST", cfg),
   activity: () => secureCall("/api/llm/activity"),
   clearActivity: () => secureCall("/api/llm/activity/clear", "POST", {}),
+};
+
+// Réseau (proxy sortant) : réglage côté Gateway ; Electron reçoit le même pour la page et les tuiles web.
+export const networkApi = {
+  get: () => secureCall("/api/network"),
+  save: (cfg) => secureCall("/api/network/save", "PUT", cfg).then(async (r) => { await networkApi.sync(); return r; }),
+  test: () => secureCall("/api/network/test", "POST", {}),
+  sync: () => (window.dashboard?.setProxy ? secureCall("/api/network/electron").then((c) => window.dashboard.setProxy(c)).catch(() => {}) : Promise.resolve()),
 };
 
 // Identifiants d'un MCP (Jira, Confluence) : le jeton est enregistré côté Gateway et jamais relu (seulement « enregistré » + 4 car.).
@@ -6709,7 +6824,7 @@ export const useT = () => useContext(Ctx).t;
 
 ```
 
-<!-- FILE: frontend/src/infoContent.js sha256=75c4404827d2bfca3ccb9218dd345c7f057f96015921e964ea35e06692678e88 -->
+<!-- FILE: frontend/src/infoContent.js sha256=c7ac7eb9f6c79ca16a93fc622d56053cafb210353b7683c4416f6e818bd11f84 -->
 ```javascript
 // Contenu du didacticiel, FR et EN côte à côte (aucune clé de traduction à synchroniser).
 // imgs : noms de captures (src/assets/tutorial/<langue>-<nom>.jpg, générées par scripts/screenshots).
@@ -7026,12 +7141,14 @@ export const CHAPTERS = [
       "gateway/data/ contient ta disposition, tes MCP et pages web, ton thème, les réglages du LLM, le coffre chiffré, les comptes mail et les prompts personnalisés.",
       "Fichier > Sauvegarder crée un zip de ces données (il contient le coffre chiffré et la clé API : garde-le en lieu sûr) ; Restaurer le recharge.",
       "Les identifiants (Jira, Confluence, comptes mail, clé API) ne sont jamais versionnés.",
-      "La Gateway n'écoute que sur 127.0.0.1, et les actions sensibles exigent un jeton généré à chaque lancement."] },
+      "La Gateway n'écoute que sur 127.0.0.1, et les actions sensibles exigent un jeton généré à chaque lancement.",
+      "Derrière un proxy d'entreprise : menu + > Réglages > Réseau > Proxy et réseau… Choisis Système (proxy du poste), Manuel (adresse, identifiant, mot de passe, exceptions, certificat racine : tout est chiffré dans le coffre) ou Aucun, puis « Enregistrer et tester ». 127.0.0.1 ne passe jamais par le proxy. Le réglage manuel n'agit qu'une fois le coffre déverrouillé."] },
     en: { title: "Data, backups, privacy", intro: "Everything lives in the project folder.", points: [
       "gateway/data/ holds your layout, MCPs and web pages, theme, LLM settings, encrypted vault, mail accounts and custom prompts.",
       "File > Backup creates a zip of this data (it contains the encrypted vault and the API key: keep it safe); Restore reloads it.",
       "Credentials (Jira, Confluence, mail accounts, API key) are never versioned.",
-      "The Gateway only listens on 127.0.0.1, and sensitive actions require a token generated at each launch."] },
+      "The Gateway only listens on 127.0.0.1, and sensitive actions require a token generated at each launch.",
+      "Behind a corporate proxy: + menu > Settings > Network > Proxy and network… Pick System (the computer's proxy), Manual (address, username, password, exceptions, root certificate: all encrypted in the vault) or None, then “Save and test”. 127.0.0.1 never goes through the proxy. The manual setting applies only once the vault is unlocked."] },
   },
   {
     id: "lang", icon: "🌍",
@@ -7940,7 +8057,7 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/locales/en/g4.js sha256=3565a35037ae3b889d1e9fc8af6a6fca528230a073eb1e1021d4be17f06d1606 -->
+<!-- FILE: frontend/src/locales/en/g4.js sha256=3d75f7bdd03a18b1c0e4155235371fab4738b0ff0b6810853314813c45649b7f -->
 ```javascript
 export default {
   // Recherche globale et TOTP
@@ -8049,6 +8166,13 @@ export default {
   "Fond : nuancier et angle…": "Background: swatches and angle…", "Couleurs et sens du dégradé du fond": "Background colors and gradient direction",
   "Sauvegarde": "Backup", "Sauvegarder la configuration…": "Back up the configuration…", "Restaurer une sauvegarde…": "Restore a backup…",
   "Zip : tuiles, registre, thème, coffre chiffré, MCP ajoutés, skills générés": "Zip: tiles, registry, theme, encrypted vault, added MCPs, generated skills", "L'état actuel est d'abord archivé": "The current state is archived first",
+  "Réseau": "Network", "Proxy et réseau…": "Proxy and network…", "Proxy sortant : système, manuel (identifiants dans le coffre) ou aucun": "Outgoing proxy: system, manual (credentials in the vault) or none",
+  "Réseau : proxy": "Network: proxy", "Connexion à Internet réussie.": "Internet connection succeeded.", "Enregistré. Les MCP déjà lancés le prennent au prochain démarrage.": "Saved. MCPs already running pick it up on their next start.",
+  "Manuel": "Manual", "Aucun": "None", "Utilise le proxy du système ou des variables HTTP_PROXY / HTTPS_PROXY": "Uses the system proxy or the HTTP_PROXY / HTTPS_PROXY variables", "Adresse, identifiants et certificat ci-dessous, chiffrés dans le coffre": "Address, credentials and certificate below, encrypted in the vault", "Connexion directe": "Direct connection",
+  "Réglage manuel enregistré, mais le coffre est verrouillé : le proxy ne s'applique qu'une fois déverrouillé.": "Manual setting saved, but the vault is locked: the proxy applies only once it is unlocked.",
+  "Adresse du proxy": "Proxy address", "Identifiant (facultatif)": "Username (optional)", "Mot de passe (facultatif)": "Password (optional)", "enregistré : laisser vide pour le garder": "saved: leave empty to keep it",
+  "Sans proxy pour (séparés par des virgules)": "No proxy for (comma-separated)", "Certificat racine de l'entreprise (fichier .pem, facultatif)": "Company root certificate (.pem file, optional)", "Enregistrer et tester": "Save and test",
+  "127.0.0.1 et localhost ne passent jamais par le proxy. Adresse, identifiants et certificat vivent dans le coffre ; le test interroge Internet avec ce réglage.": "127.0.0.1 and localhost never go through the proxy. Address, credentials and certificate live in the vault; the test queries the Internet with this setting.",
   "Moteur LLM…": "LLM engine…", "Moteur, modèle local, accélération GPU, threads, actualisation": "Engine, local model, GPU acceleration, threads, refresh",
   "Windows : le LLM local tourne sur le processeur (pas d'accélération GPU Vulkan).": "Windows: the local LLM runs on the CPU (no Vulkan GPU acceleration).",
   "Modifiable : clic pour changer de moteur ou de modèle": "Editable: click to change engine or model",

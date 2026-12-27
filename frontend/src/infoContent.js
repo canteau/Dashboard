@@ -313,12 +313,14 @@ export const CHAPTERS = [
       "gateway/data/ contient ta disposition, tes MCP et pages web, ton thème, les réglages du LLM, le coffre chiffré, les comptes mail et les prompts personnalisés.",
       "Fichier > Sauvegarder crée un zip de ces données (il contient le coffre chiffré et la clé API : garde-le en lieu sûr) ; Restaurer le recharge.",
       "Les identifiants (Jira, Confluence, comptes mail, clé API) ne sont jamais versionnés.",
-      "La Gateway n'écoute que sur 127.0.0.1, et les actions sensibles exigent un jeton généré à chaque lancement."] },
+      "La Gateway n'écoute que sur 127.0.0.1, et les actions sensibles exigent un jeton généré à chaque lancement.",
+      "Derrière un proxy d'entreprise : menu + > Réglages > Réseau > Proxy et réseau… Choisis Système (proxy du poste), Manuel (adresse, identifiant, mot de passe, exceptions, certificat racine : tout est chiffré dans le coffre) ou Aucun, puis « Enregistrer et tester ». 127.0.0.1 ne passe jamais par le proxy. Le réglage manuel n'agit qu'une fois le coffre déverrouillé."] },
     en: { title: "Data, backups, privacy", intro: "Everything lives in the project folder.", points: [
       "gateway/data/ holds your layout, MCPs and web pages, theme, LLM settings, encrypted vault, mail accounts and custom prompts.",
       "File > Backup creates a zip of this data (it contains the encrypted vault and the API key: keep it safe); Restore reloads it.",
       "Credentials (Jira, Confluence, mail accounts, API key) are never versioned.",
-      "The Gateway only listens on 127.0.0.1, and sensitive actions require a token generated at each launch."] },
+      "The Gateway only listens on 127.0.0.1, and sensitive actions require a token generated at each launch.",
+      "Behind a corporate proxy: + menu > Settings > Network > Proxy and network… Pick System (the computer's proxy), Manual (address, username, password, exceptions, root certificate: all encrypted in the vault) or None, then “Save and test”. 127.0.0.1 never goes through the proxy. The manual setting applies only once the vault is unlocked."] },
   },
   {
     id: "lang", icon: "🌍",

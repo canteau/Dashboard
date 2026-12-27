@@ -22,6 +22,8 @@ import threading
 import time
 from pathlib import Path
 
+import network
+
 from mcp_paths import ADD_ON
 from vault import vault
 
@@ -350,8 +352,8 @@ def materialize_tile(name: str, tile: str) -> tuple[dict, Path] | None:
 def prepare() -> dict:
     """Variables d'environnement de l'agrégateur : dossier de config (déverrouillé) ou liste des MCP à ne pas monter."""
     if not vault.is_unlocked():
-        return {"DASHBOARD_SKIP_MCPS": ",".join(locked_mcps())}
-    env = {"DASHBOARD_CONFIG_DIR": str(sync())}
+        return {**network.env(), "DASHBOARD_SKIP_MCPS": ",".join(locked_mcps())}
+    env = {**network.env(), "DASHBOARD_CONFIG_DIR": str(sync())}
     for var in [v for vs in _index()["mcpx"].values() for v in vs]:
         val = vault.secret_get(f"mcpx:{var}")
         if val is not None:

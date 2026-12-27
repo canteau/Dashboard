@@ -119,6 +119,14 @@ export const llmApi = {
   clearActivity: () => secureCall("/api/llm/activity/clear", "POST", {}),
 };
 
+// Réseau (proxy sortant) : réglage côté Gateway ; Electron reçoit le même pour la page et les tuiles web.
+export const networkApi = {
+  get: () => secureCall("/api/network"),
+  save: (cfg) => secureCall("/api/network/save", "PUT", cfg).then(async (r) => { await networkApi.sync(); return r; }),
+  test: () => secureCall("/api/network/test", "POST", {}),
+  sync: () => (window.dashboard?.setProxy ? secureCall("/api/network/electron").then((c) => window.dashboard.setProxy(c)).catch(() => {}) : Promise.resolve()),
+};
+
 // Identifiants d'un MCP (Jira, Confluence) : le jeton est enregistré côté Gateway et jamais relu (seulement « enregistré » + 4 car.).
 export const mcpCreds = {
   get: (mcp, tile) => secureCall(`/api/mcps/${encodeURIComponent(mcp)}/credentials?tile=${encodeURIComponent(tile || "")}`),

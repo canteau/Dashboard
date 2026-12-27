@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=6fe6f0c68d9a83ebbdb529c1782664c4934fb9f5a63215ab5ad29250d72fe5ed -->
+<!-- FILE: VERSION sha256=40b8eb4000a913a7791090535f291d3d369874162a89ef3c9e3d4e887a1b9e79 -->
 ```
-0.3.9
+0.4.0
 
 ```
 
@@ -962,16 +962,24 @@ StartupWMClass=Dashboard
 
 ```
 
-<!-- FILE: packaging/debian/postinst sha256=e0aecddac4cf0bed3c6502bc89583c1a0da20ce4369fcd9056d0a366fae0dc4f -->
+<!-- FILE: packaging/debian/postinst sha256=4065a36657f270f5bf3bacb277710088a403e63bd808d3941237be015b91a6a1 -->
 ```
 #!/bin/bash
 # Installation complète du Dashboard : environnements Python (Gateway + MCP), compilation de llama-cpp-python,
 # modèle LLM local Qwen 2.5 1.5B, droits. Rejouable (mise à jour, `dpkg --configure -a` après un échec réseau).
 #   DASHBOARD_SKIP_MODEL=1    ne télécharge pas le modèle (LLM distant seul)
 #   DASHBOARD_DIR=...         dossier d'installation (tests ; défaut /opt/dashboard)
+#   DASHBOARD_PROXY=http://hôte:port   proxy pour pip et le téléchargement du modèle (sinon /etc/dashboard/proxy, une ligne ; sudo
+#                             et apt effacent l'environnement : `sudo --preserve-env=DASHBOARD_PROXY apt install ./dashboard.deb`)
 set -e
 [ "$1" = "configure" ] || exit 0
 DIR="${DASHBOARD_DIR:-/opt/dashboard}"
+PROXY="${DASHBOARD_PROXY:-}"
+[ -z "$PROXY" ] && [ -r /etc/dashboard/proxy ] && PROXY="$(head -n1 /etc/dashboard/proxy | tr -d '[:space:]')"
+if [ -n "$PROXY" ]; then
+  export http_proxy="$PROXY" https_proxy="$PROXY" HTTP_PROXY="$PROXY" HTTPS_PROXY="$PROXY"
+  export no_proxy="127.0.0.1,localhost,::1" NO_PROXY="127.0.0.1,localhost,::1"
+fi
 say() { printf '\n[dashboard] %s\n' "$*"; }
 
 # Propriétaire : l'application écrit ses données (tuiles, coffre, réglages, skills générés, modèles) dans son dossier.
@@ -1596,11 +1604,12 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/first-run.ps1 sha256=5c755ee9405dcb21473870a95de5566c9c30abeb1a2da8708bfe62e73fa9c4f0 -->
+<!-- FILE: packaging/windows/first-run.ps1 sha256=d537f3a72a97aebedbf921a383c14943672f2d8ef47ada2797f3e53c0ed43ab7 -->
 ```powershell
 # Premier lancement du Dashboard sous Windows (equivalent du postinst Linux) : dependances des 2 environnements Python
 # (interpreteur EMBARQUE par le MSI dans gateway\.venv et mcp-one4all\Add-on-Mcp-Rag\.venv), modele LLM local 1.5B. Rejouable : ne refait que ce qui manque ; refait les dependances si VERSION change.
 #   $env:DASHBOARD_SKIP_MODEL = "1"   ne telecharge pas le modele (LLM distant seul)
+#   $env:DASHBOARD_PROXY = "http://hote:port"   proxy pour pip et les telechargements (sinon : proxy Windows de l'utilisateur, detecte automatiquement)
 #   $env:DASHBOARD_VULKAN = "0|1"     Vulkan (GPU NVIDIA/AMD/Intel) : par defaut tente la compilation si un GPU est detecte (SDK Vulkan, CMake et Build Tools C++ installes par winget apres accord de l'utilisateur, sinon CPU) ; 0 = jamais, 1 = force
 param([Parameter(Mandatory = $true)][string]$Dir)
 $ErrorActionPreference = "Stop"
@@ -1608,6 +1617,12 @@ function Say($m) { Write-Host "[dashboard] $m" }
 # Les avertissements de pip/Python vont sur stderr : sous PowerShell 5.1 avec $ErrorActionPreference = "Stop" ils deviennent des erreurs rouges
 # (NativeCommandError) et interrompent l'installation. On les coupe a la source, puis chaque commande native passe par Invoke-Step.
 $env:PIP_DISABLE_PIP_VERSION_CHECK = "1"; $env:PIP_NO_WARN_SCRIPT_LOCATION = "1"; $env:PYTHONWARNINGS = "ignore"; $env:PYTHONUTF8 = "1"
+# Proxy : variable DASHBOARD_PROXY, sinon proxy systeme de l'utilisateur (pip ne lit que les variables d'environnement).
+$px = $env:DASHBOARD_PROXY
+if (-not $px -and -not $env:HTTPS_PROXY) {
+  try { $sp = [System.Net.WebRequest]::GetSystemWebProxy(); $u = $sp.GetProxy([Uri]"https://pypi.org"); if ($u.Host -ne "pypi.org") { $px = $u.AbsoluteUri.TrimEnd("/") } } catch { }
+}
+if ($px) { $env:HTTP_PROXY = $px; $env:HTTPS_PROXY = $px; $env:NO_PROXY = "127.0.0.1,localhost,::1"; Say "proxy utilise : $($px -replace '//[^@/]*@', '//')" }
 $script:StepNo = 0; $script:StepMax = 3
 function Set-Step([int]$n, [string]$label, [int]$pct = 0) {
   $script:StepNo = $n

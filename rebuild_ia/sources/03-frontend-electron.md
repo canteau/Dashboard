@@ -101,7 +101,7 @@ module.exports = { t, setLang, getLang };
 
 ```
 
-<!-- FILE: frontend/electron/main.cjs sha256=3e7d2dba89566081d70680191417f1d9c9a5791cd8761d5ac1f0f01071f8894a -->
+<!-- FILE: frontend/electron/main.cjs sha256=bcd0e235becac50807931003194b070aaf50f27cfd939e5450256fd8a0a0048c -->
 ```javascript
 // Processus principal : démarre la Gateway Python, attend qu'elle réponde, ouvre la fenêtre.
 const { app, BrowserWindow, Menu, screen, session, ipcMain, shell, dialog, Notification } = require("electron");
@@ -252,7 +252,7 @@ function waitForGateway(retries = 60) {
 // (sans date d'expiration) sont normalement perdus à la fermeture : on leur donne 30 jours pour garder les connexions.
 // Sauvegarde / restauration de la configuration (tuiles, registre, fond, thème, profils MCP, moteur LLM, coffre chiffré) en .zip.
 const DATA_DIR = path.join(GATEWAY_DIR, "data");
-const BACKUP_FILES = ["layout.json", "registry.json", "background.json", "theme.json", "mcp_profiles.json", "llm.json", "skill_prompts.json", "workspaces.json", "screens.json", "window.json", "vault.enc", "secrets_index.json"]; // pas le cache MCP
+const BACKUP_FILES = ["layout.json", "registry.json", "background.json", "theme.json", "mcp_profiles.json", "llm.json", "skill_prompts.json", "workspaces.json", "screens.json", "window.json", "network.json", "vault.enc", "secrets_index.json"]; // pas le cache MCP
 const pad = (n) => String(n).padStart(2, "0");
 const stamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 // Dossiers ajoutés par l'utilisateur, sauvegardés avec les réglages : MCP ajoutés (marqueur .dashboard-added.json) et skills générés
@@ -606,6 +606,22 @@ ipcMain.on("llm-local-changed", (e, model, gpu) => {  // la page annonce le rég
   const win = BrowserWindow.fromWebContents(e.sender);
   if (win) buildMenu(win);
 });
+// Proxy sortant (réglage « Réseau ») : page principale et tuiles web. Les identifiants restent en mémoire, jamais sur disque.
+let proxyAuth = null;
+app.on("login", (event, _wc, _req, info, cb) => {
+  if (!info.isProxy || !proxyAuth?.username) return;
+  event.preventDefault();
+  cb(proxyAuth.username, proxyAuth.password || "");
+});
+ipcMain.handle("proxy-set", async (_e, c) => {
+  const mode = c?.mode === "manual" && /^https?:\/\//.test(c.url || "") ? "manual" : c?.mode === "none" ? "none" : "system";
+  proxyAuth = mode === "manual" ? { username: c.username || "", password: c.password || "" } : null;
+  const cfg = mode === "manual"
+    ? { mode: "fixed_servers", proxyRules: c.url, proxyBypassRules: `${c.bypass || ""};<local>` }
+    : { mode: mode === "none" ? "direct" : "system" };
+  for (const s of [session.defaultSession, session.fromPartition("persist:dashboard-web")]) await s.setProxy(cfg);
+  return mode;
+});
 ipcMain.on("app-relaunch", () => { app.relaunch(); app.exit(0); });  // redémarrage demandé par le panneau LLM (Vulkan, nouveau build)
 
 ipcMain.on("eco-changed", (e, on) => {
@@ -743,7 +759,7 @@ process.on("exit", () => signalGateway("SIGKILL")); // dernier filet, synchrone 
 
 ```
 
-<!-- FILE: frontend/electron/preload.cjs sha256=f148351d2540520347b69a3e537de39b70d312e0a6dcc9ec83b8deda934a543d -->
+<!-- FILE: frontend/electron/preload.cjs sha256=ac96c1abd39869b9e37427bc670be97ea95dd94faba0d36e01f0ec32c9856ee2 -->
 ```javascript
 // Expose à la page principale : le jeton du coffre et les commandes du menu (pas aux <webview>, sans ce preload).
 const { contextBridge, ipcRenderer } = require("electron");
@@ -755,6 +771,7 @@ contextBridge.exposeInMainWorld("dashboard", {
   setLlmLocal: (model, gpu) => ipcRenderer.send("llm-local-changed", model, !!gpu),
   setLang: (lang, pref) => ipcRenderer.send("lang-changed", lang, pref), // langue effective + préférence (auto|fr|en) : menus traduits
   relaunch: () => ipcRenderer.send("app-relaunch"),
+  setProxy: (cfg) => ipcRenderer.invoke("proxy-set", cfg), // proxy de la page et des tuiles web (réglage Réseau)
   restartGateway: () => ipcRenderer.invoke("gateway-restart"), // stop / start complet : Gateway + MCP + orphelins
   notify: (title, body) => ipcRenderer.send("notify", title, body), // notification de bureau
   debug: { collect: () => ipcRenderer.invoke("debug-collect"), save: (text) => ipcRenderer.invoke("debug-save", text) }, // mode débogage

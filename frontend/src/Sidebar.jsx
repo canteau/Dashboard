@@ -218,6 +218,8 @@ export default function Sidebar(p) {
         {row("dbg", "gear", t("Mode débogage"), () => (dbg.on ? stopDebug() : startDebug()), dbg.on, { toggle: true, sw: true, title: t("Enregistre console, erreurs et appels réseau ; à la désactivation, une fenêtre propose d'enregistrer le rapport complet") })}
         {sec("LLM")}
         {row("cfg-llm", "llm", t("Moteur LLM…"), () => { window.dispatchEvent(new Event("open-llm-panel")); close(); }, false, { title: t("Moteur, modèle local, accélération GPU, threads, actualisation") })}
+        {sec(t("Réseau"))}
+        {row("cfg-net", "globe", t("Proxy et réseau…"), () => { window.dispatchEvent(new Event("open-net-panel")); close(); }, false, { title: t("Proxy sortant : système, manuel (identifiants dans le coffre) ou aucun") })}
         {sec("Language")}
         <div className="sb-flags" role="group" aria-label="Language">
           {[["auto", t("Automatique")], ["fr", "Français"], ["en", "English"]].map(([v, l]) => (

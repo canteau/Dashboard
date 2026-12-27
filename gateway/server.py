@@ -26,6 +26,7 @@ import chat
 import mcp_chat
 import mcp_credentials
 import mcp_runtime
+import network
 import outlook_calendar
 import health
 import weather
@@ -321,8 +322,8 @@ def _require_unlocked_mcp(name: str) -> None:
 
 _secure_route("/api/vault/status", ["GET"], _vault_status)
 _secure_route("/api/vault/setup", ["POST"], lambda r, b: (vault.setup(b["password"]), mcp_catalog.invalidate())[0])
-_secure_route("/api/vault/unlock", ["POST"], lambda r, b: (vault.unlock(b["password"]), mcp_catalog.invalidate())[0])
-_secure_route("/api/vault/lock", ["POST"], lambda r, b: (vault.lock(), mcp_catalog.invalidate())[0])
+_secure_route("/api/vault/unlock", ["POST"], lambda r, b: (vault.unlock(b["password"]), network.apply(), mcp_catalog.invalidate())[0])
+_secure_route("/api/vault/lock", ["POST"], lambda r, b: (vault.lock(), network.apply(), mcp_catalog.invalidate())[0])
 _secure_route("/api/vault/entries", ["GET"], lambda r, b: vault.list())
 _secure_route("/api/vault/entries/add", ["POST"], lambda r, b: vault.add(b))
 _secure_route("/api/vault/entry", ["GET"], lambda r, b: vault.get(r.query_params.get("id", "")))
@@ -412,6 +413,12 @@ def _gen_error(fn):
 _secure_route("/api/skills/generator/options", ["GET"], _gen_error(_async_handler(lambda r, b: skill_generator.options())))
 _secure_route("/api/skills/generator/create", ["POST"], _gen_error(_async_handler(lambda r, b: skill_generator.create(b))))
 _secure_route("/api/skills/delete", ["POST"], _gen_error(lambda r, b: skill_generator.delete(r.query_params.get("name", ""))))
+
+# --- Réseau : proxy sortant (mode système / manuel / aucun ; détail dans network.py) ---
+_secure_route("/api/network", ["GET"], lambda r, b: network.public())
+_secure_route("/api/network/save", ["PUT"], lambda r, b: network.save(b))
+_secure_route("/api/network/test", ["POST"], lambda r, b: network.test())
+_secure_route("/api/network/electron", ["GET"], lambda r, b: network.electron_config())
 
 # --- Moteur LLM (local ou API compatible OpenAI) : réglé depuis le menu LLM d'Electron ---
 _secure_route("/api/llm", ["GET"], lambda r, b: llm_config.public())

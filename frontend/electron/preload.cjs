@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld("dashboard", {
   setLlmLocal: (model, gpu) => ipcRenderer.send("llm-local-changed", model, !!gpu),
   setLang: (lang, pref) => ipcRenderer.send("lang-changed", lang, pref), // langue effective + préférence (auto|fr|en) : menus traduits
   relaunch: () => ipcRenderer.send("app-relaunch"),
+  setProxy: (cfg) => ipcRenderer.invoke("proxy-set", cfg), // proxy de la page et des tuiles web (réglage Réseau)
   restartGateway: () => ipcRenderer.invoke("gateway-restart"), // stop / start complet : Gateway + MCP + orphelins
   notify: (title, body) => ipcRenderer.send("notify", title, body), // notification de bureau
   debug: { collect: () => ipcRenderer.invoke("debug-collect"), save: (text) => ipcRenderer.invoke("debug-save", text) }, // mode débogage

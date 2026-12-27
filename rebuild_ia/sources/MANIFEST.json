@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "6fe6f0c68d9a83ebbdb529c1782664c4934fb9f5a63215ab5ad29250d72fe5ed"
+  "sha256": "40b8eb4000a913a7791090535f291d3d369874162a89ef3c9e3d4e887a1b9e79"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -86,8 +86,8 @@
  },
  "packaging/debian/postinst": {
   "zone": "01-racine-et-packaging",
-  "bytes": 6254,
-  "sha256": "e0aecddac4cf0bed3c6502bc89583c1a0da20ce4369fcd9056d0a366fae0dc4f"
+  "bytes": 6858,
+  "sha256": "4065a36657f270f5bf3bacb277710088a403e63bd808d3941237be015b91a6a1"
  },
  "packaging/debian/postrm": {
   "zone": "01-racine-et-packaging",
@@ -136,8 +136,8 @@
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
-  "bytes": 14235,
-  "sha256": "5c755ee9405dcb21473870a95de5566c9c30abeb1a2da8708bfe62e73fa9c4f0"
+  "bytes": 14921,
+  "sha256": "d537f3a72a97aebedbf921a383c14943672f2d8ef47ada2797f3e53c0ed43ab7"
  },
  "packaging/windows/uninstall-clean.cmd": {
   "zone": "01-racine-et-packaging",
@@ -246,8 +246,13 @@
  },
  "gateway/mcp_runtime.py": {
   "zone": "02-gateway",
-  "bytes": 18567,
-  "sha256": "6f8a0961a7e4a266ae09928088c8edfcb56c97945e69cb6e34ef094dc3b16bdb"
+  "bytes": 18617,
+  "sha256": "1befe2834e342d655cc36a921ee13cf9958537f7fad048638ab496d37e00a770"
+ },
+ "gateway/network.py": {
+  "zone": "02-gateway",
+  "bytes": 7229,
+  "sha256": "588d2549a1fa5b2cc5da831aebbdcc96937ea8a7b2680602b00d185200444eac"
  },
  "gateway/outlook_calendar.py": {
   "zone": "02-gateway",
@@ -271,8 +276,8 @@
  },
  "gateway/server.py": {
   "zone": "02-gateway",
-  "bytes": 27863,
-  "sha256": "32ea7be60e147d6353c4309c2681817343223b4007d54004b3d49350ca8688f6"
+  "bytes": 28312,
+  "sha256": "3a49f53acc414417e03e0c854b017819bf151862ceeedc10cb2ea9db8cb84841"
  },
  "gateway/skill_generator.py": {
   "zone": "02-gateway",
@@ -366,13 +371,13 @@
  },
  "frontend/electron/main.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 40190,
-  "sha256": "3e7d2dba89566081d70680191417f1d9c9a5791cd8761d5ac1f0f01071f8894a"
+  "bytes": 41137,
+  "sha256": "bcd0e235becac50807931003194b070aaf50f27cfd939e5450256fd8a0a0048c"
  },
  "frontend/electron/preload.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 3185,
-  "sha256": "f148351d2540520347b69a3e537de39b70d312e0a6dcc9ec83b8deda934a543d"
+  "bytes": 3301,
+  "sha256": "ac96c1abd39869b9e37427bc670be97ea95dd94faba0d36e01f0ec32c9856ee2"
  },
  "frontend/index.html": {
   "zone": "03-frontend-electron",
@@ -416,8 +421,8 @@
  },
  "frontend/src/App.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 31611,
-  "sha256": "557ba8c8eb883963659791ded80619855811024b21ca947019174fdd7543500c"
+  "bytes": 32301,
+  "sha256": "b4988aa64074d6b17e32e190b98189970c5b9d42928bb9ddecd9eea06b2a3431"
  },
  "frontend/src/BackgroundPanel.jsx": {
   "zone": "04-frontend-src-code",
@@ -524,6 +529,11 @@
   "bytes": 21347,
   "sha256": "7baf035cbb1b09fce4078731bd33c9e7ff2683f9a9cbc26f6101eee6f4e3d618"
  },
+ "frontend/src/NetworkPanel.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 5913,
+  "sha256": "c82f71d042c4cb8bb80de4526fdacb93faa5de3b0ae55288857cd0c4b11a343e"
+ },
  "frontend/src/NoteTile.jsx": {
   "zone": "04-frontend-src-code",
   "bytes": 420,
@@ -556,8 +566,8 @@
  },
  "frontend/src/Sidebar.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 32659,
-  "sha256": "16f54e53639bec7b3d1e9f0fe1fd6d572dae069b665e7c645d1a44992691b6b8"
+  "bytes": 32914,
+  "sha256": "f5074e60ec0e09cd5569777fd745def71f173e6a2a3e278715fb969b6e3400ed"
  },
  "frontend/src/SkillGenTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -631,8 +641,8 @@
  },
  "frontend/src/api.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 11211,
-  "sha256": "bee1097b2a1036eafdeeed2b9093275afb8e7b6ab82ef9aa7d0b6d6570d7a447"
+  "bytes": 11736,
+  "sha256": "e44b88efcbde0961d52a80a49fff253682d6bfc3301dc9d2a919aa88ea840c21"
  },
  "frontend/src/colors.js": {
   "zone": "04-frontend-src-code",
@@ -651,8 +661,8 @@
  },
  "frontend/src/infoContent.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 91264,
-  "sha256": "75c4404827d2bfca3ccb9218dd345c7f057f96015921e964ea35e06692678e88"
+  "bytes": 92003,
+  "sha256": "c7ac7eb9f6c79ca16a93fc622d56053cafb210353b7683c4416f6e818bd11f84"
  },
  "frontend/src/landmarks.jsx": {
   "zone": "04-frontend-src-code",
@@ -696,8 +706,8 @@
  },
  "frontend/src/locales/en/g4.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 43681,
-  "sha256": "3565a35037ae3b889d1e9fc8af6a6fca528230a073eb1e1021d4be17f06d1606"
+  "bytes": 45507,
+  "sha256": "3d75f7bdd03a18b1c0e4155235371fab4738b0ff0b6810853314813c45649b7f"
  },
  "frontend/src/locales/en/index.js": {
   "zone": "04-frontend-src-code",

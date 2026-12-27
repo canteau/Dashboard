@@ -12,8 +12,9 @@ import { useI18n, useT } from "./i18n.jsx";
 import { alignTiles } from "./align.js";
 import UnlockGate from "./UnlockGate.jsx";
 import SearchPalette from "./SearchPalette.jsx";
+import NetworkPanel from "./NetworkPanel.jsx";
 import BackgroundPanel, { DEFAULT_BG, gradient } from "./BackgroundPanel.jsx";
-import { getLayout, saveLayout, getRegistry, saveRegistry, getMcpCatalog, getBackground, saveBackground, getTheme, saveTheme, llmApi, mcpCreds, getWorkspaces, saveWorkspaces, getScreens, saveScreens } from "./api.js";
+import { getLayout, saveLayout, getRegistry, saveRegistry, getMcpCatalog, getBackground, saveBackground, getTheme, saveTheme, llmApi, mcpCreds, getWorkspaces, saveWorkspaces, getScreens, saveScreens, networkApi } from "./api.js";
 
 // 1er lancement (aucune disposition enregistrée) : horloge et météo de Paris, Google et le client mail, calculés pour tenir
 // ENTIERS dans la fenêtre (marge 16, écart 12 comme align.js) : aucune tuile ne dépasse en bas ni à droite.
@@ -65,9 +66,17 @@ export default function App() {
   const [waves, setWaves] = useState(false); // ondulation façon PS3 en arrière-plan (menu Thème)
   const themeLoaded = useRef(false);
   useEffect(() => { if (eco && waves) setWaves(false); }, [eco, waves]); // PS3 incompatible avec le mode économique
+  useEffect(() => { const h = () => setNetPanel(true); window.addEventListener("open-net-panel", h); return () => window.removeEventListener("open-net-panel", h); }, []);
+  useEffect(() => { // proxy d'Electron aligné sur le réglage Réseau (la Gateway peut mettre un moment à répondre)
+    let n = 0, stop = false;
+    const go = () => networkApi.get().then(() => networkApi.sync()).catch(() => { if (!stop && n++ < 20) setTimeout(go, 2000); });
+    go();
+    return () => { stop = true; };
+  }, []);
   useEffect(() => { const h = () => setLlmPanel(true); window.addEventListener("open-llm-panel", h); return () => window.removeEventListener("open-llm-panel", h); }, []);
   const [bgPanel, setBgPanel] = useState(false);
   const [llmPanel, setLlmPanel] = useState(false);
+  const [netPanel, setNetPanel] = useState(false);
   useEffect(() => { const h = () => setBgPanel(true); window.addEventListener("open-bg-panel", h); return () => window.removeEventListener("open-bg-panel", h); }, []);
   const bgLoaded = useRef(false);
   const timers = useRef({});
@@ -417,6 +426,7 @@ export default function App() {
         onOpenSecret={(e) => openDetail(undefined, { key: `secret:${e.id}`, type: "secret", secretId: e.id, title: e.name })} />}
       <Suspense fallback={null}>
         {llmPanel && <LlmPanel onClose={() => setLlmPanel(false)} />}
+        {netPanel && <NetworkPanel onClose={() => setNetPanel(false)} />}
         {demo && <DemoTour fusion={fusion}
           onClose={(never) => { setDemo(false); try { localStorage.setItem("dashboard-demo", never ? "off" : "on"); } catch { /* sans stockage */ } window.dispatchEvent(new Event("demo-changed")); }} />}
         {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}

@@ -1,6 +1,7 @@
 # Premier lancement du Dashboard sous Windows (equivalent du postinst Linux) : dependances des 2 environnements Python
 # (interpreteur EMBARQUE par le MSI dans gateway\.venv et mcp-one4all\Add-on-Mcp-Rag\.venv), modele LLM local 1.5B. Rejouable : ne refait que ce qui manque ; refait les dependances si VERSION change.
 #   $env:DASHBOARD_SKIP_MODEL = "1"   ne telecharge pas le modele (LLM distant seul)
+#   $env:DASHBOARD_PROXY = "http://hote:port"   proxy pour pip et les telechargements (sinon : proxy Windows de l'utilisateur, detecte automatiquement)
 #   $env:DASHBOARD_VULKAN = "0|1"     Vulkan (GPU NVIDIA/AMD/Intel) : par defaut tente la compilation si un GPU est detecte (SDK Vulkan, CMake et Build Tools C++ installes par winget apres accord de l'utilisateur, sinon CPU) ; 0 = jamais, 1 = force
 param([Parameter(Mandatory = $true)][string]$Dir)
 $ErrorActionPreference = "Stop"
@@ -8,6 +9,12 @@ function Say($m) { Write-Host "[dashboard] $m" }
 # Les avertissements de pip/Python vont sur stderr : sous PowerShell 5.1 avec $ErrorActionPreference = "Stop" ils deviennent des erreurs rouges
 # (NativeCommandError) et interrompent l'installation. On les coupe a la source, puis chaque commande native passe par Invoke-Step.
 $env:PIP_DISABLE_PIP_VERSION_CHECK = "1"; $env:PIP_NO_WARN_SCRIPT_LOCATION = "1"; $env:PYTHONWARNINGS = "ignore"; $env:PYTHONUTF8 = "1"
+# Proxy : variable DASHBOARD_PROXY, sinon proxy systeme de l'utilisateur (pip ne lit que les variables d'environnement).
+$px = $env:DASHBOARD_PROXY
+if (-not $px -and -not $env:HTTPS_PROXY) {
+  try { $sp = [System.Net.WebRequest]::GetSystemWebProxy(); $u = $sp.GetProxy([Uri]"https://pypi.org"); if ($u.Host -ne "pypi.org") { $px = $u.AbsoluteUri.TrimEnd("/") } } catch { }
+}
+if ($px) { $env:HTTP_PROXY = $px; $env:HTTPS_PROXY = $px; $env:NO_PROXY = "127.0.0.1,localhost,::1"; Say "proxy utilise : $($px -replace '//[^@/]*@', '//')" }
 $script:StepNo = 0; $script:StepMax = 3
 function Set-Step([int]$n, [string]$label, [int]$pct = 0) {
   $script:StepNo = $n
