@@ -2,7 +2,7 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
-<!-- FILE: frontend/src/style.css sha256=e50bad77eea79d6edf07c9754452d3f48d64c352a739dd9b9bcd36c491aecc42 -->
+<!-- FILE: frontend/src/style.css sha256=a05881247d3cf96cda0c72acabbecd74ca8a51aabbe3a2e2fb266b9b68a42f17 -->
 ```css
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -849,7 +849,6 @@ html[data-eco="on"] .sb-vk.chip { animation: none; }
 @keyframes wx-flash { 0%, 55%, 100% { opacity: 1; filter: none; } 60% { opacity: .15; } 66% { opacity: 1; filter: drop-shadow(0 0 7px #ffd23f) brightness(1.4); } 72% { opacity: .3; } 78% { opacity: 1; } }
 @keyframes wx-fog { from { transform: translateX(-4px); } to { transform: translateX(4px); } }
 html[data-eco="on"] .wx * { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .wx * { animation: none !important; } }
 
 /* interrupteur ON/OFF dans le menu « + » */
 .sb-sw { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 9px; letter-spacing: .06em; opacity: .85; }

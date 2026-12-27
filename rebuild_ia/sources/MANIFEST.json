@@ -836,8 +836,8 @@
  },
  "frontend/src/style.css": {
   "zone": "05-frontend-src-css",
-  "bytes": 127719,
-  "sha256": "e50bad77eea79d6edf07c9754452d3f48d64c352a739dd9b9bcd36c491aecc42"
+  "bytes": 127637,
+  "sha256": "a05881247d3cf96cda0c72acabbecd74ca8a51aabbe3a2e2fb266b9b68a42f17"
  },
  "frontend/src/theme-ember.css": {
   "zone": "05-frontend-src-css",

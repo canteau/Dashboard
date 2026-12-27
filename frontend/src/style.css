@@ -843,7 +843,6 @@ html[data-eco="on"] .sb-vk.chip { animation: none; }
 @keyframes wx-flash { 0%, 55%, 100% { opacity: 1; filter: none; } 60% { opacity: .15; } 66% { opacity: 1; filter: drop-shadow(0 0 7px #ffd23f) brightness(1.4); } 72% { opacity: .3; } 78% { opacity: 1; } }
 @keyframes wx-fog { from { transform: translateX(-4px); } to { transform: translateX(4px); } }
 html[data-eco="on"] .wx * { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .wx * { animation: none !important; } }
 
 /* interrupteur ON/OFF dans le menu « + » */
 .sb-sw { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 9px; letter-spacing: .06em; opacity: .85; }
