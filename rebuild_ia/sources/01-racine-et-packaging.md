@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=a0dc8325e2fbe558e09bf7d61260ca378151b0a3f875dd8b46ecd3693e34c10b -->
+<!-- FILE: VERSION sha256=027a61167f091a427fa7844dcac0c5141bafbcbdcadc7e04a93578147ab956f2 -->
 ```
-0.3.3
+0.3.4
 
 ```
 
@@ -1197,7 +1197,7 @@ signer le MSI avec `signtool` si besoin.
 
 ````
 
-<!-- FILE: packaging/windows/build-msi.ps1 sha256=4571c17f9587523592462d4db6d5dfe3208695667281684de2266d7cbe9abd1a -->
+<!-- FILE: packaging/windows/build-msi.ps1 sha256=96bedff1a90aea2c39aa5534b47bfe693ee1953f071c2a76c53de603c03c219d -->
 ```powershell
 # Construit le MSI Windows du Dashboard : dist-msi\Dashboard-<version>-x64.msi
 #
@@ -1292,6 +1292,11 @@ Expand-Archive "$tmp\pip.zip" "$tmp\emb\Lib\site-packages" -Force
 # Le MSI livre UNE copie du runtime (python\) ; first-run.ps1 en fabrique les venv apres l'installation.
 New-Item -ItemType Directory -Force "$Stage\python" | Out-Null
 Copy-Item "$tmp\emb\*" "$Stage\python" -Recurse -Force
+# Runtime Visual C++ (redistribuable, deploiement « app-local ») : llama.dll en depend et un Windows neuf ne l'a pas ; copie a cote de python.exe (donc aussi dans chaque venv).
+foreach ($d in @("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll", "vcomp140.dll", "concrt140.dll")) {
+  $src = Join-Path $env:SystemRoot "System32\$d"
+  if (Test-Path $src) { Copy-Item $src "$Stage\python" -Force } elseif ($d -in @("msvcp140.dll", "vcruntime140_1.dll")) { throw "runtime Visual C++ introuvable : $src" }
+}
 Remove-Item $tmp -Recurse -Force
 Copy-Item VERSION "$Stage\VERSION"
 Copy-Item README.md "$Stage\" -ErrorAction SilentlyContinue
@@ -1578,7 +1583,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/first-run.ps1 sha256=623ab7d28968dd10068fef29065ec09a6c8ddba8f41c29e005fdd26296e24bca -->
+<!-- FILE: packaging/windows/first-run.ps1 sha256=632d8217cc04653b3657b2168f416b31b47db5530dc9f3c06cf496bac27d0317 -->
 ```powershell
 # Premier lancement du Dashboard sous Windows (equivalent du postinst Linux) : dependances des 2 environnements Python
 # (interpreteur EMBARQUE par le MSI dans gateway\.venv et mcp-one4all\Add-on-Mcp-Rag\.venv), modele LLM local 1.5B. Rejouable : ne refait que ce qui manque ; refait les dependances si VERSION change.
@@ -1642,6 +1647,10 @@ foreach ($v in @(@($gwPy, (Join-Path $gw ".venv")), @($mcpPy, (Join-Path $addon 
     New-Item -ItemType File -Force (Join-Path $v[1] ".embedded") | Out-Null
   }
 }
+# Venv deja existants (mise a jour) : y ajoute les DLL du runtime Visual C++ livrees avec le MSI.
+foreach ($v in @((Join-Path $gw ".venv\Scripts"), (Join-Path $addon ".venv\Scripts"))) {
+  if (Test-Path $v) { Get-ChildItem $runtime -Filter "*140*.dll" -ErrorAction SilentlyContinue | ForEach-Object { if (-not (Test-Path (Join-Path $v $_.Name))) { Copy-Item $_.FullName $v -Force } } }
+}
 # Le Python embarque n'a ni setuptools ni wheel : sans eux, un paquet livre en sources seules (ex. MouseInfo) echoue avec « BackendUnavailable: Cannot import 'setuptools.build_meta' ».
 function Add-BuildTools($py) {
   if ((Invoke-Step "Outils de construction Python" $py @("-m", "pip", "install", "--progress-bar", "off", "setuptools", "wheel")) -ne 0) { throw "pip : setuptools/wheel" }
@@ -1654,9 +1663,10 @@ $gwFp = Join-Path $Dir ".deps-gateway"; $mcpFp = Join-Path $Dir ".deps-mcp"
 function Changed($fp, $req) { (Test-Path $fp) -and ((Get-Content $fp -ErrorAction SilentlyContinue | Select-Object -First 1) -ne (Get-Fp $req)) }
 $forceGw = Changed $gwFp $gwReq; $forceMcp = Changed $mcpFp $mcpReq
 
-# llama.dll exige le runtime Visual C++ (msvcp140, vcruntime140_1) : absent d'un Windows neuf (« Could not find module llama.dll (or one of its dependencies) »). Installe, en silence, s'il manque.
+# llama.dll exige le runtime Visual C++ (msvcp140, vcruntime140_1) : absent d'un Windows neuf (« Could not find module llama.dll (or one of its dependencies) »). Livre avec le MSI (python\) ; sinon installe en silence.
 $sys32 = Join-Path $env:SystemRoot "System32"
-if (-not ((Test-Path (Join-Path $sys32 "msvcp140.dll")) -and (Test-Path (Join-Path $sys32 "vcruntime140_1.dll")))) {
+$vcDir = if (Test-Path (Join-Path $gw ".venv\Scripts\msvcp140.dll")) { Join-Path $gw ".venv\Scripts" } else { $sys32 }
+if (-not ((Test-Path (Join-Path $vcDir "msvcp140.dll")) -and (Test-Path (Join-Path $vcDir "vcruntime140_1.dll")))) {
   Say "Runtime Visual C++ manquant : telechargement et installation (necessaire au LLM local)"
   $vc = Join-Path $env:TEMP "vc_redist.x64.exe"
   try {

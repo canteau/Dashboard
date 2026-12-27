@@ -60,6 +60,10 @@ foreach ($v in @(@($gwPy, (Join-Path $gw ".venv")), @($mcpPy, (Join-Path $addon 
     New-Item -ItemType File -Force (Join-Path $v[1] ".embedded") | Out-Null
   }
 }
+# Venv deja existants (mise a jour) : y ajoute les DLL du runtime Visual C++ livrees avec le MSI.
+foreach ($v in @((Join-Path $gw ".venv\Scripts"), (Join-Path $addon ".venv\Scripts"))) {
+  if (Test-Path $v) { Get-ChildItem $runtime -Filter "*140*.dll" -ErrorAction SilentlyContinue | ForEach-Object { if (-not (Test-Path (Join-Path $v $_.Name))) { Copy-Item $_.FullName $v -Force } } }
+}
 # Le Python embarque n'a ni setuptools ni wheel : sans eux, un paquet livre en sources seules (ex. MouseInfo) echoue avec « BackendUnavailable: Cannot import 'setuptools.build_meta' ».
 function Add-BuildTools($py) {
   if ((Invoke-Step "Outils de construction Python" $py @("-m", "pip", "install", "--progress-bar", "off", "setuptools", "wheel")) -ne 0) { throw "pip : setuptools/wheel" }
@@ -72,9 +76,10 @@ $gwFp = Join-Path $Dir ".deps-gateway"; $mcpFp = Join-Path $Dir ".deps-mcp"
 function Changed($fp, $req) { (Test-Path $fp) -and ((Get-Content $fp -ErrorAction SilentlyContinue | Select-Object -First 1) -ne (Get-Fp $req)) }
 $forceGw = Changed $gwFp $gwReq; $forceMcp = Changed $mcpFp $mcpReq
 
-# llama.dll exige le runtime Visual C++ (msvcp140, vcruntime140_1) : absent d'un Windows neuf (« Could not find module llama.dll (or one of its dependencies) »). Installe, en silence, s'il manque.
+# llama.dll exige le runtime Visual C++ (msvcp140, vcruntime140_1) : absent d'un Windows neuf (« Could not find module llama.dll (or one of its dependencies) »). Livre avec le MSI (python\) ; sinon installe en silence.
 $sys32 = Join-Path $env:SystemRoot "System32"
-if (-not ((Test-Path (Join-Path $sys32 "msvcp140.dll")) -and (Test-Path (Join-Path $sys32 "vcruntime140_1.dll")))) {
+$vcDir = if (Test-Path (Join-Path $gw ".venv\Scripts\msvcp140.dll")) { Join-Path $gw ".venv\Scripts" } else { $sys32 }
+if (-not ((Test-Path (Join-Path $vcDir "msvcp140.dll")) -and (Test-Path (Join-Path $vcDir "vcruntime140_1.dll")))) {
   Say "Runtime Visual C++ manquant : telechargement et installation (necessaire au LLM local)"
   $vc = Join-Path $env:TEMP "vc_redist.x64.exe"
   try {

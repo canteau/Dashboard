@@ -91,6 +91,11 @@ Expand-Archive "$tmp\pip.zip" "$tmp\emb\Lib\site-packages" -Force
 # Le MSI livre UNE copie du runtime (python\) ; first-run.ps1 en fabrique les venv apres l'installation.
 New-Item -ItemType Directory -Force "$Stage\python" | Out-Null
 Copy-Item "$tmp\emb\*" "$Stage\python" -Recurse -Force
+# Runtime Visual C++ (redistribuable, deploiement « app-local ») : llama.dll en depend et un Windows neuf ne l'a pas ; copie a cote de python.exe (donc aussi dans chaque venv).
+foreach ($d in @("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll", "vcomp140.dll", "concrt140.dll")) {
+  $src = Join-Path $env:SystemRoot "System32\$d"
+  if (Test-Path $src) { Copy-Item $src "$Stage\python" -Force } elseif ($d -in @("msvcp140.dll", "vcruntime140_1.dll")) { throw "runtime Visual C++ introuvable : $src" }
+}
 Remove-Item $tmp -Recurse -Force
 Copy-Item VERSION "$Stage\VERSION"
 Copy-Item README.md "$Stage\" -ErrorAction SilentlyContinue

@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "a0dc8325e2fbe558e09bf7d61260ca378151b0a3f875dd8b46ecd3693e34c10b"
+  "sha256": "027a61167f091a427fa7844dcac0c5141bafbcbdcadc7e04a93578147ab956f2"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -111,8 +111,8 @@
  },
  "packaging/windows/build-msi.ps1": {
   "zone": "01-racine-et-packaging",
-  "bytes": 9392,
-  "sha256": "4571c17f9587523592462d4db6d5dfe3208695667281684de2266d7cbe9abd1a"
+  "bytes": 9939,
+  "sha256": "96bedff1a90aea2c39aa5534b47bfe693ee1953f071c2a76c53de603c03c219d"
  },
  "packaging/windows/build-msi.sh": {
   "zone": "01-racine-et-packaging",
@@ -136,8 +136,8 @@
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
-  "bytes": 13433,
-  "sha256": "623ab7d28968dd10068fef29065ec09a6c8ddba8f41c29e005fdd26296e24bca"
+  "bytes": 13962,
+  "sha256": "632d8217cc04653b3657b2168f416b31b47db5530dc9f3c06cf496bac27d0317"
  },
  "packaging/windows/uninstall-clean.cmd": {
   "zone": "01-racine-et-packaging",
