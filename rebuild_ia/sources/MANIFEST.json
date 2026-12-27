@@ -131,8 +131,8 @@
  },
  "packaging/windows/dashboard.wxs": {
   "zone": "01-racine-et-packaging",
-  "bytes": 5427,
-  "sha256": "d3c85acbd79890f71e71e0420639c53a777ec3a9e236ce35d6dc0d9ddccb265e"
+  "bytes": 5739,
+  "sha256": "8197240f262e84043c092d7abe546ae16f243ad3f359ff36e318d520b6b548a4"
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
