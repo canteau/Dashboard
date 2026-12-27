@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=f62184cee8787f2f6941c82041a5725d4edc9aa293ebe5dbf664406e82ec1fe1 -->
+<!-- FILE: VERSION sha256=e2f7bb608ebc9e24092ffcb796ad0aa83f0015afe23635f017df52273150f00d -->
 ```
-0.4.1
+0.4.2
 
 ```
 
@@ -1547,7 +1547,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=9a7ad1e45dae411850e96b5e3116e0ca35ec8b0b5add953ca1c91b0544532e80 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=d3c85acbd79890f71e71e0420639c53a777ec3a9e236ce35d6dc0d9ddccb265e -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1601,15 +1601,15 @@ exit 0
 
     <!-- Desinstallation (et seulement elle, pas une mise a jour) : efface tout le dossier, donnees et modele compris -->
     <!-- Installation, mise a jour ou desinstallation : ferme obligatoirement le Dashboard (Electron, Gateway, MCP) avant de toucher aux fichiers -->
-    <!-- util:QuietExec (extension WiX Util) : lance la commande sans aucune fenetre de console. CheckApp REFUSE l'installation (code de sortie 1)
-         tant que le Dashboard est ouvert : aucun processus n'est tue, l'utilisateur le ferme puis relance l'installation -->
-    <util:QuietExec Id="CheckApp" Execute="immediate"
-      Command="powershell.exe -NoProfile -NonInteractive -Command &quot;if (Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '[INSTALLFOLDER]*' }) { Write-Output 'Le Dashboard est ouvert : fermez-le puis relancez l installation.'; exit 1 }&quot;" />
+    <!-- util:QuietExec (extension WiX Util) : lance la commande sans aucune fenetre de console. CloseApp ferme le Dashboard avant toute modification :
+         Electron d'abord (donc la fenetre), puis la Gateway et les MCP lances depuis le dossier d'installation -->
+    <util:QuietExec Id="CloseApp" Execute="immediate" IgnoreExitCode="yes"
+      Command="powershell.exe -NoProfile -NonInteractive -Command &quot;$p = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '[INSTALLFOLDER]*' }); $p | Where-Object { $_.Name -eq 'electron.exe' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 1; $p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2&quot;" />
     <!-- Start-Process detache le nettoyage (ShellExecute, sans heritage des tubes de QuietExec) : sinon l'action attendrait la fin de la suppression du dossier -->
     <util:QuietExec Id="CleanAll" Execute="immediate" IgnoreExitCode="yes"
       Command="powershell.exe -NoProfile -NonInteractive -Command &quot;Start-Process -FilePath cmd.exe -ArgumentList '/c','&quot;&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;&quot;' -WindowStyle Hidden&quot;" />
     <InstallExecuteSequence>
-      <Custom Action="CheckApp" Before="InstallValidate" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
+      <Custom Action="CloseApp" Before="InstallValidate" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
       <Custom Action="CleanAll" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 
