@@ -101,7 +101,7 @@ module.exports = { t, setLang, getLang };
 
 ```
 
-<!-- FILE: frontend/electron/main.cjs sha256=bcd0e235becac50807931003194b070aaf50f27cfd939e5450256fd8a0a0048c -->
+<!-- FILE: frontend/electron/main.cjs sha256=ebadc5468cef4be4f775e0198fdebf68f81c84940c9e130697cb5adfd877bb16 -->
 ```javascript
 // Processus principal : démarre la Gateway Python, attend qu'elle réponde, ouvre la fenêtre.
 const { app, BrowserWindow, Menu, screen, session, ipcMain, shell, dialog, Notification } = require("electron");
@@ -756,6 +756,9 @@ app.on("before-quit", () => {
   setTimeout(() => signalGateway("SIGKILL"), 2000);
 });
 process.on("exit", () => signalGateway("SIGKILL")); // dernier filet, synchrone : jamais d'orphelin, même après une sortie brutale
+// Pas de boîte « JavaScript error in the main process » (fermeture par l'installateur, tube de la Gateway coupé…) : l'erreur est journalisée
+process.on("uncaughtException", (e) => console.error("[electron] erreur non rattrapée :", e && e.stack || e));
+process.on("unhandledRejection", (e) => console.error("[electron] promesse rejetée :", e && e.stack || e));
 
 ```
 

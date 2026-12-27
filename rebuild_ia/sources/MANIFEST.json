@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "b908034df92dbedd142741ee10b5da8ac50837c4994e15c0840b47b022e8e263"
+  "sha256": "8dc19b59c6f48b20d0e0a6c88776e3ba06ec397e58c41694a785ad610ba67df2"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -371,8 +371,8 @@
  },
  "frontend/electron/main.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 41137,
-  "sha256": "bcd0e235becac50807931003194b070aaf50f27cfd939e5450256fd8a0a0048c"
+  "bytes": 41507,
+  "sha256": "ebadc5468cef4be4f775e0198fdebf68f81c84940c9e130697cb5adfd877bb16"
  },
  "frontend/electron/preload.cjs": {
   "zone": "03-frontend-electron",

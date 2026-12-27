@@ -651,3 +651,6 @@ app.on("before-quit", () => {
   setTimeout(() => signalGateway("SIGKILL"), 2000);
 });
 process.on("exit", () => signalGateway("SIGKILL")); // dernier filet, synchrone : jamais d'orphelin, même après une sortie brutale
+// Pas de boîte « JavaScript error in the main process » (fermeture par l'installateur, tube de la Gateway coupé…) : l'erreur est journalisée
+process.on("uncaughtException", (e) => console.error("[electron] erreur non rattrapée :", e && e.stack || e));
+process.on("unhandledRejection", (e) => console.error("[electron] promesse rejetée :", e && e.stack || e));
