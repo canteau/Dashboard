@@ -1233,3 +1233,5 @@ button.sh-fx:hover { opacity: 1; background: var(--sh-head); }
 .sh-pop.sh-actions { width: 520px; max-width: 92vw; max-height: 60vh; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
 .sh-actions .sh-tg { display: flex; flex-direction: column; } .sh-actions .sh-tg b { padding: 6px 8px 2px; opacity: .65; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .sh-ctx { position: absolute; z-index: 40; min-width: 240px; max-height: 70vh; overflow: auto; }
+
+html.vault-gate .sidebar { filter: blur(6px); pointer-events: none; }

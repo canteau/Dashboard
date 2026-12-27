@@ -49,8 +49,12 @@
     </ComponentGroup>
 
     <!-- Desinstallation (et seulement elle, pas une mise a jour) : efface tout le dossier, donnees et modele compris -->
+    <!-- Installation, mise a jour ou desinstallation : ferme obligatoirement le Dashboard (Electron, Gateway, MCP) avant de toucher aux fichiers -->
+    <CustomAction Id="CloseApp" Directory="INSTALLFOLDER" Return="ignore" Execute="immediate"
+      ExeCommand="powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '[INSTALLFOLDER]*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2&quot;" />
     <CustomAction Id="CleanAll" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;" Return="asyncNoWait" />
     <InstallExecuteSequence>
+      <Custom Action="CloseApp" Before="InstallValidate" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
       <Custom Action="CleanAll" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 

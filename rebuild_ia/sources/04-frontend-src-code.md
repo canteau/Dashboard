@@ -5521,7 +5521,7 @@ export default memo(Tile, (a, b) => a.tile === b.tile && a.look === b.look);
 
 ```
 
-<!-- FILE: frontend/src/UnlockGate.jsx sha256=2e0102400171381e79954a9bdafa005492780195954e8e5eeb565df6183ef100 -->
+<!-- FILE: frontend/src/UnlockGate.jsx sha256=b625352e142f7562240b61a386cf67ec769bd554700fbc9a35c05b50f3f00693 -->
 ```jsx
 import { useEffect, useState } from "react";
 import { vault } from "./api.js";
@@ -5553,8 +5553,16 @@ export default function UnlockGate() {
     return () => window.removeEventListener("vault-unlock-request", h);
   }, []);
 
-  if (!st || st.unlocked || later) return null;
-  if (!asked && !(getAskAtStart() && st.locked_mcps?.length)) return null;
+  const shown = !!st && !st.unlocked && !later && (asked || (getAskAtStart() && !!st.locked_mcps?.length));
+  // le menu « + » (au-dessus de la fenêtre) est flouté tant qu'elle est affichée
+  useEffect(() => {
+    const sb = () => document.querySelector(".sidebar");
+    document.documentElement.classList.toggle("vault-gate", shown);
+    if (shown) sb()?.setAttribute("inert", ""); // ni souris ni clavier tant qu'on n'a pas répondu
+    return () => { document.documentElement.classList.remove("vault-gate"); sb()?.removeAttribute("inert"); };
+  }, [shown]);
+
+  if (!shown) return null;
   const creating = !st.exists;
   const submit = async (e) => {
     e.preventDefault();

@@ -28,8 +28,16 @@ export default function UnlockGate() {
     return () => window.removeEventListener("vault-unlock-request", h);
   }, []);
 
-  if (!st || st.unlocked || later) return null;
-  if (!asked && !(getAskAtStart() && st.locked_mcps?.length)) return null;
+  const shown = !!st && !st.unlocked && !later && (asked || (getAskAtStart() && !!st.locked_mcps?.length));
+  // le menu « + » (au-dessus de la fenêtre) est flouté tant qu'elle est affichée
+  useEffect(() => {
+    const sb = () => document.querySelector(".sidebar");
+    document.documentElement.classList.toggle("vault-gate", shown);
+    if (shown) sb()?.setAttribute("inert", ""); // ni souris ni clavier tant qu'on n'a pas répondu
+    return () => { document.documentElement.classList.remove("vault-gate"); sb()?.removeAttribute("inert"); };
+  }, [shown]);
+
+  if (!shown) return null;
   const creating = !st.exists;
   const submit = async (e) => {
     e.preventDefault();

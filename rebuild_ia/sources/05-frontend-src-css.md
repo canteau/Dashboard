@@ -2,7 +2,7 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
-<!-- FILE: frontend/src/style.css sha256=61b144a0d0c6a03f1983d9cef86cc2cd8d2893d0b3147cc5ded429d0ae881b4f -->
+<!-- FILE: frontend/src/style.css sha256=e50bad77eea79d6edf07c9754452d3f48d64c352a739dd9b9bcd36c491aecc42 -->
 ```css
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -1239,6 +1239,8 @@ button.sh-fx:hover { opacity: 1; background: var(--sh-head); }
 .sh-pop.sh-actions { width: 520px; max-width: 92vw; max-height: 60vh; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
 .sh-actions .sh-tg { display: flex; flex-direction: column; } .sh-actions .sh-tg b { padding: 6px 8px 2px; opacity: .65; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .sh-ctx { position: absolute; z-index: 40; min-width: 240px; max-height: 70vh; overflow: auto; }
+
+html.vault-gate .sidebar { filter: blur(6px); pointer-events: none; }
 
 ```
 

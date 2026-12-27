@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "6d7ff4be0be7debf12dc50067f10057f5d85815ef89e542bc291bc2c893cbbbb"
+  "sha256": "2e376439ec341f14ae018b8aa4796b9336702e6a59d6c42b91f61d84baac9807"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -96,8 +96,8 @@
  },
  "packaging/debian/prerm": {
   "zone": "01-racine-et-packaging",
-  "bytes": 427,
-  "sha256": "2369fc5ee1a838805c78d32218d5a6ecd9e5d6b57e499e22298f44d2a94e5c27"
+  "bytes": 875,
+  "sha256": "b0d25c9236fb34ff13cd2ec4d0f6e6cfe054a392ed8c0763b0ebca8ef87eef9e"
  },
  "packaging/docker/entrypoint.sh": {
   "zone": "01-racine-et-packaging",
@@ -131,8 +131,8 @@
  },
  "packaging/windows/dashboard.wxs": {
   "zone": "01-racine-et-packaging",
-  "bytes": 4036,
-  "sha256": "ede4df523ee2406697be1150ed5b729a08b1f0e32fa69e8a540e9881c0eb1400"
+  "bytes": 4715,
+  "sha256": "602f8ed012131fec49d2d5f1768bc8b7b880bff77518f6a9971f77ed32563a48"
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
@@ -586,8 +586,8 @@
  },
  "frontend/src/UnlockGate.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 3428,
-  "sha256": "2e0102400171381e79954a9bdafa005492780195954e8e5eeb565df6183ef100"
+  "bytes": 3899,
+  "sha256": "b625352e142f7562240b61a386cf67ec769bd554700fbc9a35c05b50f3f00693"
  },
  "frontend/src/VaultNotice.jsx": {
   "zone": "04-frontend-src-code",
@@ -826,8 +826,8 @@
  },
  "frontend/src/style.css": {
   "zone": "05-frontend-src-css",
-  "bytes": 127648,
-  "sha256": "61b144a0d0c6a03f1983d9cef86cc2cd8d2893d0b3147cc5ded429d0ae881b4f"
+  "bytes": 127719,
+  "sha256": "e50bad77eea79d6edf07c9754452d3f48d64c352a739dd9b9bcd36c491aecc42"
  },
  "frontend/src/theme-ember.css": {
   "zone": "05-frontend-src-css",

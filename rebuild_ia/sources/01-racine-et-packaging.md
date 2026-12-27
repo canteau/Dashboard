@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=6d7ff4be0be7debf12dc50067f10057f5d85815ef89e542bc291bc2c893cbbbb -->
+<!-- FILE: VERSION sha256=2e376439ec341f14ae018b8aa4796b9336702e6a59d6c42b91f61d84baac9807 -->
 ```
-0.3.6
+0.3.7
 
 ```
 
@@ -1099,16 +1099,24 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/debian/prerm sha256=2369fc5ee1a838805c78d32218d5a6ecd9e5d6b57e499e22298f44d2a94e5c27 -->
+<!-- FILE: packaging/debian/prerm sha256=b0d25c9236fb34ff13cd2ec4d0f6e6cfe054a392ed8c0763b0ebca8ef87eef9e -->
 ```
 #!/bin/bash
-# Arrête une Gateway encore en route (sinon elle garde le port 8000 et les fichiers ouverts).
+# Une mise à jour ou un retrait ferme OBLIGATOIREMENT le Dashboard : Electron, Gateway, MCP et tout processus lancé depuis son dossier
+# (sinon ils gardent les fichiers ouverts et le port 8000, et l'ancienne version resterait en mémoire).
 set -e
 case "$1" in remove|upgrade|deconfigure)
   DIR="${DASHBOARD_DIR:-/opt/dashboard}"
-  for pid in $(ss -ltnpH "sport = :8000" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2); do
-    if [ "$(readlink -f /proc/$pid/cwd 2>/dev/null)" = "$DIR/gateway" ]; then kill "$pid" 2>/dev/null || true; fi
-  done ;;
+  pids() {
+    for p in /proc/[0-9]*; do
+      pid=${p#/proc/}; [ "$pid" = "$$" ] && continue
+      cwd=$(readlink -f "$p/cwd" 2>/dev/null || true)
+      if [ "$cwd" = "$DIR" ] || [ "${cwd#"$DIR"/}" != "$cwd" ] || { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null | grep -q -- "$DIR/"; then echo "$pid"; fi
+    done
+  }
+  for pid in $(pids); do kill "$pid" 2>/dev/null || true; done
+  for _ in 1 2 3 4 5 6 7 8; do [ -z "$(pids)" ] && break; sleep 0.5; done
+  for pid in $(pids); do kill -9 "$pid" 2>/dev/null || true; done ;;
 esac
 exit 0
 
@@ -1517,7 +1525,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=ede4df523ee2406697be1150ed5b729a08b1f0e32fa69e8a540e9881c0eb1400 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=602f8ed012131fec49d2d5f1768bc8b7b880bff77518f6a9971f77ed32563a48 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1570,8 +1578,12 @@ exit 0
     </ComponentGroup>
 
     <!-- Desinstallation (et seulement elle, pas une mise a jour) : efface tout le dossier, donnees et modele compris -->
+    <!-- Installation, mise a jour ou desinstallation : ferme obligatoirement le Dashboard (Electron, Gateway, MCP) avant de toucher aux fichiers -->
+    <CustomAction Id="CloseApp" Directory="INSTALLFOLDER" Return="ignore" Execute="immediate"
+      ExeCommand="powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '[INSTALLFOLDER]*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2&quot;" />
     <CustomAction Id="CleanAll" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;" Return="asyncNoWait" />
     <InstallExecuteSequence>
+      <Custom Action="CloseApp" Before="InstallValidate" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
       <Custom Action="CleanAll" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 
