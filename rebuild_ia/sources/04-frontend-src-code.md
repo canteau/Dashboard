@@ -1061,7 +1061,7 @@ export default function ChartWizard({ initial, range, sheetName, ev, si, onSave,
 
 ```
 
-<!-- FILE: frontend/src/ChatTile.jsx sha256=6f4bba7d794e32c68a8977f2b8f635b5136343bd22028af7f5e02514bdbff539 -->
+<!-- FILE: frontend/src/ChatTile.jsx sha256=e0b6841c4091e58493db99664f593a144d038d2601573f980a617b823fd22dc0 -->
 ```jsx
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { chatApi } from "./api.js";
@@ -1072,7 +1072,7 @@ const KEEP = 40; // messages conservés dans la tuile (layout.json)
 
 // Tuile Chat : discussion avec le LLM actif. Un MCP (lecture seule) peut être choisi pour répondre à partir de ses données.
 // Aucune logique métier ici : tout passe par POST /api/chat (Gateway).
-export default function ChatTile({ chat, onChat }) {
+export default function ChatTile({ chat, onChat, demo }) {
   const { t } = useI18n();
   const messages = chat?.messages || [];
   const mcp = chat?.mcp ?? "*"; // "*" = tous les MCP accessibles (choisis automatiquement)
@@ -1083,12 +1083,13 @@ export default function ChatTile({ chat, onChat }) {
   const end = useRef(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  useEffect(() => { chatApi.mcps().then((l) => setMcps(Array.isArray(l) ? l : [])); }, []);
+  useEffect(() => { if (!demo) chatApi.mcps().then((l) => setMcps(Array.isArray(l) ? l : [])); }, [demo]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages.length, busy]);
 
   const send = async () => {
     const q = text.trim();
     if (!q || busy) return;
+    if (demo) { setErr(t("Mode démo : la conversation n'est pas envoyée au LLM.")); return; }
     const next = [...messages, { role: "user", content: q }].slice(-KEEP);
     onChat({ ...chat, messages: next });
     setText(""); setErr(""); setBusy(true);
@@ -1609,7 +1610,7 @@ export default function DebugPanel() {
 
 ```
 
-<!-- FILE: frontend/src/DemoTour.jsx sha256=18f18b11472716bedfa53c8a183df02ad3ae163e6a643dfd9a472544d2f54e8a -->
+<!-- FILE: frontend/src/DemoTour.jsx sha256=401ab17e849905f35678a65fb4e2549591f8993970bd6dbf57ce6642dec87c3c -->
 ```jsx
 import { useEffect, useRef, useState } from "react";
 import { useT } from "./i18n.jsx";
@@ -1624,14 +1625,26 @@ const PARIS = { name: "Paris", country: "France", country_code: "FR", region: "�
 const noop = () => {};
 const noopActions = new Proxy({}, { get: () => noop });
 
+// Conversation d'exemple : la réponse du LLM s'accompagne des lignes lues, d'où le tableau et le graphique du bouton « Données lues ».
+function demoChat(t) {
+  const raw = [["Oakridge", 94], ["Pinecrest", 86], ["Silverlake", 71], ["Riverview", 54], ["Highlands", 48]].map(([quartier, indice]) => ({ [t("quartier")]: quartier, [t("indice")]: indice }));
+  return { messages: [
+    { role: "user", content: t("Quels quartiers ont la plus forte demande ?") },
+    { role: "assistant", content: t("Oakridge arrive en tête avec un indice de 94, suivi de Pinecrest (86) et de Silverlake (71). Dépliez « Données lues » pour voir le tableau et choisir un graphique."), mcp: "*", tools: ["sql_query"], raw, chart: { type: "bar", x: t("quartier"), y: t("indice"), agg: "sum", filters: [], table: false } },
+  ] };
+}
+
 function demoTiles(t) {
   // Même grille que la disposition par défaut : marge 16, écart 12, colonne de 220 px.
   return colorize([
-    { id: "d-clk", type: "clock", title: "Paris", clock: { city: PARIS, mode: "digital", h12: false }, x: 16, y: 16, w: 220, h: 200, z: 1 },
-    { id: "d-wx", type: "weather", title: "Paris", weather: { city: PARIS, unit: "celsius" }, x: 16, y: 228, w: 220, h: 210, z: 2 },
-    { id: "d-note", type: "note", title: t("Bienvenue"), bg: "#fff3a3", color: "#3a3320", x: 248, y: 16, w: 360, h: 422, z: 3,
+    { id: "d-clk", type: "clock", title: "Paris", clock: { city: PARIS, mode: "digital", h12: false }, x: 16, y: 44, w: 220, h: 200, z: 1 },
+    { id: "d-wx", type: "weather", title: "Paris", weather: { city: PARIS, unit: "celsius" }, x: 16, y: 256, w: 220, h: 210, z: 2 },
+    { id: "d-note", type: "note", title: t("Bienvenue"), bg: "#fff3a3", color: "#3a3320", x: 248, y: 44, w: 300, h: 422, z: 3,
       text: t("Déplacez une tuile par son en-tête, redimensionnez-la par le coin en bas à droite.\n\n• Palette : couleurs de la tuile\n• ⤢ : agrandir sur tout l'écran\n• Double-clic sur le titre : renommer\n• × : fermer\n\nF1 à F4 : changer d'écran. Menu « + » : tout ajouter.") },
-    { id: "d-calc", type: "calc", title: t("Calculatrice"), x: 620, y: 16, w: 260, h: 422, z: 4 },
+    { id: "d-calc", type: "calc", title: t("Calculatrice"), x: 560, y: 44, w: 240, h: 422, z: 4 },
+    { id: "d-sheet", type: "sheet", title: t("Tableur"), demo: true, x: 812, y: 44, w: 720, h: 422, z: 5 },
+    { id: "d-chat", type: "chat", title: t("Chat LLM"), demo: true, x: 16, y: 478, w: 592, h: 400, z: 6, chat: demoChat(t) },
+    { id: "d-rep", type: "report", title: t("Rapport"), demo: true, x: 620, y: 478, w: 912, h: 400, z: 7 },
   ], []);
 }
 
@@ -3418,7 +3431,7 @@ export default function PalettePicker({ color, bg, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/ReportTile.jsx sha256=1636bb4e894e7605de83c3a4908bcdbfc667891fbef5a96e44744bda6d32145e -->
+<!-- FILE: frontend/src/ReportTile.jsx sha256=00c587337a05bfce04d48dd7505771e04edc584ab8311ae78fed4a66a583a7e3 -->
 ```jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API, securePost } from "./api.js";
@@ -3452,9 +3465,9 @@ const SPAN_LABEL = { 3: "¼", 4: "⅓", 6: "½", 8: "⅔", 12: "1/1" };
 
 function Field({ label, children, wide }) { return <label className={`rp-f${wide ? " wide" : ""}`}><span>{label}</span>{children}</label>; }
 
-export default function ReportTile({ reportId, onOpenDetail }) {
+export default function ReportTile({ reportId, onOpenDetail, demo }) {
   const { t, locale } = useI18n();
-  const [rep, setRep] = useState(null);
+  const [rep, setRep] = useState(() => (demo ? demoReport(locale) : null));
   const [loadErr, setLoadErr] = useState(false);
   const [data, setData] = useState({}); // id source -> {data} | {error} | {loading}
   const [edit, setEdit] = useState(false);
@@ -3466,18 +3479,19 @@ export default function ReportTile({ reportId, onOpenDetail }) {
   repRef.current = rep;
 
   useEffect(() => {
+    if (demo) return undefined;
     let off = false, tries = 0;
     const load = () => fetch(`${API}/api/reports/${encodeURIComponent(reportId)}`).then((r) => r.json()).then((j) => { if (!off) setRep(j && Array.isArray(j.blocks) ? j : EMPTY()); })
       .catch(() => { if (off) return; if (++tries < 30) setTimeout(load, 2000); else setLoadErr(true); });
     load();
     return () => { off = true; };
-  }, [reportId]);
+  }, [reportId, demo]);
 
   const flush = useCallback((keep) => {
-    if (!dirty.current || !repRef.current) return Promise.resolve();
+    if (demo || !dirty.current || !repRef.current) return Promise.resolve();
     return fetch(`${API}/api/reports/${encodeURIComponent(reportId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(repRef.current), keepalive: !!keep })
       .then((r) => { if (!r.ok) throw new Error(); dirty.current = false; setSaved("ok"); }).catch(() => { setSaved("err"); setTimeout(() => flush(), 2000); });
-  }, [reportId]);
+  }, [reportId, demo]);
   useEffect(() => { if (!rep || !dirty.current) return; setSaved("…"); const id = setTimeout(() => flush(), 700); return () => clearTimeout(id); }, [rep, flush]);
   useEffect(() => { const f = () => flush(true); window.addEventListener("beforeunload", f); return () => { window.removeEventListener("beforeunload", f); f(); }; }, [flush]);
 
@@ -3894,11 +3908,12 @@ export default function SecretTile({ secretId, onClose }) {
 
 ```
 
-<!-- FILE: frontend/src/SheetTile.jsx sha256=d9df2975cf7a800e736b89a6e2191eb41d7f296cb3669f39380f9b0790d6cd84 -->
+<!-- FILE: frontend/src/SheetTile.jsx sha256=bfa7412e3d448c2ca150fa03a582144a3d71bd20834d97cff42f1b27c20fc9c8 -->
 ```jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { API, excelApi } from "./api.js";
+import { demoWorkbook } from "./sheet/demo.js";
 import { useI18n } from "./i18n.jsx";
 import DataChart from "./DataChart.jsx";
 import XChart from "./XChart.jsx";
@@ -3920,9 +3935,9 @@ const ROW_H = 24, HEAD_W = 46, COL_W = 96, BUFFER = 3;
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const norm = (a, b) => ({ r1: Math.min(a.r, b.r), r2: Math.max(a.r, b.r), c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c) });
 
-export default function SheetTile({ sheetId }) {
+export default function SheetTile({ sheetId, demo }) {
   const { t, locale } = useI18n();
-  const [wb, setWb] = useState(null);
+  const [wb, setWb] = useState(() => (demo ? demoWorkbook(t) : null));
   const [loadErr, setLoadErr] = useState(null);
   const [saved, setSaved] = useState("");
   const [anchor, setAnchor] = useState({ r: 0, c: 0 });
@@ -3940,20 +3955,21 @@ export default function SheetTile({ sheetId }) {
 
   // Chargement : on ne sauvegarde jamais avant d'avoir lu (sinon on écraserait le classeur).
   useEffect(() => {
+    if (demo) return undefined;
     let off = false, tries = 0;
     const load = () => fetch(`${API}/api/sheets/${encodeURIComponent(sheetId)}`).then((r) => r.json()).then((j) => { if (!off) setWb(j && Array.isArray(j.sheets) && j.sheets.length ? j : emptyWorkbook()); })
       .catch(() => { if (off) return; if (++tries < 30) setTimeout(load, 2000); else setLoadErr(true); });
     load();
     return () => { off = true; };
-  }, [sheetId]);
+  }, [sheetId, demo]);
   wbRef.current = wb;
   editRef.current = edit;
 
   const flush = useCallback((keep) => {
-    if (!dirty.current || !wbRef.current) return Promise.resolve();
+    if (demo || !dirty.current || !wbRef.current) return Promise.resolve();
     return fetch(`${API}/api/sheets/${encodeURIComponent(sheetId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(wbRef.current), keepalive: !!keep })
       .then((r) => { if (!r.ok) throw new Error(); dirty.current = false; setSaved("ok"); }).catch(() => { setSaved("err"); setTimeout(() => flush(), 2000); });
-  }, [sheetId]);
+  }, [sheetId, demo]);
   useEffect(() => { if (!wb || !dirty.current) return; setSaved("…"); const id = setTimeout(() => flush(), 700); return () => clearTimeout(id); }, [wb, flush]);
   useEffect(() => { const f = () => flush(true); window.addEventListener("beforeunload", f); return () => { window.removeEventListener("beforeunload", f); f(); }; }, [flush]);
 
@@ -5295,7 +5311,7 @@ export default function TerminalTile({ tileId, theme, onFocus }) {
 
 ```
 
-<!-- FILE: frontend/src/Tile.jsx sha256=6245e52e2e94e35158749edba848b95f796d6296e1c33d279b536b6d2b152ca2 -->
+<!-- FILE: frontend/src/Tile.jsx sha256=4cf3222920236271af7924a93b95f0456139adebaefe0f7dce9dcbbcad6989cf -->
 ```jsx
 import { useCallback, useEffect, useRef, useState, lazy, memo, Suspense } from "react";
 import { RefreshPulse } from "./refreshPulse.js";
@@ -5461,9 +5477,9 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
         {tile.type === "secret" && <SecretTile secretId={tile.secretId} onClose={onClose} />}
         {tile.type === "note" && <NoteTile text={tile.text} onText={(text) => onChange({ text })} />}
         {tile.type === "calc" && <CalcTile />}
-        {tile.type === "sheet" && <SheetTile sheetId={tile.id} />}
-        {tile.type === "chat" && <ChatTile chat={tile.chat} onChat={(chat) => onChange({ chat })} />}
-        {tile.type === "report" && <ReportTile reportId={tile.id} onOpenDetail={onOpenDetail} />}
+        {tile.type === "sheet" && <SheetTile sheetId={tile.id} demo={tile.demo} />}
+        {tile.type === "chat" && <ChatTile chat={tile.chat} onChat={(chat) => onChange({ chat })} demo={tile.demo} />}
+        {tile.type === "report" && <ReportTile reportId={tile.id} onOpenDetail={onOpenDetail} demo={tile.demo} />}
         {tile.type === "skillgen" && <SkillGenTile />}
         {tile.type === "mcpadd" && <McpAddTile />}
         {tile.type === "mail" && <MailTile account={tile.account} onAccount={(account) => onChange({ account })} />}
@@ -6670,7 +6686,7 @@ export const useT = () => useContext(Ctx).t;
 
 ```
 
-<!-- FILE: frontend/src/infoContent.js sha256=cd618358d46de2d0578ba0e14ae25ff2c5b29e46346908380e4b55b529cd82ca -->
+<!-- FILE: frontend/src/infoContent.js sha256=75c4404827d2bfca3ccb9218dd345c7f057f96015921e964ea35e06692678e88 -->
 ```javascript
 // Contenu du didacticiel, FR et EN côte à côte (aucune clé de traduction à synchroniser).
 // imgs : noms de captures (src/assets/tutorial/<langue>-<nom>.jpg, générées par scripts/screenshots).
@@ -6880,6 +6896,48 @@ export const CHAPTERS = [
       "Desktop notifications: urgent mail, meeting in 10 min, new Jira ticket (configurable in the + menu). They come from open tiles, never repeated. Secrets: MCP passwords and tokens, mail accounts and API keys are kept only in the encrypted vault; at startup a window asks for the master password and the MCPs concerned start only afterwards. Locked vault: an MCP that has a secret does not start and its tile says so, with a button to unlock; the startup prompt is set in the Vault tile. Sound alert: the bell button in the header of a Skill, MCP or Calendar tile turns it on for problems (error, urgent mail, new ticket), looping or not, with a built-in or added sound (mp3, wav, ogg…), saved with the configuration. The same panel sets all sounds: global mute, volume and a “do not disturb” time range (it may cross midnight). On an MCP tile, custom triggers: the MCP goes down, a word appears in the result, or the result has at least N rows."] },
   },
   {
+    id: "sheet", icon: "🧮",
+    fr: { title: "Tableur : formules, outils et graphiques", intro: "Le Tableur est une grille de cellules, comme Excel ou LibreOffice Calc : vous y rangez des nombres et du texte, puis vous faites calculer et dessiner le résultat. Ouvrez-le par le menu + > Apps > Tableur. Par exemple, un artisan y note ses ventes du mois et obtient le total et un graphique sans rien recopier.", points: [
+      "Ouvrir et enregistrer. Le bouton 📂 ouvre les fichiers .xlsx, .xltx, .ods, .csv et les anciens .xls, avec leurs couleurs conditionnelles et leurs graphiques. Le bouton ⬇ enregistre en xlsx, ods ou csv. Si vous voulez garder vos classeurs au même endroit que le Dashboard, utilisez « 🗂 Dossier Excel ».",
+      "Une formule est un calcul qui commence par le signe =. Tapez =SOMME(B2:B13) dans une cellule : elle affiche le total des cellules de B2 à B13 et se met à jour dès qu'une valeur change. Les noms de fonctions fonctionnent en français comme en anglais (SOMME ou SUM, RECHERCHEX ou XLOOKUP), et il en existe environ 430. Le bouton fx ouvre la liste par catégorie, avec une zone de recherche.",
+      "Quand une formule renvoie plusieurs valeurs, elles s'étalent dans les cellules voisines. Exemple : =TRIER(A2:B20;2) affiche la liste complète classée selon la deuxième colonne, sans que vous ayez à recopier la formule.",
+      "Le bouton 🛠 Outils regroupe les actions courantes ; le clic droit sur une cellule, un en-tête de colonne ou un en-tête de ligne les propose aussi. Pour les lignes et les colonnes, vous pouvez insérer, supprimer, dupliquer, masquer et ajuster la largeur. Pour les nombres, vous pouvez prendre la partie entière (12,7 devient 12), arrondir, multiplier, ou passer en pourcentage.",
+      "Pour le texte, les outils mettent en majuscules, en minuscules ou en « Nom Propre », retirent les espaces en trop et les accents, ajoutent un préfixe ou un suffixe, ou remplacent un mot par un autre. Pour les données, vous pouvez supprimer les doublons, enlever les lignes vides, transposer, scinder une colonne, ou concaténer deux colonnes. Exemple : avec Prénom en A et Nom en B, l'outil Concaténer écrit en C la formule =A2&\" \"&B2 et vous obtenez « Marie Dupont ». Sur une cellule qui contient déjà une formule, l'outil l'enveloppe (par exemple =ARRONDI(…)) au lieu de la remplacer par une valeur figée.",
+      "Créer un graphique, pas à pas. Un graphique est un dessin qui suit vos cellules : si une valeur change, le dessin change. Prenons l'exemple de six mois de ventes. 1) Tapez « Mois » en A1 et « Ventes » en B1, puis les mois en A2:A7 et les montants en B2:B7. 2) Sélectionnez A1:B7, titres compris, car la première ligne sert de nom aux séries. 3) Cliquez « 📊 Graphique » : l'assistant s'ouvre. 4) Choisissez le type : colonne pour comparer, ligne pour suivre une évolution, secteurs pour une répartition. 5) Vérifiez la plage de données, puis réglez « Séries en colonnes » et « Première ligne comme étiquette ». 6) Ajoutez un titre, les titres des axes et la légende. 7) Contrôlez l'aperçu, puis cliquez « Insérer ».",
+      "Plusieurs séries. Si vous ajoutez une colonne « Charges » en C, sélectionnez A1:C7 : l'assistant crée deux séries. Dans la liste Séries, vous pouvez en renommer une, changer ses cellules, en ajouter ou en retirer. Pour comparer des ventes en euros et un nombre de clients, choisissez le type « Colonne et ligne » et affichez la série des clients sur l'axe Y de droite : les deux échelles restent lisibles.",
+      "Une fois posé, le graphique se manipule directement. ✥ le déplace, la poignée en bas à droite le redimensionne, ✎ rouvre l'assistant, ⧉ le duplique et × le supprime. Le bouton ▤ affiche ou masque tous les graphiques. Les graphiques contenus dans un fichier Excel importé s'affichent et se modifient de la même façon.",
+      "Quel type choisir ? Une colonne par mois pour comparer des valeurs ; une ligne pour une évolution dans le temps, avec les dates en première colonne ; des secteurs pour des parts d'un total, avec une seule série ; un nuage de points (XY) pour voir si deux grandeurs varient ensemble.",
+      "Le Tableur gère aussi la mise en forme conditionnelle (une cellule devient rouge sous un seuil), les listes déroulantes de validation, les cellules fusionnées, le tri, les images, les noms définis et l'impression en PDF avec les graphiques. À savoir : le format .xls ne s'enregistre pas, et les graphiques créés avec l'assistant ne sont pas réécrits dans les exports xlsx et ods."] },
+    en: { title: "Spreadsheet: formulas, tools and charts", intro: "The Spreadsheet is a grid of cells, like Excel or LibreOffice Calc: you store numbers and text, then let it compute and draw the result. Open it from the + menu > Apps > Spreadsheet. For example, a craftsman notes the month's sales and gets the total and a chart without copying anything.", points: [
+      "Opening and saving. The 📂 button opens .xlsx, .xltx, .ods, .csv and legacy .xls files, with their conditional colours and charts. The ⬇ button saves as xlsx, ods or csv. To keep your workbooks next to the Dashboard, use “🗂 Excel folder”.",
+      "A formula is a calculation that starts with the = sign. Type =SUM(B2:B13) in a cell: it shows the total of cells B2 to B13 and updates as soon as a value changes. Function names work in French and in English (SOMME or SUM, RECHERCHEX or XLOOKUP), and there are about 430 of them. The fx button opens the list by category, with a search box.",
+      "When a formula returns several values, they spill into the neighbouring cells. Example: =SORT(A2:B20,2) shows the whole list ordered by its second column, without you copying the formula down.",
+      "The 🛠 Tools button gathers the common actions; right-clicking a cell, a column header or a row header offers them too. For rows and columns you can insert, delete, duplicate, hide and adjust the width. For numbers you can take the integer part (12.7 becomes 12), round, multiply, or switch to a percentage.",
+      "For text, the tools switch to UPPER, lower or Proper Case, remove extra spaces and accents, add a prefix or a suffix, or replace one word with another. For data, you can remove duplicates, delete blank rows, transpose, split a column, or concatenate two columns. Example: with First name in A and Last name in B, the Concatenate tool writes =A2&\" \"&B2 in C and you get “Marie Dupont”. On a cell that already holds a formula, the tool wraps it (for example =ROUND(…)) instead of replacing it with a frozen value.",
+      "Creating a chart, step by step. A chart is a drawing that follows your cells: if a value changes, the drawing changes. Take six months of sales as an example. 1) Type “Month” in A1 and “Sales” in B1, then the months in A2:A7 and the amounts in B2:B7. 2) Select A1:B7, headers included, because the first row names the series. 3) Click “📊 Chart”: the wizard opens. 4) Pick the type: column to compare, line to follow a trend, pie for a breakdown. 5) Check the data range, then set “Series in columns” and “First row as label”. 6) Add a title, axis titles and the legend. 7) Check the preview, then click “Insert”.",
+      "Several series. If you add a “Costs” column in C, select A1:C7: the wizard creates two series. In the Series list you can rename one, change its cells, add or remove one. To compare sales in euros with a number of customers, choose the “Column and line” type and show the customers series on the right-hand Y axis: both scales stay readable.",
+      "Once placed, the chart is handled directly. ✥ moves it, the bottom-right handle resizes it, ✎ reopens the wizard, ⧉ duplicates it and × deletes it. The ▤ button shows or hides all charts. Charts contained in an imported Excel file display and edit the same way.",
+      "Which type to pick? A column per month to compare values; a line for a trend over time, with dates in the first column; a pie for shares of a total, with a single series; an XY scatter to see whether two quantities move together.",
+      "The Spreadsheet also handles conditional formatting (a cell turns red below a threshold), drop-down validation lists, merged cells, sorting, images, defined names and PDF printing with the charts. Good to know: the .xls format cannot be saved, and charts made with the wizard are not rewritten in xlsx and ods exports."] },
+  },
+  {
+    id: "report", icon: "📈",
+    fr: { title: "Rapport : graphiques depuis une API ou du JSON", intro: "La tuile Rapport dessine des indicateurs et des graphiques à partir de données qui ne sont pas dans une feuille. Une API est un service web qui renvoie des données quand on l'interroge ; le JSON est le format texte dans lequel ces données arrivent le plus souvent. Exemple : un responsable suit chaque mois le prix et le stock de son catalogue, fournis par l'API de son outil de gestion. Ouvrez la tuile par le menu + > Apps > Rapport.", points: [
+      "Première étape : une source. Ouvrez ⚙ Configurer, puis l'onglet Sources, et ajoutez-en une. Quatre types existent : une API HTTP, un outil MCP en lecture seule, une feuille du Tableur, ou du JSON ou du CSV collé directement. Cliquez ⟳ Actualiser pour charger les données.",
+      "Avec du JSON collé, vous pouvez essayer sans rien configurer. Collez par exemple {\"monthly\":[{\"month\":\"Jan\",\"price\":410,\"stock\":120},{\"month\":\"Fév\",\"price\":425,\"stock\":98}]}. Ici, « monthly » est une liste, et chaque élément est une ligne avec un mois, un prix et un stock. Un CSV fonctionne aussi, à condition que la première ligne contienne les titres. Le bouton « Exemple » charge un rapport complet que vous pouvez imiter.",
+      "Avec une API, vous donnez l'adresse http ou https, la méthode (GET pour lire, POST si le service l'exige) et les en-têtes demandés. Les en-têtes secrets, comme Authorization ou une clé d'API, sont rangés dans le coffre chiffré : ils n'apparaissent jamais dans le fichier du rapport. La réponse peut être du JSON ou du CSV, jusqu'à 5 Mo.",
+      "Deuxième étape : un bloc. Dans l'onglet Bloc, ajoutez un indicateur (KPI) avec son évolution, des courbes et colonnes sur deux axes, un classement, une répartition, un tableau ou un entonnoir. Choisissez la source, puis indiquez dans « Liste de lignes » où se trouve la liste dans le JSON, en séparant les niveaux par des points. Avec l'exemple ci-dessus, tapez monthly ; si la liste est plus profonde, tapez par exemple data.items.0.rows.",
+      "Ensuite, désignez les champs. Pour un graphique mensuel, prenez month pour l'axe horizontal, puis price et stock comme séries : ce sont des chemins relatifs à une ligne. Chaque série a son type (courbe, aire ou colonne), son axe (gauche ou droite), son libellé, un préfixe ou suffixe comme $ ou %, et un format (compact, par exemple 12 k). Vous pouvez ainsi montrer le stock en colonnes et le prix en courbe sur le même bloc.",
+      "Le rapport peut s'actualiser seul à intervalle régulier, suivre le thème du Dashboard ou adopter un fond papier clair, et s'imprimer en PDF. Un classeur du Tableur peut aussi servir de source : vous traçez alors vos blocs à partir de ses cellules, sans refaire de graphique."] },
+    en: { title: "Report: charts from an API or JSON", intro: "The Report tile draws indicators and charts from data that is not in a sheet. An API is a web service that returns data when you query it; JSON is the text format in which that data most often arrives. Example: a manager follows the monthly price and stock of a catalogue, supplied by the API of their management tool. Open the tile from the + menu > Apps > Report.", points: [
+      "First step: a source. Open ⚙ Configure, then the Sources tab, and add one. Four types exist: an HTTP API, a read-only MCP tool, a Spreadsheet sheet, or JSON or CSV pasted directly. Click ⟳ Refresh to load the data.",
+      "With pasted JSON you can try things without any setup. Paste for example {\"monthly\":[{\"month\":\"Jan\",\"price\":410,\"stock\":120},{\"month\":\"Feb\",\"price\":425,\"stock\":98}]}. Here “monthly” is a list, and each item is a row with a month, a price and a stock. A CSV works too, provided its first row holds the headers. The “Example” button loads a complete report you can imitate.",
+      "With an API you give the http or https address, the method (GET to read, POST if the service requires it) and the headers it asks for. Secret headers, such as Authorization or an API key, are kept in the encrypted vault: they never appear in the report file. The response can be JSON or CSV, up to 5 MB.",
+      "Second step: a block. In the Block tab, add a KPI indicator with its change, dual-axis lines and columns, a ranking, a breakdown, a table or a funnel. Pick the source, then tell “Row list” where the list sits in the JSON, separating levels with dots. With the example above, type monthly; if the list is deeper, type for instance data.items.0.rows.",
+      "Next, name the fields. For a monthly chart, take month for the horizontal axis, then price and stock as series: these are paths relative to a row. Each series has its kind (line, area or column), its axis (left or right), a label, a prefix or suffix such as $ or %, and a format (compact, for example 12k). You can therefore show stock as columns and price as a line in the same block.",
+      "The report can refresh itself at regular intervals, follow the Dashboard theme or use a light paper background, and print to PDF. A Spreadsheet workbook can also be a source: you then build your blocks from its cells, without making a chart again."] },
+  },
+  {
     id: "system", icon: "📊",
     fr: { title: "Système, activité LLM, agenda", intro: "Trois tuiles de suivi.", points: [
       "Moniteur système : CPU, mémoire et principaux processus en temps réel ; un clic sur un processus ouvre son détail.",
@@ -7037,6 +7095,14 @@ export const TECH = {
   skills: {
     fr: ["Un skill = un dossier : SKILL.md (prompt + liste d'outils + nombre d'étapes), schema.json (JSON Schema de sortie) et scripts/.", "Le moteur (runner.py) boucle LLM → outil MCP jusqu'à max_steps, puis valide la sortie avec jsonschema (un rejeu si elle est invalide) et rejette une sortie sans appel d'outil (anti-hallucination).", "Le générateur écrit ces fichiers lui-même ; la suppression est protégée par un fichier marqueur .generated."],
     en: ["A skill = a folder: SKILL.md (prompt + tool list + step limit), schema.json (output JSON Schema) and scripts/.", "The engine (runner.py) loops LLM → MCP tool up to max_steps, then validates the output with jsonschema (one retry if invalid) and rejects an output with no tool call (anti-hallucination).", "The generator writes those files itself; deletion is protected by a .generated marker file."],
+  },
+  sheet: {
+    fr: ["Moteur de formules maison (sheet/engine.js, fn_extra.js, fn_math.js) : analyseur, évaluation avec déversement, ~430 fonctions ; lecture .xlsx/.ods par fflate + XML, .xls (BIFF) par sheet/xls.js.", "Graphiques : assistant ChartWizard.jsx, rendu SVG maison (XChart.jsx), aucune bibliothèque externe ; outils de lignes/colonnes = fonctions pures dans sheet/actions.js."],
+    en: ["Home-made formula engine (sheet/engine.js, fn_extra.js, fn_math.js): parser, evaluation with spilling, ~430 functions; .xlsx/.ods read with fflate + XML, .xls (BIFF) with sheet/xls.js.", "Charts: ChartWizard.jsx wizard, home-made SVG rendering (XChart.jsx), no external library; row/column tools are pure functions in sheet/actions.js."],
+  },
+  report: {
+    fr: ["Définition JSON dans gateway/data/reports/ ; sources lues par la Gateway (gateway/report_data.py : HTTP, MCP en lecture seule), chemins en notation pointée ; rendu SVG maison (report/blocks.jsx).", "En-têtes secrets d'API gardés dans le coffre chiffré."],
+    en: ["JSON definition in gateway/data/reports/; sources read by the Gateway (gateway/report_data.py: HTTP, read-only MCP), dotted-path notation; home-made SVG rendering (report/blocks.jsx).", "Secret API headers are kept in the encrypted vault."],
   },
   web: {
     fr: ["Balise <webview> d'Electron (webviewTag) : un processus de rendu isolé par page, avec session persistante dans gateway/data/electron-profile.", "Le zoom est calculé (largeur de tuile / 1280 px) puis appliqué avec setZoomFactor."],
@@ -7851,7 +7917,7 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/locales/en/g4.js sha256=1b6262cd5473136a3bf0dc194b3bf36475d15ccccb94f59210af54af5a627233 -->
+<!-- FILE: frontend/src/locales/en/g4.js sha256=05b2761d0e95c05c66a941d68ba465ba6714799c9fc8207aa6f884582f821bc1 -->
 ```javascript
 export default {
   // Recherche globale et TOTP
@@ -8147,6 +8213,11 @@ export default {
   "Effacer le contenu": "Clear contents",
   "Effacer la mise en forme": "Clear formatting",
   "Tout effacer": "Clear all",
+  "Rapport : indicateurs et graphiques alimentés par une API, un MCP, une feuille ou du JSON (une nouvelle tuile à chaque clic)": "Report: indicators and charts fed by an API, an MCP, a sheet or JSON (a new tile on each click)",
+  "Mois": "Month", "Ventes": "Sales", "Charges": "Costs", "Marge": "Margin", "Janv.": "Jan", "Févr.": "Feb", "Mars": "Mar", "Avr.": "Apr", "Mai": "May", "Juin": "Jun", "Total": "Total", "Ventes et charges": "Sales and costs",
+  "quartier": "district", "indice": "index", "Quels quartiers ont la plus forte demande ?": "Which districts have the highest demand?",
+  "Oakridge arrive en tête avec un indice de 94, suivi de Pinecrest (86) et de Silverlake (71). Dépliez « Données lues » pour voir le tableau et choisir un graphique.": "Oakridge comes first with an index of 94, followed by Pinecrest (86) and Silverlake (71). Unfold “Data read” to see the table and pick a chart.",
+  "Mode démo : la conversation n'est pas envoyée au LLM.": "Demo mode: the conversation is not sent to the LLM.",
   "Supprimer la colonne": "Delete column",
   "Ajouter un graphique d'après la sélection": "Add a chart from the selection",
   "Afficher / masquer les graphiques": "Show / hide charts",
@@ -9129,6 +9200,26 @@ export function retype(chart, kindId) {
   if (kind.type === "pie" || kind.type === "doughnut") next.series = next.series.slice(0, 1);
   if (kind.type === "bubble") next.series = next.series.map((s) => ({ ...s, size: s.size || s.val }));
   return next;
+}
+
+```
+
+<!-- FILE: frontend/src/sheet/demo.js sha256=727272fb2649e84926b8259aa69c83fc57e63b42127d26de981a6032acc44a1d -->
+```javascript
+import { buildChart } from "./charts.js";
+
+// Classeur d'exemple du didacticiel (jamais enregistré) : ventes par mois avec totaux en formules et un graphique.
+export function demoWorkbook(t) {
+  const cells = {};
+  const put = (a, v, s) => { cells[a] = s ? { v, s } : { v }; };
+  [t("Mois"), t("Ventes"), t("Charges"), t("Marge")].forEach((h, i) => put(`${"ABCD"[i]}1`, h, { b: true }));
+  const months = [t("Janv."), t("Févr."), t("Mars"), t("Avr."), t("Mai"), t("Juin")];
+  const sales = [4200, 4650, 5100, 4900, 5600, 6100], cost = [3100, 3250, 3400, 3350, 3700, 3900];
+  months.forEach((m, i) => { const r = i + 2; put(`A${r}`, m); put(`B${r}`, sales[i]); put(`C${r}`, cost[i]); put(`D${r}`, `=B${r}-C${r}`); });
+  put("A8", t("Total"), { b: true });
+  ["B", "C", "D"].forEach((c) => put(`${c}8`, `=SUM(${c}2:${c}7)`, { b: true }));
+  const chart = { ...buildChart("A1:C7", "colline", { sheet: "" }, { title: t("Ventes et charges") }), id: "demo", from: { c: 4, r: 0, x: 8, y: 0 }, w: 270, h: 220 };
+  return { version: 1, active: 0, sheets: [{ name: t("Ventes"), cells, colW: {}, freeze: 0, charts: [], xcharts: [chart] }] };
 }
 
 ```

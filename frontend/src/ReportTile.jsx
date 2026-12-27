@@ -30,9 +30,9 @@ const SPAN_LABEL = { 3: "¼", 4: "⅓", 6: "½", 8: "⅔", 12: "1/1" };
 
 function Field({ label, children, wide }) { return <label className={`rp-f${wide ? " wide" : ""}`}><span>{label}</span>{children}</label>; }
 
-export default function ReportTile({ reportId, onOpenDetail }) {
+export default function ReportTile({ reportId, onOpenDetail, demo }) {
   const { t, locale } = useI18n();
-  const [rep, setRep] = useState(null);
+  const [rep, setRep] = useState(() => (demo ? demoReport(locale) : null));
   const [loadErr, setLoadErr] = useState(false);
   const [data, setData] = useState({}); // id source -> {data} | {error} | {loading}
   const [edit, setEdit] = useState(false);
@@ -44,18 +44,19 @@ export default function ReportTile({ reportId, onOpenDetail }) {
   repRef.current = rep;
 
   useEffect(() => {
+    if (demo) return undefined;
     let off = false, tries = 0;
     const load = () => fetch(`${API}/api/reports/${encodeURIComponent(reportId)}`).then((r) => r.json()).then((j) => { if (!off) setRep(j && Array.isArray(j.blocks) ? j : EMPTY()); })
       .catch(() => { if (off) return; if (++tries < 30) setTimeout(load, 2000); else setLoadErr(true); });
     load();
     return () => { off = true; };
-  }, [reportId]);
+  }, [reportId, demo]);
 
   const flush = useCallback((keep) => {
-    if (!dirty.current || !repRef.current) return Promise.resolve();
+    if (demo || !dirty.current || !repRef.current) return Promise.resolve();
     return fetch(`${API}/api/reports/${encodeURIComponent(reportId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(repRef.current), keepalive: !!keep })
       .then((r) => { if (!r.ok) throw new Error(); dirty.current = false; setSaved("ok"); }).catch(() => { setSaved("err"); setTimeout(() => flush(), 2000); });
-  }, [reportId]);
+  }, [reportId, demo]);
   useEffect(() => { if (!rep || !dirty.current) return; setSaved("…"); const id = setTimeout(() => flush(), 700); return () => clearTimeout(id); }, [rep, flush]);
   useEffect(() => { const f = () => flush(true); window.addEventListener("beforeunload", f); return () => { window.removeEventListener("beforeunload", f); f(); }; }, [flush]);
 

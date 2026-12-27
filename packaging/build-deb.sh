@@ -78,7 +78,8 @@ echo "$VERSION" > "$APP/VERSION"
 cp README.md "$APP/" 2>/dev/null || true
 
 # Garde-fou : aucun identifiant, mot de passe ni donnée personnelle dans le paquet
-if [ -n "${DASHBOARD_PRIVACY_PATTERN:-}" ] && grep -rIliE "$DASHBOARD_PRIVACY_PATTERN" "$APP" --exclude-dir=node_modules >/dev/null 2>&1; then die "donnees personnelles dans le paquet : $(grep -rIliE "$DASHBOARD_PRIVACY_PATTERN" "$APP" --exclude-dir=node_modules | head -3 | tr '\n' ' ')"; fi
+PRIVACY="${DASHBOARD_PRIVACY_PATTERN:-canteau|\bcyril\b}"
+if grep -rIliE "$PRIVACY" "$APP" --exclude-dir=node_modules --exclude=LICENSE.md >/dev/null 2>&1; then die "donnees personnelles dans le paquet : $(grep -rIliE "$PRIVACY" "$APP" --exclude-dir=node_modules --exclude=LICENSE.md | head -3 | tr '\n' ' ')"; fi
 [ -z "$(find "$APP" -name .dashboard-added.json -print -quit)" ] || die "MCP ajoute par l'utilisateur dans le paquet"
 BAD=$(find "$APP" \( -path '*/gateway/data' -o -name 'vault.enc' -o -name 'mail_accounts.json' -o -name 'llm.json' -o -name '.env' -o -name '*.gguf' -o -name 'ssh-config*' -o -name known_hosts -o -name '*.example.json' -o -name '*.json.example' -o -name '.env*' -o -name config.json \
   -o \( -path '*/config/*.json' ! -name '*.example.json' \) \) -print)

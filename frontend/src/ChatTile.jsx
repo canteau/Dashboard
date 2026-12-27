@@ -7,7 +7,7 @@ const KEEP = 40; // messages conservés dans la tuile (layout.json)
 
 // Tuile Chat : discussion avec le LLM actif. Un MCP (lecture seule) peut être choisi pour répondre à partir de ses données.
 // Aucune logique métier ici : tout passe par POST /api/chat (Gateway).
-export default function ChatTile({ chat, onChat }) {
+export default function ChatTile({ chat, onChat, demo }) {
   const { t } = useI18n();
   const messages = chat?.messages || [];
   const mcp = chat?.mcp ?? "*"; // "*" = tous les MCP accessibles (choisis automatiquement)
@@ -18,12 +18,13 @@ export default function ChatTile({ chat, onChat }) {
   const end = useRef(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  useEffect(() => { chatApi.mcps().then((l) => setMcps(Array.isArray(l) ? l : [])); }, []);
+  useEffect(() => { if (!demo) chatApi.mcps().then((l) => setMcps(Array.isArray(l) ? l : [])); }, [demo]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages.length, busy]);
 
   const send = async () => {
     const q = text.trim();
     if (!q || busy) return;
+    if (demo) { setErr(t("Mode démo : la conversation n'est pas envoyée au LLM.")); return; }
     const next = [...messages, { role: "user", content: q }].slice(-KEEP);
     onChat({ ...chat, messages: next });
     setText(""); setErr(""); setBusy(true);

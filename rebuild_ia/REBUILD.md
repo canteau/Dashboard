@@ -375,3 +375,10 @@ Bouton cloche dans l'en-tête des tuiles skill/mcp/calendar (`AlertButton.jsx`),
 
 ### Mise à jour sans re-téléchargement
 `first-run.ps1` (Windows) et `postinst` (Linux) ne réinstallent les dépendances pip que si l'empreinte SHA-256 de `gateway/requirements.txt` ou de `requirements-fastmcp4.lock.txt` a changé (fichiers `.deps-gateway` / `.deps-mcp`) ou si les imports échouent ; le modèle LLM n'est téléchargé que si aucun `.gguf` n'existe. Le MSI ne supprime jamais les venv lors d'une mise à jour (`RemoveFolderEx` retiré ; `CleanAll` ne s'exécute qu'à la désinstallation). Front : `Tile` en `React.memo` (comparaison `tile` + `look`), tuiles lourdes et panneaux Info/LLM/didacticiel en `React.lazy`, sondages (`HealthTile`, `SystemTile`, `VaultTile`, `VaultNotice`, `SecretTile`) suspendus quand la fenêtre est masquée (`document.hidden`). La tuile Météo garde palette et × visibles (`.tile-wx`).
+
+
+## Compléments
+
+- `gateway/tls_certs.py` : certificats TLS locaux de la Gateway.
+- `frontend/src/Boundary.jsx` : barrière d'erreurs React (`Soft` isole un composant fautif sans emporter la tuile).
+- Tableur : `sheet/actions.js` (menu Outils / clic droit), `sheet/fn_extra.js` et `sheet/fn_math.js` (fonctions et lois), `sheet/xls.js` + `sheet/xlsformula.js` (lecture `.xls`), `sheet/memory.js`, `sheet/charts.js`.

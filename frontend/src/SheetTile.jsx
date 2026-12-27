@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { API, excelApi } from "./api.js";
+import { demoWorkbook } from "./sheet/demo.js";
 import { useI18n } from "./i18n.jsx";
 import DataChart from "./DataChart.jsx";
 import XChart from "./XChart.jsx";
@@ -22,9 +23,9 @@ const ROW_H = 24, HEAD_W = 46, COL_W = 96, BUFFER = 3;
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const norm = (a, b) => ({ r1: Math.min(a.r, b.r), r2: Math.max(a.r, b.r), c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c) });
 
-export default function SheetTile({ sheetId }) {
+export default function SheetTile({ sheetId, demo }) {
   const { t, locale } = useI18n();
-  const [wb, setWb] = useState(null);
+  const [wb, setWb] = useState(() => (demo ? demoWorkbook(t) : null));
   const [loadErr, setLoadErr] = useState(null);
   const [saved, setSaved] = useState("");
   const [anchor, setAnchor] = useState({ r: 0, c: 0 });
@@ -42,20 +43,21 @@ export default function SheetTile({ sheetId }) {
 
   // Chargement : on ne sauvegarde jamais avant d'avoir lu (sinon on écraserait le classeur).
   useEffect(() => {
+    if (demo) return undefined;
     let off = false, tries = 0;
     const load = () => fetch(`${API}/api/sheets/${encodeURIComponent(sheetId)}`).then((r) => r.json()).then((j) => { if (!off) setWb(j && Array.isArray(j.sheets) && j.sheets.length ? j : emptyWorkbook()); })
       .catch(() => { if (off) return; if (++tries < 30) setTimeout(load, 2000); else setLoadErr(true); });
     load();
     return () => { off = true; };
-  }, [sheetId]);
+  }, [sheetId, demo]);
   wbRef.current = wb;
   editRef.current = edit;
 
   const flush = useCallback((keep) => {
-    if (!dirty.current || !wbRef.current) return Promise.resolve();
+    if (demo || !dirty.current || !wbRef.current) return Promise.resolve();
     return fetch(`${API}/api/sheets/${encodeURIComponent(sheetId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(wbRef.current), keepalive: !!keep })
       .then((r) => { if (!r.ok) throw new Error(); dirty.current = false; setSaved("ok"); }).catch(() => { setSaved("err"); setTimeout(() => flush(), 2000); });
-  }, [sheetId]);
+  }, [sheetId, demo]);
   useEffect(() => { if (!wb || !dirty.current) return; setSaved("…"); const id = setTimeout(() => flush(), 700); return () => clearTimeout(id); }, [wb, flush]);
   useEffect(() => { const f = () => flush(true); window.addEventListener("beforeunload", f); return () => { window.removeEventListener("beforeunload", f); f(); }; }, [flush]);
 

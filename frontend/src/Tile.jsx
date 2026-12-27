@@ -162,9 +162,9 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
         {tile.type === "secret" && <SecretTile secretId={tile.secretId} onClose={onClose} />}
         {tile.type === "note" && <NoteTile text={tile.text} onText={(text) => onChange({ text })} />}
         {tile.type === "calc" && <CalcTile />}
-        {tile.type === "sheet" && <SheetTile sheetId={tile.id} />}
-        {tile.type === "chat" && <ChatTile chat={tile.chat} onChat={(chat) => onChange({ chat })} />}
-        {tile.type === "report" && <ReportTile reportId={tile.id} onOpenDetail={onOpenDetail} />}
+        {tile.type === "sheet" && <SheetTile sheetId={tile.id} demo={tile.demo} />}
+        {tile.type === "chat" && <ChatTile chat={tile.chat} onChat={(chat) => onChange({ chat })} demo={tile.demo} />}
+        {tile.type === "report" && <ReportTile reportId={tile.id} onOpenDetail={onOpenDetail} demo={tile.demo} />}
         {tile.type === "skillgen" && <SkillGenTile />}
         {tile.type === "mcpadd" && <McpAddTile />}
         {tile.type === "mail" && <MailTile account={tile.account} onAccount={(account) => onChange({ account })} />}

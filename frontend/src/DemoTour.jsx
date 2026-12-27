@@ -11,14 +11,26 @@ const PARIS = { name: "Paris", country: "France", country_code: "FR", region: "�
 const noop = () => {};
 const noopActions = new Proxy({}, { get: () => noop });
 
+// Conversation d'exemple : la réponse du LLM s'accompagne des lignes lues, d'où le tableau et le graphique du bouton « Données lues ».
+function demoChat(t) {
+  const raw = [["Oakridge", 94], ["Pinecrest", 86], ["Silverlake", 71], ["Riverview", 54], ["Highlands", 48]].map(([quartier, indice]) => ({ [t("quartier")]: quartier, [t("indice")]: indice }));
+  return { messages: [
+    { role: "user", content: t("Quels quartiers ont la plus forte demande ?") },
+    { role: "assistant", content: t("Oakridge arrive en tête avec un indice de 94, suivi de Pinecrest (86) et de Silverlake (71). Dépliez « Données lues » pour voir le tableau et choisir un graphique."), mcp: "*", tools: ["sql_query"], raw, chart: { type: "bar", x: t("quartier"), y: t("indice"), agg: "sum", filters: [], table: false } },
+  ] };
+}
+
 function demoTiles(t) {
   // Même grille que la disposition par défaut : marge 16, écart 12, colonne de 220 px.
   return colorize([
-    { id: "d-clk", type: "clock", title: "Paris", clock: { city: PARIS, mode: "digital", h12: false }, x: 16, y: 16, w: 220, h: 200, z: 1 },
-    { id: "d-wx", type: "weather", title: "Paris", weather: { city: PARIS, unit: "celsius" }, x: 16, y: 228, w: 220, h: 210, z: 2 },
-    { id: "d-note", type: "note", title: t("Bienvenue"), bg: "#fff3a3", color: "#3a3320", x: 248, y: 16, w: 360, h: 422, z: 3,
+    { id: "d-clk", type: "clock", title: "Paris", clock: { city: PARIS, mode: "digital", h12: false }, x: 16, y: 44, w: 220, h: 200, z: 1 },
+    { id: "d-wx", type: "weather", title: "Paris", weather: { city: PARIS, unit: "celsius" }, x: 16, y: 256, w: 220, h: 210, z: 2 },
+    { id: "d-note", type: "note", title: t("Bienvenue"), bg: "#fff3a3", color: "#3a3320", x: 248, y: 44, w: 300, h: 422, z: 3,
       text: t("Déplacez une tuile par son en-tête, redimensionnez-la par le coin en bas à droite.\n\n• Palette : couleurs de la tuile\n• ⤢ : agrandir sur tout l'écran\n• Double-clic sur le titre : renommer\n• × : fermer\n\nF1 à F4 : changer d'écran. Menu « + » : tout ajouter.") },
-    { id: "d-calc", type: "calc", title: t("Calculatrice"), x: 620, y: 16, w: 260, h: 422, z: 4 },
+    { id: "d-calc", type: "calc", title: t("Calculatrice"), x: 560, y: 44, w: 240, h: 422, z: 4 },
+    { id: "d-sheet", type: "sheet", title: t("Tableur"), demo: true, x: 812, y: 44, w: 720, h: 422, z: 5 },
+    { id: "d-chat", type: "chat", title: t("Chat LLM"), demo: true, x: 16, y: 478, w: 592, h: 400, z: 6, chat: demoChat(t) },
+    { id: "d-rep", type: "report", title: t("Rapport"), demo: true, x: 620, y: 478, w: 912, h: 400, z: 7 },
   ], []);
 }
 

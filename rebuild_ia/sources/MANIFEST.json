@@ -61,13 +61,13 @@
  },
  "packaging/build-deb.sh": {
   "zone": "01-racine-et-packaging",
-  "bytes": 7243,
-  "sha256": "eb88f9570da8fdd492f5710a5f06f0e68dc77067cb85327c43ff4b8eafa7be85"
+  "bytes": 7264,
+  "sha256": "82f45b51bda28c1752bc660f38fb875f458a0f620d11ab7a8b5dc6769e926ffb"
  },
  "packaging/debian/control.in": {
   "zone": "01-racine-et-packaging",
-  "bytes": 950,
-  "sha256": "94cbc50e09136a5d2d8c382c64d271fa05645a0530c53e3e9b4e443badcea1ad"
+  "bytes": 958,
+  "sha256": "cd1b275b3e7556e73e94e4d2ffa6e883ce3900a4374996e74186a39e5ba87537"
  },
  "packaging/debian/dashboard": {
   "zone": "01-racine-et-packaging",
@@ -126,13 +126,13 @@
  },
  "packaging/windows/dashboard.wixl.wxs": {
   "zone": "01-racine-et-packaging",
-  "bytes": 3034,
-  "sha256": "2098576d3e4ae0318028906f2ef2a73833b88a5aa110dfb38de589e258e04721"
+  "bytes": 3038,
+  "sha256": "e60f2a4757909297ef379a143f127f44ae7fd7900c1d6bf5cabb3c7ec4dc682c"
  },
  "packaging/windows/dashboard.wxs": {
   "zone": "01-racine-et-packaging",
-  "bytes": 4032,
-  "sha256": "1d88458a86a4f82fa23a251235f640c076a8c1ded9f7989e08e20834bff55568"
+  "bytes": 4036,
+  "sha256": "ede4df523ee2406697be1150ed5b729a08b1f0e32fa69e8a540e9881c0eb1400"
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
@@ -396,8 +396,8 @@
  },
  "frontend/scripts/record.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 11390,
-  "sha256": "0b0bf70263f628cfee5ad6fbbf4f06f1088e645f8f3e189f8a19ca94454f858b"
+  "bytes": 13281,
+  "sha256": "ca65d7f39794619b2012b685a2e27af2d1b125acdb261b96209ff4eb145e8106"
  },
  "frontend/scripts/screenshots.cjs": {
   "zone": "03-frontend-electron",
@@ -446,8 +446,8 @@
  },
  "frontend/src/ChatTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 4629,
-  "sha256": "6f4bba7d794e32c68a8977f2b8f635b5136343bd22028af7f5e02514bdbff539"
+  "bytes": 4746,
+  "sha256": "e0b6841c4091e58493db99664f593a144d038d2601573f980a617b823fd22dc0"
  },
  "frontend/src/ClockTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -466,8 +466,8 @@
  },
  "frontend/src/DemoTour.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 10246,
-  "sha256": "18f18b11472716bedfa53c8a183df02ad3ae163e6a643dfd9a472544d2f54e8a"
+  "bytes": 11406,
+  "sha256": "401ab17e849905f35678a65fb4e2549591f8993970bd6dbf57ce6642dec87c3c"
  },
  "frontend/src/DetailTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -536,8 +536,8 @@
  },
  "frontend/src/ReportTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 25613,
-  "sha256": "1636bb4e894e7605de83c3a4908bcdbfc667891fbef5a96e44744bda6d32145e"
+  "bytes": 25707,
+  "sha256": "00c587337a05bfce04d48dd7505771e04edc584ab8311ae78fed4a66a583a7e3"
  },
  "frontend/src/SearchPalette.jsx": {
   "zone": "04-frontend-src-code",
@@ -551,8 +551,8 @@
  },
  "frontend/src/SheetTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 59039,
-  "sha256": "d9df2975cf7a800e736b89a6e2191eb41d7f296cb3669f39380f9b0790d6cd84"
+  "bytes": 59178,
+  "sha256": "bfa7412e3d448c2ca150fa03a582144a3d71bd20834d97cff42f1b27c20fc9c8"
  },
  "frontend/src/Sidebar.jsx": {
   "zone": "04-frontend-src-code",
@@ -581,8 +581,8 @@
  },
  "frontend/src/Tile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 13803,
-  "sha256": "6245e52e2e94e35158749edba848b95f796d6296e1c33d279b536b6d2b152ca2"
+  "bytes": 13854,
+  "sha256": "4cf3222920236271af7924a93b95f0456139adebaefe0f7dce9dcbbcad6989cf"
  },
  "frontend/src/UnlockGate.jsx": {
   "zone": "04-frontend-src-code",
@@ -651,8 +651,8 @@
  },
  "frontend/src/infoContent.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 76182,
-  "sha256": "cd618358d46de2d0578ba0e14ae25ff2c5b29e46346908380e4b55b529cd82ca"
+  "bytes": 91264,
+  "sha256": "75c4404827d2bfca3ccb9218dd345c7f057f96015921e964ea35e06692678e88"
  },
  "frontend/src/landmarks.jsx": {
   "zone": "04-frontend-src-code",
@@ -696,8 +696,8 @@
  },
  "frontend/src/locales/en/g4.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 42613,
-  "sha256": "1b6262cd5473136a3bf0dc194b3bf36475d15ccccb94f59210af54af5a627233"
+  "bytes": 43648,
+  "sha256": "05b2761d0e95c05c66a941d68ba465ba6714799c9fc8207aa6f884582f821bc1"
  },
  "frontend/src/locales/en/index.js": {
   "zone": "04-frontend-src-code",
@@ -753,6 +753,11 @@
   "zone": "04-frontend-src-code",
   "bytes": 5548,
   "sha256": "88efb4de860966ae1a903ef16dc3b5c8b7d261b0ae5ed9d55e44345e4d97c05e"
+ },
+ "frontend/src/sheet/demo.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 1135,
+  "sha256": "727272fb2649e84926b8259aa69c83fc57e63b42127d26de981a6032acc44a1d"
  },
  "frontend/src/sheet/engine.js": {
   "zone": "04-frontend-src-code",
@@ -821,8 +826,8 @@
  },
  "frontend/src/style.css": {
   "zone": "05-frontend-src-css",
-  "bytes": 126472,
-  "sha256": "d0fe559b58ef9810be93afaa4a8aa3f1564235478e7f1c8d5df5e7b0d9bc03dc"
+  "bytes": 127648,
+  "sha256": "61b144a0d0c6a03f1983d9cef86cc2cd8d2893d0b3147cc5ded429d0ae881b4f"
  },
  "frontend/src/theme-ember.css": {
   "zone": "05-frontend-src-css",

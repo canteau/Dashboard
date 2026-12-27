@@ -2,7 +2,7 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
-<!-- FILE: frontend/src/style.css sha256=d0fe559b58ef9810be93afaa4a8aa3f1564235478e7f1c8d5df5e7b0d9bc03dc -->
+<!-- FILE: frontend/src/style.css sha256=61b144a0d0c6a03f1983d9cef86cc2cd8d2893d0b3147cc5ded429d0ae881b4f -->
 ```css
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -302,7 +302,7 @@ html:not([data-theme="zenith"]):not([data-theme="ember"]) .item { border-radius:
 html:not([data-theme="zenith"]):not([data-theme="ember"]) .item.clickable { border-radius: 8px; } html:not([data-theme="zenith"]):not([data-theme="ember"]) .item.clickable:hover { background: rgba(255, 255, 255, .92); transform: none; }
 html:not([data-theme="zenith"]):not([data-theme="ember"]) :is(.sys-card, pre.long, .creds, .ask-quote) { border-radius: 8px; border-color: rgba(20, 70, 72, .10); background: rgba(255, 255, 255, .55); }
 html:not([data-theme="zenith"]):not([data-theme="ember"]) .ask-quote { border-left-color: #2b8a8d; border-radius: 0 8px 8px 0; }
-html:not([data-theme="zenith"]):not([data-theme="ember"]) :is(.add-panel, .pal-pop, .bgp, .llmp) { border-radius: 14px; background: rgba(255, 255, 255, .8); border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 16px 44px rgba(20, 70, 72, .22), inset 0 1px 0 #fff; }
+html:not([data-theme="zenith"]):not([data-theme="ember"]):not([data-theme="lightning"]) :is(.add-panel, .pal-pop, .bgp, .llmp) { border-radius: 14px; background: rgba(255, 255, 255, .8); border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 16px 44px rgba(20, 70, 72, .22), inset 0 1px 0 #fff; }
 html:not([data-theme="zenith"]):not([data-theme="ember"]) .pal-bar { border-radius: 14px 14px 0 0; background: rgba(43, 138, 141, .08); color: #1c6568; }
 html:not([data-theme="zenith"]):not([data-theme="ember"]) .add-bubble { background: linear-gradient(145deg, #3da5a8, #2b8a8d); color: #fff; border: 0; box-shadow: 0 8px 22px rgba(43, 138, 141, .42), inset 0 1px 0 rgba(255, 255, 255, .5); }
 html:not([data-theme="zenith"]):not([data-theme="ember"]) .add-bubble:hover { background: linear-gradient(145deg, #46b0b3, #237a7d); }
@@ -498,6 +498,7 @@ html[data-eco="on"] .vk-dot::before, html[data-eco="on"] .vk-dot::after { displa
 
 /* Informations et didacticiel */
 .bgp.llmp.info { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1040px, 94vw); height: min(760px, 92vh); max-height: none; overflow: hidden; display: flex; flex-direction: column; padding: 0; z-index: 100002; }
+html:not([data-theme="zenith"]):not([data-theme="ember"]):not([data-theme="lightning"]) .bgp.llmp.info { background: rgba(255, 255, 255, .97); } /* le panneau est long à lire : fond quasi opaque (les tuiles derrière gênaient la lecture) */
 .info-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid rgba(128, 128, 128, .25); } .info-head strong { flex: 1; font-size: 15px; }
 .info-lang { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(128, 128, 128, .18); }
 .info-lang button { padding: 4px 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: 12px; } .info-lang button.on { background: #2b8a8d; color: #fff; }
@@ -513,6 +514,15 @@ html[data-eco="on"] .vk-dot::before, html[data-eco="on"] .vk-dot::after { displa
 .info-tech { margin-top: 16px; padding: 10px 14px; border-radius: 12px; border: 1px dashed rgba(128, 128, 128, .5); background: rgba(128, 128, 128, .1); } .info-tech h3 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; opacity: .8; } .info-tech li { font-size: 13px; }
 .info-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-top: 1px solid rgba(128, 128, 128, .25); }
 .info-foot button { padding: 6px 14px; border-radius: 10px; border: 1px solid rgba(128, 128, 128, .4); background: rgba(128, 128, 128, .12); color: inherit; cursor: pointer; font: inherit; font-size: 13px; } .info-foot button:disabled { opacity: .35; cursor: default; } .info-foot .info-next { background: #2b8a8d; border-color: #2b8a8d; color: #fff; }
+/* .bgp button (fond blanc) écrasait ces boutons : texte blanc sur blanc (sommaire actif, « Suivant ») */
+html .bgp.llmp.info .info-toc button { background: transparent; border: 0; color: inherit; border-radius: 8px; }
+html .bgp.llmp.info .info-toc button:hover { background: rgba(128, 128, 128, .16); }
+html .bgp.llmp.info .info-toc button.on { background: rgba(43, 138, 141, .25); color: inherit; }
+html .bgp.llmp.info .info-foot button { background: rgba(128, 128, 128, .12); border: 1px solid rgba(128, 128, 128, .4); color: inherit; }
+html .bgp.llmp.info .info-foot .info-next { background: #2b8a8d; border-color: #2b8a8d; color: #fff; }
+html .bgp.llmp.info .info-lang button { background: transparent; border: 0; color: inherit; }
+html .bgp.llmp.info .info-lang button.on { background: #2b8a8d; color: #fff; }
+html .bgp.llmp.info .info-x { background: transparent; border: 0; color: inherit; }
 .info-zoom { position: absolute; inset: 0; z-index: 3; background: rgba(0, 0, 0, .78); display: flex; align-items: center; justify-content: center; padding: 16px; cursor: zoom-out; } .info-zoom img { max-width: 100%; max-height: 100%; border-radius: 10px; }
 .lang-btn { font-weight: 700; min-width: 34px; }
 @media (max-width: 760px) { .info-toc { flex-basis: 150px; } }

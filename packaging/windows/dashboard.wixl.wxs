@@ -6,7 +6,7 @@
   (build-msi.sh). Limite connue de wixl : pas de nettoyage des venv a la desinstallation (le WiX v4 de dashboard.wxs le fait). Parametres : -D Version=X.Y.Z  -D IconFile=<dashboard.ico>
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="Dashboard" Manufacturer="Dashboard" Version="$(var.Version)" Language="1036" Codepage="1252"
+  <Product Id="*" Name="Dashboard" Manufacturer="Canteau Cyril" Version="$(var.Version)" Language="1036" Codepage="1252"
            UpgradeCode="aa11bc25-97c7-4883-9670-7b30bfb760a4">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
              Description="Dashboard - tableau de bord modulaire (skills, MCP, LLM local)" />

@@ -1017,7 +1017,7 @@ http.createServer((req, res) => {
 
 ```
 
-<!-- FILE: frontend/scripts/record.cjs sha256=0b0bf70263f628cfee5ad6fbbf4f06f1088e645f8f3e189f8a19ca94454f858b -->
+<!-- FILE: frontend/scripts/record.cjs sha256=ca65d7f39794619b2012b685a2e27af2d1b125acdb261b96209ff4eb145e8106 -->
 ```javascript
 // Enregistre des vidéos de démonstration du Dashboard : Electron HORS ÉCRAN sur l'API factice, curseur simulé visible.
 //   1) node scripts/mock-api.cjs &   2) node_modules/.bin/vite --config scripts/vite.shot.config.mjs &
@@ -1105,6 +1105,22 @@ async function main() {
       await click(".rp-card.t-combo"); await sleep(3200);
       await scroll(900); await click(".rp-card.t-funnel"); await sleep(3200);
       await click(".rp-bar .rp-btn", "Terminer"); await sleep(1500);
+    },
+    // Tableur : données de ventes, formules, puis graphique par l'assistant
+    tableur: async () => {
+      const cells = {}; const put = (a, v, s) => { cells[a] = s ? { v, s } : { v }; };
+      ["Mois", "Ventes", "Charges", "Marge"].forEach((h, i) => put(`${"ABCD"[i]}1`, h, { b: true }));
+      const sales = [4200, 4650, 5100, 4900, 5600, 6100], cost = [3100, 3250, 3400, 3350, 3700, 3900];
+      ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin"].forEach((m, i) => { const r = i + 2; put(`A${r}`, m); put(`B${r}`, sales[i]); put(`C${r}`, cost[i]); put(`D${r}`, `=B${r}-C${r}`); });
+      put("A8", "Total", { b: true }); ["B", "C", "D"].forEach((c) => put(`${c}8`, `=SUM(${c}2:${c}7)`, { b: true }));
+      await fetch("http://127.0.0.1:8765/api/sheets/sheet-1", { method: "PUT", body: JSON.stringify({ version: 1, active: 0, sheets: [{ name: "Ventes", cells, colW: {}, freeze: 0, charts: [], xcharts: [] }] }) });
+      await set({ theme: "glass", layout: "sheet" }); await load(); await sleep(3000);
+      await click(".sh-b", "Graphique"); await until(`!!document.querySelector(".cw-h")`); await sleep(2200);
+      await click(".cw-kind", "Anneau"); await sleep(1800);
+      await click(".cw-kind", "Colonne et ligne"); await sleep(2200);
+      await click(".cw-row input[placeholder='A1:D10']"); await js(`(() => { const el=document.querySelector(".cw-row input[placeholder='A1:D10']"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,"A1:C7"); el.dispatchEvent(new Event("input",{bubbles:true})); })()`); await sleep(2200);
+      await click(".cw-f .sh-b.on"); await until(`!!document.querySelector(".sh-chart-box, .xchart, svg.xc")||document.querySelectorAll(".sh-cells svg").length>0`).catch(() => {}); await sleep(1500);
+      await js(`document.querySelector(".sh-grid").scrollTo({ top: 150, behavior: "smooth" })`); await sleep(4500);
     },
     // Recherche globale Ctrl+K
     recherche: async () => {

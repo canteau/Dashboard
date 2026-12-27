@@ -795,7 +795,7 @@ Menu **+** > Skills pour les ajouter. Ils s'appuient sur le LLM du Dashboard (lo
 
 ```
 
-<!-- FILE: packaging/build-deb.sh sha256=eb88f9570da8fdd492f5710a5f06f0e68dc77067cb85327c43ff4b8eafa7be85 -->
+<!-- FILE: packaging/build-deb.sh sha256=82f45b51bda28c1752bc660f38fb875f458a0f620d11ab7a8b5dc6769e926ffb -->
 ```bash
 #!/usr/bin/env bash
 # Crée le paquet .deb versionné du Dashboard : dist-deb/dashboard_<version>_<arch>.deb
@@ -877,7 +877,8 @@ echo "$VERSION" > "$APP/VERSION"
 cp README.md "$APP/" 2>/dev/null || true
 
 # Garde-fou : aucun identifiant, mot de passe ni donnée personnelle dans le paquet
-if [ -n "${DASHBOARD_PRIVACY_PATTERN:-}" ] && grep -rIliE "$DASHBOARD_PRIVACY_PATTERN" "$APP" --exclude-dir=node_modules >/dev/null 2>&1; then die "donnees personnelles dans le paquet : $(grep -rIliE "$DASHBOARD_PRIVACY_PATTERN" "$APP" --exclude-dir=node_modules | head -3 | tr '\n' ' ')"; fi
+PRIVACY="${DASHBOARD_PRIVACY_PATTERN:-canteau|\bcyril\b}"
+if grep -rIliE "$PRIVACY" "$APP" --exclude-dir=node_modules --exclude=LICENSE.md >/dev/null 2>&1; then die "donnees personnelles dans le paquet : $(grep -rIliE "$PRIVACY" "$APP" --exclude-dir=node_modules --exclude=LICENSE.md | head -3 | tr '\n' ' ')"; fi
 [ -z "$(find "$APP" -name .dashboard-added.json -print -quit)" ] || die "MCP ajoute par l'utilisateur dans le paquet"
 BAD=$(find "$APP" \( -path '*/gateway/data' -o -name 'vault.enc' -o -name 'mail_accounts.json' -o -name 'llm.json' -o -name '.env' -o -name '*.gguf' -o -name 'ssh-config*' -o -name known_hosts -o -name '*.example.json' -o -name '*.json.example' -o -name '.env*' -o -name config.json \
   -o \( -path '*/config/*.json' ! -name '*.example.json' \) \) -print)
@@ -902,7 +903,7 @@ echo "      installer : sudo apt install $DEB"
 
 ```
 
-<!-- FILE: packaging/debian/control.in sha256=94cbc50e09136a5d2d8c382c64d271fa05645a0530c53e3e9b4e443badcea1ad -->
+<!-- FILE: packaging/debian/control.in sha256=cd1b275b3e7556e73e94e4d2ffa6e883ce3900a4374996e74186a39e5ba87537 -->
 ```
 Package: dashboard
 Version: @VERSION@
@@ -910,7 +911,7 @@ Section: utils
 Priority: optional
 Architecture: @ARCH@
 Installed-Size: @SIZE@
-Maintainer: Dashboard <noreply@localhost>
+Maintainer: Canteau Cyril <canteau.cyril@free.fr>
 Depends: python3 (>= 3.10), python3-venv, python3-pip, build-essential, cmake, libgtk-3-0 | libgtk-3-0t64, libnss3, libxss1, libasound2t64 | libasound2, libgbm1, libxtst6, libx11-xcb1, libxkbcommon0, libdrm2, xdg-utils, ca-certificates
 Recommends: libvulkan1, libvulkan-dev, glslc | shaderc, mesa-vulkan-drivers
 Description: Dashboard modulaire de tuiles (Electron + Gateway MCP + LLM local)
@@ -1452,7 +1453,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wixl.wxs sha256=2098576d3e4ae0318028906f2ef2a73833b88a5aa110dfb38de589e258e04721 -->
+<!-- FILE: packaging/windows/dashboard.wixl.wxs sha256=e60f2a4757909297ef379a143f127f44ae7fd7900c1d6bf5cabb3c7ec4dc682c -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1462,7 +1463,7 @@ exit 0
   (build-msi.sh). Limite connue de wixl : pas de nettoyage des venv a la desinstallation (le WiX v4 de dashboard.wxs le fait). Parametres : -D Version=X.Y.Z  -D IconFile=<dashboard.ico>
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="Dashboard" Manufacturer="Dashboard" Version="$(var.Version)" Language="1036" Codepage="1252"
+  <Product Id="*" Name="Dashboard" Manufacturer="Canteau Cyril" Version="$(var.Version)" Language="1036" Codepage="1252"
            UpgradeCode="aa11bc25-97c7-4883-9670-7b30bfb760a4">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
              Description="Dashboard - tableau de bord modulaire (skills, MCP, LLM local)" />
@@ -1510,7 +1511,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=1d88458a86a4f82fa23a251235f640c076a8c1ded9f7989e08e20834bff55568 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=ede4df523ee2406697be1150ed5b729a08b1f0e32fa69e8a540e9881c0eb1400 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1521,7 +1522,7 @@ exit 0
   Les environnements Python et le modele LLM sont crees au premier lancement par first-run.ps1 (voir dashboard.cmd).
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
-  <Package Name="Dashboard" Manufacturer="Dashboard" Version="$(Version)" UpgradeCode="aa11bc25-97c7-4883-9670-7b30bfb760a4"
+  <Package Name="Dashboard" Manufacturer="Canteau Cyril" Version="$(Version)" UpgradeCode="aa11bc25-97c7-4883-9670-7b30bfb760a4"
            Scope="perUser" Language="1036" Codepage="1252" InstallerVersion="500">
     <SummaryInformation Description="Dashboard - tableau de bord modulaire (skills, MCP, LLM local)" />
     <MajorUpgrade DowngradeErrorMessage="Une version plus recente du Dashboard est deja installee." />
