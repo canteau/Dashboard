@@ -1,6 +1,6 @@
 # MSI Windows du Dashboard
 
-Préparé sous Linux, **non testé sous Windows** : à construire et valider sur une machine Windows x64.
+Construit par la CI GitHub (WiX) et **testé sous Windows 11 x64** (installation, premier lancement, mise à jour, désinstallation).
 
 ## Construire depuis Linux (Docker, rien à installer sur la machine)
 
@@ -14,7 +14,7 @@ Le MSI est construit par **wixl** (msitools) car WiX v4 refuse de tourner sous L
 les dépendances du front et le binaire **Electron pour Windows** dans un dossier temporaire (`frontend/node_modules` Linux n'est jamais touché).
 `dashboard.wixl.wxs` (schéma WiX v3 reconnu par wixl) remplace `dashboard.wxs` : même installation par utilisateur et mêmes raccourcis, mais
 **sans nettoyage des venv à la désinstallation** (limite de wixl) et sans validation ICE. C'est un paquet MSI 64 bits qui installe l'application x64
-(sans conséquence : tout va dans `%LOCALAPPDATA%`). **Non testé sous Windows** : à installer sur une machine Windows avant diffusion.
+(sans conséquence : tout va dans `%LOCALAPPDATA%`).
 
 ## Construire sous Windows (WiX v4, dossier du projet)
 
