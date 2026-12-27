@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=aee8cd7067db4ba68b056e2e49072621d7dbcdf9b3952e98e6d9e5b024200e83 -->
+<!-- FILE: VERSION sha256=b908034df92dbedd142741ee10b5da8ac50837c4994e15c0840b47b022e8e263 -->
 ```
-0.4.6
+0.4.7
 
 ```
 
@@ -1547,7 +1547,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=8ed6845288f7a507c0ea063b82b6b0db3846dcfb505fb3eb57d088c879b2b5dd -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=6397eb96a74e925e19252551a6d5bb85ea1a03ecdeb3f6a4bb55c0ceb8d35ab2 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1604,6 +1604,8 @@ exit 0
     <!-- ATTENTION : Value d'un SetProperty est un texte formate MSI : tout [crochet] est une propriete (donc pas de [void] PowerShell : la commande serait vidée) -->
     <!-- WixQuietExec (extension WiX Util) : lance la commande sans aucune fenetre de console. CloseApp ferme le Dashboard avant toute modification :
          fermeture propre de la fenetre d'Electron d'abord (6 s, elle disparait et Electron arrete la Gateway), puis arret force de la Gateway et les MCP lances depuis le dossier d'installation -->
+    <!-- Fermeture native WiX : message de fermeture a la fenetre d'Electron, puis arret force s'il reste ouvert -->
+    <util:CloseApplication Id="CloseElectron" Target="electron.exe" CloseMessage="yes" RebootPrompt="no" TerminateProcess="1" Timeout="8" />
     <SetProperty Id="WixQuietExecCmdLine" Action="SetCloseApp" Before="CloseApp" Sequence="execute" Value="powershell.exe -NoProfile -NonInteractive -Command &quot;Start-Transcript -Path ($env:TEMP + '\dashboard-closeapp.log') -Force | Out-Null; $p = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '[INSTALLFOLDER]*' }); Write-Output ('dossier=[INSTALLFOLDER] processus=' + $p.Count + ' : ' + (($p | ForEach-Object { $_.Name + '#' + $_.ProcessId }) -join ', ')); $p | Where-Object { $_.Name -eq 'electron.exe' } | ForEach-Object { $g = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if ($g -and $g.MainWindowHandle -ne 0) { $null = $g.CloseMainWindow(); $null = $g.WaitForExit(6000) } }; $p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2; Stop-Transcript | Out-Null&quot;" />
     <CustomAction Id="CloseApp" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="immediate" Return="ignore" />
     <!-- Start-Process detache le nettoyage (ShellExecute, sans heritage des tubes de QuietExec) : sinon l'action attendrait la fin de la suppression du dossier -->
