@@ -1159,7 +1159,7 @@ esac
 
 ```
 
-<!-- FILE: packaging/windows/README.md sha256=0d5a95ebb26fba0f53de7fd3111705400be5e561d48758e9c46da5e0a570d1a6 -->
+<!-- FILE: packaging/windows/README.md sha256=2390cc8edcdc10846e84a4c0b392e6ae1a91deceb8cc01e8e808df6862eb6111 -->
 ````markdown
 # MSI Windows du Dashboard
 
@@ -1171,7 +1171,7 @@ Construit par la CI GitHub (WiX) et **testé sous Windows 11 x64** (installation
 |---|---|
 | Système | Windows 11 Professionnel, version **26H2**, build **26300.10251**, français (fr-FR), x64 |
 | Image d'origine | `Win11_26H2_Pro_fr-fr_x64.iso` |
-| Machine | machine virtuelle QEMU/KVM (q35, UEFI Secure Boot, TPM 2.0 émulé `swtpm`), 6 vCPU, 8 Go de RAM, disque NVMe virtuel, réseau en mode utilisateur (NAT), carte graphique VGA émulée (pas de GPU : le LLM local tourne sur le processeur) |
+| Machine | machine virtuelle (UEFI Secure Boot, TPM 2.0 émulé), 6 vCPU, 8 Go de RAM, disque NVMe virtuel, réseau en mode utilisateur (NAT), carte graphique VGA émulée (pas de GPU : le LLM local tourne sur le processeur) |
 | Compte | utilisateur standard (installation par utilisateur, sans droits d'administrateur) |
 | MSI essayés | de 0.2.7 à 0.3.9 (installation, premier lancement, mise à jour, pastilles des MCP, coffre) ; le 0.4.0 (réglage Réseau) est monté pour validation |
 | Non couvert | Windows 10, autres versions de Windows 11, accélération Vulkan sous Windows, proxy d'entreprise réel |

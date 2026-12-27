@@ -106,8 +106,8 @@
  },
  "packaging/windows/README.md": {
   "zone": "01-racine-et-packaging",
-  "bytes": 4552,
-  "sha256": "0d5a95ebb26fba0f53de7fd3111705400be5e561d48758e9c46da5e0a570d1a6"
+  "bytes": 4530,
+  "sha256": "2390cc8edcdc10846e84a4c0b392e6ae1a91deceb8cc01e8e808df6862eb6111"
  },
  "packaging/windows/build-msi.ps1": {
   "zone": "01-racine-et-packaging",
