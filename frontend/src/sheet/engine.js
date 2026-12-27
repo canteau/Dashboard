@@ -1,6 +1,7 @@
 // Moteur du tableur : adresses, formules (analyse + évaluation paresseuse), formats, CSV.
 // Aucune dépendance. Les formules acceptent les noms anglais ET français (SOMME, SI, RECHERCHEV…) et « , » ou « ; » comme séparateur.
 
+import { buildExtra, EXTRA_FR } from "./fn_extra.js";
 export const colName = (n) => { let s = ""; n += 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 export const colIndex = (s) => { let n = 0; for (const ch of s.toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
 export const addr = (r, c) => colName(c) + (r + 1);
@@ -35,6 +36,7 @@ const FR = {
   HEURE: "HOUR", SECONDE: "SECOND", TEMPS: "TIME", DATEVAL: "DATEVALUE", "MOIS.DECALER": "EDATE", "FIN.MOIS": "EOMONTH", JOURS: "DAYS", "NB.JOURS.OUVRES": "NETWORKDAYS", "SERIE.JOUR.OUVRE": "WORKDAY", FILTRE: "FILTER",
   LIGNES: "ROWS", DECALER: "OFFSET", ADRESSE: "ADDRESS", "RANG.EGAL": "RANK.EQ", "RANG.MOYEN": "RANK.AVG", "TRIER.PAR": "SORTBY", COLONNES: "COLUMNS", VPM: "PMT", VC: "FV", VA: "PV", VAN: "NPV",
 };
+export const FR_NAMES = FR;
 const SHEET = "(?:'(?:[^']|'')+'|[A-Za-z_\\u00C0-\\u024F][\\w.\\u00C0-\\u024F]*)!";
 const REF = "\\$?[A-Za-z]{1,3}\\$?\\d+";
 const TOKENS = [
@@ -374,6 +376,11 @@ const FN = {
   SORTBY: (a) => { const r = a[0]; if (!(r instanceof Rng)) return r; const keys = []; for (let i = 1; i < a.length; i += 2) { if (!(a[i] instanceof Rng) || a[i].h !== r.h) return E.val; keys.push([a[i].flat(), a[i + 1] === undefined || num(cell0(a[i + 1])) !== -1 ? 1 : -1]); }
     return new Rng(r.rows.map((row, i) => ({ row, i })).sort((x, y) => { for (const [v, d] of keys) { const c = cmp(v[x.i], v[y.i]) * d; if (c) return c; } return 0; }).map((o) => o.row)); },
 };
+{ // fonctions ajoutées (fn_extra.js) : seules les clés absentes sont ajoutées
+  const X = buildExtra({ E, Rng, isErr, num, str, truthy, numbers, flatVals, criterion, scalar, toSerial, fromSerial, cmp, FN });
+  for (const k of Object.keys(X)) if (!FN[k]) FN[k] = X[k];
+  Object.assign(FR, EXTRA_FR);
+}
 // ---------- fonctions supplémentaires (statistiques, dates, logique, texte, finance, tableaux dynamiques) ----------
 class Lam { constructor(params, body, ctx) { this.params = params; this.body = body; this.ctx = ctx; } }
 const CALC = new XErr("#CALC!");
@@ -515,7 +522,7 @@ for (const k of ["XLOOKUP", "VLOOKUP", "HLOOKUP", "MATCH"]) { // recherche d'une
   const f = FN[k];
   FN[k] = (a, ctx) => { const key = a[0]; if (!isMulti(key)) return f(a, ctx); return new Rng(key.rows.map((row) => row.map((v) => f([v, ...a.slice(1)], ctx)))); };
 }
-export const FUNCTIONS = Object.keys(FN).filter((k) => FN[k] || ["ISERROR", "IFERROR", "IF"].includes(k)).concat(["LET", "LAMBDA", "MAP", "OFFSET", "INDIRECT", "ANCHORARRAY"]).sort();
+export const FUNCTIONS = Object.keys(FN).filter((k) => FN[k] || ["ISERROR", "IFERROR", "IF"].includes(k)).concat(["LET", "LAMBDA", "MAP", "REDUCE", "SCAN", "BYROW", "BYCOL", "MAKEARRAY", "OFFSET", "INDIRECT", "ANCHORARRAY"]).sort();
 
 // ---------- évaluateur ----------
 // wb = { sheets: [{name, cells: {A1: {v, s}}}] } ; renvoie { value(si, r, c), range(...) } avec mémo et détection de cycle.
@@ -528,7 +535,7 @@ export function makeEvaluator(wb) {
     if (!x) { try { x = { ast: parse(raw.slice(1).replace(/(?:_xl(?:fn|ws|pm)\.)+/g, "")) }; } catch { x = { err: E.name }; } compiled.set(raw, x); }
     return x;
   }
-  const DYN = /(?:FILTER|SEQUENCE|SORT|UNIQUE|TRANSPOSE|MAP|LET|TEXTSPLIT)\s*\(/i;
+  const DYN = /(?:FILTER|SEQUENCE|SORT|UNIQUE|TRANSPOSE|MAP|LET|TEXTSPLIT|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY|TAKE|DROP|VSTACK|HSTACK|CHOOSECOLS|CHOOSEROWS|TOCOL|TOROW|WRAPROWS|WRAPCOLS|EXPAND|RANDARRAY|FREQUENCY|MODE\.MULT|LINEST|LOGEST|TREND|GROWTH|MMULT|MINVERSE|MUNIT|REGEXEXTRACT|SORTBY|XLOOKUP)\s*\(/i;
   const fullMemo = new Map(); let boxes = []; let boxesReady = false, building = false, oldBoxes = null;
   // Évalue une cellule-formule ; le résultat peut être une matrice (déversement).
   function full(si, r, c) {
@@ -643,6 +650,22 @@ export function makeEvaluator(wb) {
           const arrs = n.args.slice(0, -1).map((x) => { const v = evalNode(x, ctx); return v instanceof Rng ? v : new Rng([[v]]); });
           const h = Math.max(...arrs.map((x) => x.h)), w = Math.max(...arrs.map((x) => x.w));
           return new Rng(Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => { const v = evalNode(lam.body, { ...lam.ctx, vars: { ...lam.ctx.vars, ...Object.fromEntries(lam.params.map((p, k) => [p, arrs[k]?.rows[arrs[k].h === 1 ? 0 : r]?.[arrs[k].w === 1 ? 0 : c]])) } }); return scalarOf(v); })));
+        }
+        if (["REDUCE", "SCAN", "BYROW", "BYCOL", "MAKEARRAY"].includes(n.name)) {
+          const lam = evalNode(n.args[n.args.length - 1], ctx); if (!(lam instanceof Lam)) return E.val;
+          const call = (...vals) => scalarOf(evalNode(lam.body, { ...lam.ctx, vars: { ...lam.ctx.vars, ...Object.fromEntries(lam.params.map((p, k) => [p, vals[k]])) } }));
+          if (n.name === "MAKEARRAY") { const R = num(scalarOf(evalNode(n.args[0], ctx))), C = num(scalarOf(evalNode(n.args[1], ctx))); if (isErr(R) || isErr(C) || R < 1 || C < 1 || R * C > 1e6) return E.val; return new Rng(Array.from({ length: R }, (_, r) => Array.from({ length: C }, (_, c) => call(r + 1, c + 1)))); }
+          if (n.name === "REDUCE" || n.name === "SCAN") {
+            const hasInit = n.args.length === 3; const src = evalNode(n.args[hasInit ? 1 : 0], ctx); const items = src instanceof Rng ? src.flat() : [src];
+            let acc = hasInit ? scalarOf(evalNode(n.args[0], ctx)) : items[0]; const out = []; const start = hasInit ? 0 : 1;
+            if (!hasInit) out.push(acc);
+            for (let i = start; i < items.length; i++) { acc = call(acc, items[i]); out.push(acc); }
+            if (n.name === "REDUCE") return acc;
+            return new Rng(src instanceof Rng && src.h > 1 && src.w === 1 ? out.map((x) => [x]) : [out]);
+          }
+          const src = evalNode(n.args[0], ctx); const m = src instanceof Rng ? src : new Rng([[src]]);
+          if (n.name === "BYROW") return new Rng(m.rows.map((row) => [call(new Rng([row]))]));
+          return new Rng([Array.from({ length: m.w }, (_, c) => call(new Rng(m.rows.map((row) => [row[c]]))))]);
         }
         if (n.name === "OFFSET") { // OFFSET(réf; lignes; colonnes; [hauteur]; [largeur])
           const b = n.args[0]?.t === "ref" ? n.args[0].ref : null; if (!b) return E.ref; const si = sheetIdx(b.sheet, ctx.si); if (si < 0) return E.ref;

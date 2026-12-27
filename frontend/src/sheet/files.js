@@ -1,7 +1,15 @@
 // Import / export de classeurs : XLSX (Excel), ODS (LibreOffice), CSV/TSV, JSON. fflate (déjà livré) pour le zip.
-import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
+import { unzipSync as rawUnzip, zipSync, strToU8, strFromU8 } from "fflate";
 import { addr, colName, colIndex, parseAddr, makeEvaluator, parseCsv, toCsv, toExcelFormula, shiftFormula, emptySheet, isErr, parseDateText, toSerial, usedBounds } from "./engine.js";
 
+import { LIMITS } from "./memory.js";
+import { parseXls } from "./xls.js";
+
+// Décompression bornée : une archive piégée (quelques Ko qui s'étendent en Go) ferait planter la fenêtre.
+function unzipSync(bytes) {
+  let total = 0;
+  return rawUnzip(bytes, { filter: (f) => { total += f.originalSize; if (total > LIMITS.unzipBytes) throw new Error("fichier trop volumineux une fois décompressé"); return true; } });
+}
 const LIMIT_ROWS = 20000, LIMIT_COLS = 200;
 const xml = (s) => new DOMParser().parseFromString(s, "application/xml");
 const kids = (n, name) => [...n.getElementsByTagNameNS("*", name)];
@@ -106,25 +114,53 @@ function sheetImages(files, sheetPath, sheetDoc) {
   return out;
 }
 // Graphiques Excel (xl/charts/chartN.xml) : type, séries (nom, catégories, valeurs = références vivantes), couleurs, ancre.
-const CHART_TYPES = { barChart: "bar", bar3DChart: "bar", lineChart: "line", line3DChart: "line", pieChart: "pie", pie3DChart: "pie", doughnutChart: "doughnut", areaChart: "area", area3DChart: "area", scatterChart: "scatter", radarChart: "line" };
-function parseChart(cx) {
+const CHART_TYPES = { barChart: "bar", bar3DChart: "bar", lineChart: "line", line3DChart: "line", pieChart: "pie", pie3DChart: "pie", doughnutChart: "doughnut", areaChart: "area", area3DChart: "area", scatterChart: "scatter", bubbleChart: "bubble", radarChart: "radar", stockChart: "line", ofPieChart: "pie" };
+const chartTheme = (files) => {
+  const out = {}, f = files["xl/theme/theme1.xml"]; if (!f) return out;
+  for (const n of ["accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "dk1", "dk2", "lt1", "lt2"]) { const m = new RegExp(`<a:${n}>.*?(?:val|lastClr)="([0-9A-Fa-f]{6})"`).exec(text(f)); if (m) out[n] = "#" + m[1]; }
+  out.tx1 = out.dk1; out.bg1 = out.lt1; out.tx2 = out.dk2; out.bg2 = out.lt2; return out;
+};
+// Couleur DrawingML : srgbClr ou schemeClr (thème), avec lumMod/lumOff (luminosité) et alpha.
+function drawColor(n, theme) {
+  const c = n && [...n.children].find((x) => x.localName === "srgbClr" || x.localName === "schemeClr"); if (!c) return null;
+  let hex = c.localName === "srgbClr" ? "#" + c.getAttribute("val") : theme[c.getAttribute("val")]; if (!hex) return null;
+  const m = (nm) => { const e = [...c.children].find((x) => x.localName === nm); return e ? +e.getAttribute("val") / 100000 : null; };
+  const lm = m("lumMod"), lo = m("lumOff"), al = m("alpha");
+  if (lm != null || lo != null) {
+    let r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, sat = 0, l = (mx + mn) / 2;
+    if (mx !== mn) { const d = mx - mn; sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
+    l = Math.min(1, Math.max(0, l * (lm ?? 1) + (lo ?? 0)));
+    const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat, p2 = 2 * l - q, k = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p2 + (q - p2) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p2 + (q - p2) * (2 / 3 - t) * 6 : p2; };
+    const to = (v) => Math.round(v * 255).toString(16).padStart(2, "0");
+    hex = sat === 0 ? "#" + to(l).repeat(3) : "#" + to(k(h + 1 / 3)) + to(k(h)) + to(k(h - 1 / 3));
+  }
+  return { hex, alpha: al };
+}
+function parseChart(cx, theme = {}) {
   const d = xml(text(cx)), pa = kids(d, "plotArea")[0]; if (!pa) return null;
-  const el = [...pa.children].find((x) => CHART_TYPES[x.localName]); if (!el) return null;
+  const els = [...pa.children].filter((x) => CHART_TYPES[x.localName]); if (!els.length) return null;
+  const el = els.find((x) => CHART_TYPES[x.localName] === "bar") || els[0]; // graphique combiné : les colonnes sont au fond, le reste se superpose en lignes
   const child = (n, nm) => [...n.children].find((x) => x.localName === nm);
   const f = (n) => kids(n, "f")[0]?.textContent || "";
-  const clr = (n) => { const sp = n && child(n, "spPr"), c = sp && kids(sp, "srgbClr")[0]; return c ? "#" + c.getAttribute("val") : null; };
+  const fillOf = (n) => { const sp = n && child(n, "spPr"), fl = sp && child(sp, "solidFill"); return fl ? drawColor(fl, theme) : null; };
+  const clr = (n) => fillOf(n)?.hex || null;
   const lit = (n) => { const pts = kids(n, "pt"); return pts.length ? pts.map((p) => kids(p, "v")[0]?.textContent ?? "") : null; };
-  const series = [...el.children].filter((x) => x.localName === "ser").map((s, i) => {
+  const series = els.flatMap((g) => [...g.children].filter((x) => x.localName === "ser").map((s) => ({ s, over: g !== el && ["line", "area", "scatter"].includes(CHART_TYPES[g.localName]) }))).map(({ s, over }, i) => {
     const tx = child(s, "tx"), cat = child(s, "cat") || child(s, "xVal"), val = child(s, "val") || child(s, "yVal");
     const pts = {}; for (const dp of [...s.children].filter((x) => x.localName === "dPt")) { const k = clr(dp); if (k) pts[+kids(dp, "idx")[0]?.getAttribute("val")] = k; }
-    return { name: tx ? (f(tx) || kids(tx, "v")[0]?.textContent || "") : "", nameRef: tx ? f(tx) : "", cat: cat ? f(cat) : "", val: val ? f(val) : "", catLit: cat && !f(cat) ? lit(cat) : null, valLit: val && !f(val) ? lit(val) : null, color: clr(s), pts };
+    return { name: tx ? (f(tx) || kids(tx, "v")[0]?.textContent || "") : "", nameRef: tx ? f(tx) : "", cat: cat ? f(cat) : "", val: val ? f(val) : "", catLit: cat ? lit(cat) : null, valLit: val ? lit(val) : null, kind: over ? "line" : undefined, color: clr(s), alpha: fillOf(s)?.alpha ?? null, line: (() => { const ln = child(s, "spPr") && child(child(s, "spPr"), "ln"), fl = ln && child(ln, "solidFill"); return fl ? drawColor(fl, theme)?.hex : null; })(), size: child(s, "bubbleSize") ? f(child(s, "bubbleSize")) : "", labelSer: !!kids(s, "showSerName").find((x) => x.getAttribute("val") === "1"), labelPos: kids(s, "dLblPos")[0]?.getAttribute("val") || "", pts };
+  });
+  const axes = [...pa.children].filter((x) => x.localName === "valAx" || x.localName === "dateAx" || x.localName === "catAx").map((a) => {
+    const sc = child(a, "scaling"), v = (n, nm) => { const e = n && child(n, nm); return e ? e.getAttribute("val") : null; };
+    return { pos: v(a, "axPos"), del: v(a, "delete") === "1", min: v(sc, "min") != null ? +v(sc, "min") : null, max: v(sc, "max") != null ? +v(sc, "max") : null, rev: v(sc, "orientation") === "maxMin", fmt: child(a, "numFmt")?.getAttribute("formatCode") || "", lblPos: v(a, "tickLblPos") || "nextTo", unit: v(a, "majorUnit") != null ? +v(a, "majorUnit") : null, grid: !!child(a, "majorGridlines") };
   });
   const tt = child(d.documentElement, "chart") && child(child(d.documentElement, "chart"), "title");
   const grouping = child(el, "grouping")?.getAttribute("val") || "clustered", dir = child(el, "barDir")?.getAttribute("val") || "col";
-  return { type: CHART_TYPES[el.localName], dir, grouping, title: tt ? kids(tt, "t").map((x) => x.textContent).join("") : "", series };
+  return { type: CHART_TYPES[el.localName], dir, grouping, title: tt ? kids(tt, "t").map((x) => x.textContent).join("") : "", series, axes, bubbleScale: +(child(el, "bubbleScale")?.getAttribute("val") || 100) };
 }
 function sheetCharts(files, sheetPath, sheetDoc) {
-  const out = [], dr = kids(sheetDoc, "drawing")[0]; if (!dr) return out;
+  const out = [], theme = chartTheme(files), dr = kids(sheetDoc, "drawing")[0]; if (!dr) return out;
   const id = dr.getAttribute("r:id") || dr.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
   const dpath = relsOf(files, sheetPath)[id]; if (!dpath || !files[dpath]) return out;
   const drels = relsOf(files, dpath), dd = xml(text(files[dpath])), num = (n, nm) => +(kids(n, nm)[0]?.textContent || 0);
@@ -133,7 +169,7 @@ function sheetCharts(files, sheetPath, sheetDoc) {
     const ch = kids(a, "chart")[0]; if (!ch) continue;
     const rid = ch.getAttribute("r:id") || ch.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"), mp = drels[rid];
     if (!mp || !files[mp]) continue;
-    let c; try { c = parseChart(files[mp]); } catch { c = null; } if (!c || !c.series.length) continue;
+    let c; try { c = parseChart(files[mp], theme); } catch { c = null; } if (!c || !c.series.length) continue;
     const kidOf = (n) => [...a.children].find((x) => x.localName === n), e = kids(a, "ext")[0];
     out.push({ ...c, from: pos(kidOf("from")), to: pos(kidOf("to")), w: e ? Math.round(+e.getAttribute("cx") / 9525) : 0, h: e ? Math.round(+e.getAttribute("cy") / 9525) : 0 });
   }
@@ -325,9 +361,10 @@ export const exportJson = (wb) => JSON.stringify(wb, null, 2);
 // Lit un fichier choisi par l'utilisateur ; renvoie un classeur {sheets:[…]}.
 export async function importFile(file) {
   const name = file.name.toLowerCase();
+  if (file.size > LIMITS.fileBytes) throw new Error(`fichier trop volumineux (${Math.round(file.size / 1e6)} Mo, maximum ${LIMITS.fileBytes / 1e6} Mo)`);
   if (/\.(xlsx|xlsm|xltx)$/.test(name)) return importXlsx(new Uint8Array(await file.arrayBuffer()));
   if (/\.(ods|ots)$/.test(name)) return importOds(new Uint8Array(await file.arrayBuffer()));
-  if (/\.xls$/.test(name)) throw new Error("ancien format .xls : enregistre-le d'abord en .xlsx (ou .ods) depuis Excel / LibreOffice");
+  if (/\.xl[st]$/.test(name)) return parseXls(new Uint8Array(await file.arrayBuffer()), { nfFromCode, BUILTIN_NF, emptySheet });
   const txt = await file.text();
   if (/\.json$/.test(name)) { const j = JSON.parse(txt); if (!Array.isArray(j.sheets)) throw new Error("JSON : classeur attendu"); return { version: 1, active: 0, ...j }; }
   const rows = parseCsv(txt), sh = emptySheet(file.name.replace(/\.[^.]+$/, "").slice(0, 31) || "Import");

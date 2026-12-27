@@ -51,6 +51,15 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(r["mcp"], "jira")
         self.assertEqual(r["steps"], [{"tool": "jira_search", "error": None}])
 
+    def test_tous_les_mcp_renvoie_donnees_et_images(self):
+        async def fake_run(mcp, request, **kw):
+            self.assertEqual(mcp, "*")
+            return {"answer": "ok", "steps": [], "raw": [{"a": i} for i in range(80)], "images": ["data:image/png;base64,AAAAAAAAAAAAAAAA"]}
+        with mock.patch.object(chat.mcp_chat, "run", fake_run):
+            r = asyncio.run(chat.reply([{"role": "user", "content": "q"}], "*"))
+        self.assertEqual(len(r["raw"]), chat.MAX_ROWS)
+        self.assertEqual(len(r["images"]), 1)
+
 
 class StartupTests(unittest.TestCase):
     def test_la_gateway_s_importe_et_declare_ses_routes(self):

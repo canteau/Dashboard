@@ -146,8 +146,8 @@
  },
  "gateway/chat.py": {
   "zone": "02-gateway",
-  "bytes": 2309,
-  "sha256": "fc0fd42fe276e4f35b44c045c4d007fbe1906e6e97ade708a486302c1f40586c"
+  "bytes": 2610,
+  "sha256": "68448f0cc8c5e210133349669038051cae740bda12639783b3b93933e8301214"
  },
  "gateway/download_model.py": {
   "zone": "02-gateway",
@@ -211,8 +211,8 @@
  },
  "gateway/mcp_chat.py": {
   "zone": "02-gateway",
-  "bytes": 17273,
-  "sha256": "3d7f724356d51b08d4836da66904c75b812b6bd5f0610bff60706df1d6c3cb28"
+  "bytes": 17986,
+  "sha256": "72a826a80939c3f18281d19b745249ac2ee10f1713e1249741fec5209bddd8e5"
  },
  "gateway/mcp_credentials.py": {
   "zone": "02-gateway",
@@ -439,10 +439,15 @@
   "bytes": 14791,
   "sha256": "9c99475a1dab199682ffe56bf7023d81bb084d24bf6cf36f84324cbe7154a2cf"
  },
+ "frontend/src/ChartWizard.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 8185,
+  "sha256": "d8733ac678df4af6e6bc61d5edcabee124b7b1919b1b686b74010ea9bae3f35f"
+ },
  "frontend/src/ChatTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 3454,
-  "sha256": "3c2aa8db461b92f3ca80c14bada995c9d5c7fa4bf08f61a14ddf799b235b6b03"
+  "bytes": 4629,
+  "sha256": "6f4bba7d794e32c68a8977f2b8f635b5136343bd22028af7f5e02514bdbff539"
  },
  "frontend/src/ClockTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -546,8 +551,8 @@
  },
  "frontend/src/SheetTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 43913,
-  "sha256": "c3e468a4d732c4e93b4e5a35d8b4528170059a9e987a5946994d1b86b81d42ba"
+  "bytes": 59039,
+  "sha256": "d9df2975cf7a800e736b89a6e2191eb41d7f296cb3669f39380f9b0790d6cd84"
  },
  "frontend/src/Sidebar.jsx": {
   "zone": "04-frontend-src-code",
@@ -611,8 +616,8 @@
  },
  "frontend/src/XChart.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 9249,
-  "sha256": "a23d23cd71466e618e28231015efc2dacb70df31a708cdb9a2db8ee34a754e9f"
+  "bytes": 18521,
+  "sha256": "25fb0a1f3e0430414e70f13f87300ca9f7d81d8fe996049ad0e8df233e01e903"
  },
  "frontend/src/alertRules.js": {
   "zone": "04-frontend-src-code",
@@ -621,8 +626,8 @@
  },
  "frontend/src/align.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 2906,
-  "sha256": "48c06722c82ec69a4ed52325d64ba13ceaff5f168394bfb8c319247d9292890f"
+  "bytes": 3061,
+  "sha256": "41a03affa881682f20465e75c8e4c1d3e73412aad70af11d3f7844cbd60e9780"
  },
  "frontend/src/api.js": {
   "zone": "04-frontend-src-code",
@@ -646,8 +651,8 @@
  },
  "frontend/src/infoContent.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 76006,
-  "sha256": "65a910fb26395fc4a5c84c7e56e0bc73d78c3bf0ac77f128273e45301ead9400"
+  "bytes": 76182,
+  "sha256": "cd618358d46de2d0578ba0e14ae25ff2c5b29e46346908380e4b55b529cd82ca"
  },
  "frontend/src/landmarks.jsx": {
   "zone": "04-frontend-src-code",
@@ -691,8 +696,8 @@
  },
  "frontend/src/locales/en/g4.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 36552,
-  "sha256": "9abb7ac554087bd0e018cd681673b59259452a42bff0f571268c0b90c9824cf0"
+  "bytes": 42613,
+  "sha256": "1b6262cd5473136a3bf0dc194b3bf36475d15ccccb94f59210af54af5a627233"
  },
  "frontend/src/locales/en/index.js": {
   "zone": "04-frontend-src-code",
@@ -739,15 +744,55 @@
   "bytes": 12586,
   "sha256": "0f714efcf8cba51c1bbc9985a9e8c73ce822274760508c0ceace7afc74e03f02"
  },
+ "frontend/src/sheet/actions.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 10889,
+  "sha256": "4d52095f604f43190d1cae589332c39319edefd14469b3dbe718eca7e9ee1a88"
+ },
+ "frontend/src/sheet/charts.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 5548,
+  "sha256": "88efb4de860966ae1a903ef16dc3b5c8b7d261b0ae5ed9d55e44345e4d97c05e"
+ },
  "frontend/src/sheet/engine.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 65716,
-  "sha256": "01b69035036431f5d095383570fcf493f99a94f3e4e409b28eb6a751df98cd3b"
+  "bytes": 68026,
+  "sha256": "3ded1238a4b184a8adcc2a85a07e935518701be8a6a4631b4d9c0710190c7a4e"
  },
  "frontend/src/sheet/files.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 30287,
-  "sha256": "f118e5947449ca343dd173ec7d487c482166d4d0120ad3c1d7eff469dd5b3a44"
+  "bytes": 34418,
+  "sha256": "cd13fb9d9f1218036abd20060c90c059345d2d7d6dba4096c2ff3dc61bfee5db"
+ },
+ "frontend/src/sheet/fn_extra.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 57141,
+  "sha256": "315a0c2882a371e0e20d98b872d70ab649e4bef31eba76eb0959b68445d520fc"
+ },
+ "frontend/src/sheet/fn_math.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 6545,
+  "sha256": "48557cf5079bd3270557874cf276bd5cf4f89009c6ba9ec16f29121537bd41f1"
+ },
+ "frontend/src/sheet/fnlist.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2204,
+  "sha256": "ce92ef2441ff3f3ca56636260f8ef31c9ea63a91d415723c7f342f0f24f69bc5"
+ },
+ "frontend/src/sheet/memory.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2229,
+  "sha256": "c7a5857930e117967ce19dc1104840de7a94bdd63d7ac92ddf9661c09e4da6c9"
+ },
+ "frontend/src/sheet/xls.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 23481,
+  "sha256": "dfc7b39c3c9d11cf6bf0d6c2f08bed791931ada04203a80d8e6e7c9ae090e082"
+ },
+ "frontend/src/sheet/xlsformula.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 8884,
+  "sha256": "405c52bdc7fad1183b9421242b564f51dd7e13ff156b02095b0e874410eb2157"
  },
  "frontend/src/sleep.js": {
   "zone": "04-frontend-src-code",
@@ -776,8 +821,8 @@
  },
  "frontend/src/style.css": {
   "zone": "05-frontend-src-css",
-  "bytes": 121285,
-  "sha256": "df3a7b1f210d42ba1d957992980713b35f3236e99ecbae43cb3785556f72aeed"
+  "bytes": 126472,
+  "sha256": "d0fe559b58ef9810be93afaa4a8aa3f1564235478e7f1c8d5df5e7b0d9bc03dc"
  },
  "frontend/src/theme-ember.css": {
   "zone": "05-frontend-src-css",

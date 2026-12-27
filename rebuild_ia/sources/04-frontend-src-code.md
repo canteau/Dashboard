@@ -981,12 +981,93 @@ function WeekGrid({ days, now, isToday, live, open, setTip, locale }) {
 
 ```
 
-<!-- FILE: frontend/src/ChatTile.jsx sha256=3c2aa8db461b92f3ca80c14bada995c9d5c7fa4bf08f61a14ddf799b235b6b03 -->
+<!-- FILE: frontend/src/ChartWizard.jsx sha256=d8733ac678df4af6e6bc61d5edcabee124b7b1919b1b686b74010ea9bae3f35f -->
 ```jsx
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useT } from "./i18n.jsx";
+import XChart from "./XChart.jsx";
+import { parseRef } from "./sheet/engine.js";
+import { CHART_KINDS, GROUPINGS, LEGENDS, kindOf, retype, buildSeries, buildChart } from "./sheet/charts.js";
+
+const ICON = { col: "▥", bar: "☰", line: "📈", area: "◿", pie: "◔", doughnut: "◎", scatter: "∴", bubble: "◯", radar: "✱", colline: "▥╱" };
+
+// Assistant de graphique façon LibreOffice : type, données (plage et séries), éléments (titres, légende, axes), aperçu en direct.
+export default function ChartWizard({ initial, range, sheetName, ev, si, onSave, onClose }) {
+  const t = useT();
+  const [ch, setCh] = useState(() => initial || buildChart(range, "col", { sheet: sheetName }));
+  const opts = { byCols: true, firstRow: true, firstCol: true, sheet: sheetName, ...(ch.opts || {}) };
+  const kind = CHART_KINDS.find((k) => k.id === kindOf(ch)) || CHART_KINDS[0];
+  const patch = (p) => setCh((c) => ({ ...c, ...p }));
+  const rebuild = (rg, o) => setCh((c) => { const kid = kindOf(c), s = buildSeries(rg, kid, o); return { ...c, range: rg, opts: o, series: s.map((x, i) => ({ ...x, color: c.series?.[i]?.color })) }; });
+  const setSeries = (i, p) => setCh((c) => ({ ...c, series: c.series.map((s, j) => (j === i ? { ...s, ...p } : s)) }));
+  const rangeOk = !!parseRef(String(ch.range || "").replace(/^=/, ""));
+  const canKind = kind.type === "bar" || kind.type === "line" || kind.type === "area";
+  const num = (v) => (v === "" || v == null ? null : isFinite(+v) ? +v : null);
+  return (
+    <div className="cw" role="dialog" aria-label={t("Assistant graphique")} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+      <button className="win-x" title={t("Fermer")} onClick={onClose}>×</button>
+      <div className="cw-h">{t("Assistant graphique")}</div>
+      <div className="cw-body">
+        <div className="cw-left">
+          <div className="cw-sec">{t("Type de graphique")}</div>
+          <div className="cw-kinds">{CHART_KINDS.map((k) => <button key={k.id} className={`cw-kind${kind.id === k.id ? " on" : ""}`} title={t(k.label)} onClick={() => setCh((c) => retype(c, k.id))}><span>{ICON[k.id]}</span>{t(k.label)}</button>)}</div>
+          {kind.groupings && <label className="cw-row">{t("Variante")}<select value={ch.grouping || "clustered"} onChange={(e) => patch({ grouping: e.target.value })}>{GROUPINGS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</select></label>}
+          {kind.type === "scatter" && <label className="cw-row"><input type="checkbox" checked={ch.lines !== false} onChange={(e) => patch({ lines: e.target.checked })} />{t("Relier les points")}</label>}
+          {kind.type === "bubble" && <label className="cw-row">{t("Taille des bulles")} %<input type="number" min="10" max="300" value={ch.bubbleScale || 100} onChange={(e) => patch({ bubbleScale: Math.max(10, Math.min(300, +e.target.value || 100)) })} /></label>}
+
+          <div className="cw-sec">{t("Plage de données")}</div>
+          <div className="cw-row"><input className={rangeOk ? "" : "bad"} value={ch.range || ""} onChange={(e) => { const v = e.target.value; patch({ range: v }); if (parseRef(v.replace(/^=/, ""))) rebuild(v, opts); }} placeholder="A1:D10" /></div>
+          <label className="cw-row">{t("Séries en")}<select value={opts.byCols ? "c" : "r"} onChange={(e) => rebuild(ch.range, { ...opts, byCols: e.target.value === "c" })}><option value="c">{t("colonnes")}</option><option value="r">{t("lignes")}</option></select></label>
+          <label className="cw-row"><input type="checkbox" checked={opts.firstRow} onChange={(e) => rebuild(ch.range, { ...opts, firstRow: e.target.checked })} />{t("Première ligne comme étiquette")}</label>
+          <label className="cw-row"><input type="checkbox" checked={opts.firstCol} onChange={(e) => rebuild(ch.range, { ...opts, firstCol: e.target.checked })} />{t("Première colonne comme étiquette")}</label>
+
+          <div className="cw-sec">{t("Séries")}</div>
+          <div className="cw-series">{(ch.series || []).map((s, i) => (
+            <div key={i} className="cw-s">
+              <input type="color" value={/^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : ["#3a5d9c", "#4b913b", "#c04e4e", "#7860b4", "#e68422", "#846648", "#2a9d8f", "#b5179e"][i % 8]} onChange={(e) => setSeries(i, { color: e.target.value })} title={t("Couleur")} />
+              <input value={s.nameRef || s.name || ""} placeholder={t("Nom ou cellule")} title={t("Nom (texte ou cellule, ex. B1)")} onChange={(e) => { const v = e.target.value; setSeries(i, parseRef(v) ? { nameRef: v, name: s.name } : { nameRef: "", name: v }); }} />
+              <input value={s.val || ""} placeholder={kind.type === "scatter" || kind.type === "bubble" ? t("Valeurs Y") : t("Valeurs")} onChange={(e) => setSeries(i, { val: e.target.value })} />
+              <input value={s.cat || ""} placeholder={kind.type === "scatter" || kind.type === "bubble" ? t("Valeurs X") : t("Catégories")} onChange={(e) => setSeries(i, { cat: e.target.value })} />
+              {kind.type === "bubble" && <input value={s.size || ""} placeholder={t("Tailles")} onChange={(e) => setSeries(i, { size: e.target.value })} />}
+              {kind.type === "bar" && <select value={s.kind || "bar"} onChange={(e) => setSeries(i, { kind: e.target.value === "line" ? "line" : undefined })} title={t("Représentation")}><option value="bar">{t("Colonne")}</option><option value="line">{t("Ligne")}</option></select>}
+              <button className="sh-b" title={t("Retirer la série")} onClick={() => setCh((c) => ({ ...c, series: c.series.filter((_, j) => j !== i) }))}>×</button>
+            </div>))}
+            <button className="sh-b" disabled={kind.type === "pie" || kind.type === "doughnut"} onClick={() => setCh((c) => ({ ...c, series: [...(c.series || []), { name: `${t("Série")} ${(c.series || []).length + 1}`, nameRef: "", cat: c.series?.[0]?.cat || "", val: "", size: "" }] }))}>＋ {t("Série")}</button>
+          </div>
+
+          <div className="cw-sec">{t("Éléments du graphique")}</div>
+          <label className="cw-row">{t("Titre")}<input value={ch.title || ""} onChange={(e) => patch({ title: e.target.value })} /></label>
+          {!["pie", "doughnut", "radar"].includes(kind.type) && <>
+            <label className="cw-row">{t("Titre de l'axe X")}<input value={ch.xTitle || ""} onChange={(e) => patch({ xTitle: e.target.value })} /></label>
+            <label className="cw-row">{t("Titre de l'axe Y")}<input value={ch.yTitle || ""} onChange={(e) => patch({ yTitle: e.target.value })} /></label>
+          </>}
+          <label className="cw-row">{t("Légende")}<select value={ch.legend || "bottom"} onChange={(e) => patch({ legend: e.target.value })}>{LEGENDS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</select></label>
+          {kind.type !== "bubble" && <label className="cw-row"><input type="checkbox" checked={!!ch.labels} onChange={(e) => patch({ labels: e.target.checked })} />{t("Afficher les valeurs")}</label>}
+          {!["pie", "doughnut", "radar"].includes(kind.type) && <label className="cw-row"><input type="checkbox" checked={ch.grid !== false} onChange={(e) => patch({ grid: e.target.checked })} />{t("Quadrillage")}</label>}
+          {canKind && <div className="cw-row">{t("Axe Y")}<input type="number" placeholder="min" value={ch.yMin ?? ""} onChange={(e) => patch({ yMin: num(e.target.value) })} /><input type="number" placeholder="max" value={ch.yMax ?? ""} onChange={(e) => patch({ yMax: num(e.target.value) })} /></div>}
+        </div>
+        <div className="cw-prev">
+          <div className="cw-sec">{t("Aperçu")}</div>
+          <div className="cw-canvas"><XChart chart={ch} ev={ev} si={si} w={460} h={340} /></div>
+        </div>
+      </div>
+      <div className="cw-f">
+        <button className="sh-b" onClick={onClose}>{t("Annuler")}</button>
+        <button className="sh-b on" disabled={!ch.series?.length} onClick={() => onSave(ch)}>{initial ? t("Appliquer") : t("Insérer")}</button>
+      </div>
+    </div>
+  );
+}
+
+```
+
+<!-- FILE: frontend/src/ChatTile.jsx sha256=6f4bba7d794e32c68a8977f2b8f635b5136343bd22028af7f5e02514bdbff539 -->
+```jsx
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { chatApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 
+const DataChart = lazy(() => import("./DataChart.jsx"));
 const KEEP = 40; // messages conservés dans la tuile (layout.json)
 
 // Tuile Chat : discussion avec le LLM actif. Un MCP (lecture seule) peut être choisi pour répondre à partir de ses données.
@@ -994,7 +1075,7 @@ const KEEP = 40; // messages conservés dans la tuile (layout.json)
 export default function ChatTile({ chat, onChat }) {
   const { t } = useI18n();
   const messages = chat?.messages || [];
-  const mcp = chat?.mcp || "";
+  const mcp = chat?.mcp ?? "*"; // "*" = tous les MCP accessibles (choisis automatiquement)
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -1013,7 +1094,8 @@ export default function ChatTile({ chat, onChat }) {
     setText(""); setErr(""); setBusy(true);
     try {
       const r = await chatApi.send(next, mcp);
-      if (live.current) onChat({ ...chat, messages: [...next, { role: "assistant", content: r.answer || t("(réponse vide)"), mcp: r.mcp || undefined }].slice(-KEEP) });
+      if (live.current) onChat({ ...chat, messages: [...next, { role: "assistant", content: r.answer || t("(réponse vide)"), mcp: r.mcp || undefined,
+        tools: [...new Set((r.steps || []).map((x) => x.tool))], raw: r.raw?.length ? r.raw : undefined, images: r.images?.length ? r.images : undefined }].slice(-KEEP) });
     } catch (e) { if (live.current) setErr(e.message || String(e)); }
     finally { if (live.current) setBusy(false); }
   };
@@ -1023,6 +1105,7 @@ export default function ChatTile({ chat, onChat }) {
       <div className="chat-bar">
         <label>{t("Source")}
           <select value={mcp} onChange={(e) => onChat({ ...chat, messages, mcp: e.target.value })}>
+            <option value="*">{t("Tous les MCP accessibles (auto)")}</option>
             <option value="">{t("LLM seul")}</option>
             {mcps.map((m) => <option key={m} value={m}>{t("MCP (lecture seule) :")} {m}</option>)}
           </select>
@@ -1030,11 +1113,22 @@ export default function ChatTile({ chat, onChat }) {
         <button type="button" disabled={!messages.length || busy} onClick={() => { setErr(""); onChat({ ...chat, messages: [] }); }}>{t("Nouvelle conversation")}</button>
       </div>
       <div className="chat-log">
-        {!messages.length && <p className="muted">{t("Pose une question. Avec un MCP choisi, la réponse vient de ses données (lecture seule).")}</p>}
+        {!messages.length && <p className="muted">{t("Pose une question. Avec les MCP, la réponse vient de leurs données (lecture seule) et s'affiche avec tableau, graphique et images.")}</p>}
         {messages.map((m, i) => (
           <div key={i} className={`chat-msg ${m.role}`}>
-            <span className="chat-who">{m.role === "user" ? t("Moi") : `${t("LLM")}${m.mcp ? ` · ${m.mcp}` : ""}`}</span>
+            <span className="chat-who">{m.role === "user" ? t("Moi") : `${t("LLM")}${m.mcp ? ` · ${m.mcp === "*" ? t("MCP (auto)") : m.mcp}` : ""}`}</span>
             <div className="chat-txt">{m.content}</div>
+            {m.images?.map((src, k) => <img key={k} className="chat-img" src={src} alt="" />)}
+            {m.raw?.length > 0 && (
+              <details className="chat-data">
+                <summary>{t("Données lues ({n} lignes) : tableau et graphique", { n: m.raw.length })}</summary>
+                <Suspense fallback={null}>
+                  <DataChart data={{ raw: m.raw, fromRaw: true }} config={m.chart}
+                    onConfig={(c) => onChat({ ...chat, messages: messages.map((x, j) => (j === i ? { ...x, chart: c } : x)) })} />
+                </Suspense>
+              </details>
+            )}
+            {m.tools?.length > 0 && <small className="muted">{t("Outils utilisés")} : {m.tools.join(", ")}</small>}
           </div>
         ))}
         {busy && <div className="chat-msg" aria-label={t("Le modèle réfléchit…")} title={t("Le modèle réfléchit…")}><span className="chat-dots"><i /><i /><i /></span></div>}
@@ -3800,18 +3894,23 @@ export default function SecretTile({ secretId, onClose }) {
 
 ```
 
-<!-- FILE: frontend/src/SheetTile.jsx sha256=c3e468a4d732c4e93b4e5a35d8b4528170059a9e987a5946994d1b86b81d42ba -->
+<!-- FILE: frontend/src/SheetTile.jsx sha256=d9df2975cf7a800e736b89a6e2191eb41d7f296cb3669f39380f9b0790d6cd84 -->
 ```jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { API, excelApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 import DataChart from "./DataChart.jsx";
 import XChart from "./XChart.jsx";
+import ChartWizard from "./ChartWizard.jsx";
+import { fnList, FN_CATEGORIES } from "./sheet/fnlist.js";
 import { Soft } from "./Boundary.jsx";
 import {
   addr, colName, parseAddr, makeEvaluator, setTextLocale, display, emptySheet, emptyWorkbook, usedBounds, currentRegion, shiftFormula, adjustFormula,
-  renameSheetInFormula, isErr, NUMBER_FORMATS, FUNCTIONS, MAX_ROWS, MAX_COLS, parseLiteral, parseCsv, toCsv,
+  renameSheetInFormula, isErr, colIndex, NUMBER_FORMATS, FUNCTIONS, MAX_ROWS, MAX_COLS, parseLiteral, parseCsv, toCsv,
 } from "./sheet/engine.js";
+import { run as runAction, setHidden, autoWidth } from "./sheet/actions.js";
+import { LIMITS, countCells, undoDepth, capCells, level } from "./sheet/memory.js";
 import { importFile, exportXlsxBytes, exportCsv, exportJson } from "./sheet/files.js";
 
 // Tableur : formules (≈ 90 fonctions, noms français ou anglais), formats, graphiques (DataChart), import / export Excel, LibreOffice, CSV.
@@ -3832,7 +3931,11 @@ export default function SheetTile({ sheetId }) {
   const [view, setView] = useState({ top: 0, left: 0, w: 600, h: 300 });
   const [msg, setMsg] = useState("");
   const [showCharts, setShowCharts] = useState(false);
-  const [menu, setMenu] = useState(null); // "export" | "fn"
+  const [wizard, setWizard] = useState(null); // {idx|null, initial|null, range}
+  const [chDrag, setChDrag] = useState(null); // déplacement / redimensionnement d'un graphique {i, left, top, w, h}
+  const [fnq, setFnq] = useState({ q: "", cat: "Toutes" });
+  const [menu, setMenu] = useState(null); // "export" | "fn" | "tools"
+  const [ctxMenu, setCtxMenu] = useState(null); // { x, y, kind: "cell" | "row" | "col" }
   const undo = useRef([]), redo = useRef([]), clip = useRef(null), gridRef = useRef(null), fileRef = useRef(null), dirty = useRef(false), wbRef = useRef(null), editRef = useRef(null);
 
   // Chargement : on ne sauvegarde jamais avant d'avoir lu (sinon on écraserait le classeur).
@@ -3865,7 +3968,7 @@ export default function SheetTile({ sheetId }) {
     const i = Math.min(cur.active || 0, cur.sheets.length - 1);
     next.sheets[i] = { ...cur.sheets[i], cells: { ...cur.sheets[i].cells } };
     const r = fn(next, next.sheets[i], i); if (r === false) return;
-    undo.current.push(cur); if (undo.current.length > 60) undo.current.shift(); redo.current = [];
+    undo.current.push(cur); const keep = undoDepth(Object.keys(cur.sheets[i].cells).length); while (undo.current.length > keep) undo.current.shift(); redo.current = [];
     dirty.current = true; setWb(next);
     void opts;
   }, []);
@@ -3989,6 +4092,43 @@ export default function SheetTile({ sheetId }) {
     sorted.forEach((src, i) => { for (let c = reg.c1; c <= reg.c2; c++) { const cell = old[rows.indexOf(src)][c], k = addr(rows[i], c); if (cell) s.cells[k] = cell; else delete s.cells[k]; } });
   });
 
+  // ---- actions sur la sélection (menu Outils, clic droit) ----
+  const act = (id, a1, a2) => commit((_, s) => runAction(id, s, sel, { val: (r, c) => ev.value(si, r, c), arg: a1, arg2: a2, parseLiteral, shiftFormula, colName, addr }));
+  const ask = (label, def = "") => { const v = window.prompt(t(label), def); return v == null ? null : v; };
+  const doAsk = (id, label, def, label2, def2) => { const a = ask(label, def); if (a == null) return; let b; if (label2) { b = ask(label2, def2); if (b == null) return; } act(id, a, b); };
+  const hideSel = (axis, hide) => commit((_, s) => { const r = axis === "c" ? [sel.c1, sel.c2] : [sel.r1, sel.r2]; setHidden(s, axis, Array.from({ length: r[1] - r[0] + 1 }, (_x, i) => r[0] + i), hide, colName); });
+  const showAll = () => commit((_, s) => { setHidden(s, "c", Object.keys(s.hid?.c || {}).concat(Object.keys(s.colW || {}).filter((k) => s.colW[k] === 1)).map((k) => colIndex(k)), false, colName); setHidden(s, "r", Object.keys(s.hid?.r || {}).concat(Object.keys(s.rowH || {}).filter((k) => s.rowH[k] === 1)).map(Number), false, colName); });
+  const sizeSel = (axis) => { const cur = axis === "c" ? colW(sel.c1) : rowH(sel.r1); const v = parseInt(ask(axis === "c" ? "Largeur de colonne (pixels)" : "Hauteur de ligne (pixels)", String(Math.round(cur))), 10); if (!(v >= 4 && v <= 800)) return; commit((_, s) => { if (axis === "c") { s.colW = { ...(s.colW || {}) }; for (let c = sel.c1; c <= sel.c2; c++) s.colW[colName(c)] = v; } else { s.rowH = { ...(s.rowH || {}) }; for (let r = sel.r1; r <= sel.r2; r++) s.rowH[r] = v; } }); };
+  const autoFit = () => commit((_, s) => { s.colW = { ...(s.colW || {}) }; for (let c = sel.c1; c <= sel.c2; c++) { const tx = []; for (let r = 0; r < nRows; r++) { const o = s.cells[addr(r, c)]; if (!o) continue; const v = ev.value(si, r, c); tx.push(v == null ? "" : isErr(v) ? v.code : display(v, o.s, locale)); } s.colW[colName(c)] = autoWidth(tx); } });
+  const insRowBelow = () => shiftCells("r", sel.r2 + 1, sel.r2 - sel.r1 + 1), insColRight = () => shiftCells("c", sel.c2 + 1, sel.c2 - sel.c1 + 1);
+  const dupRow = () => { const n = sel.r2 - sel.r1 + 1; shiftCells("r", sel.r2 + 1, n); setTimeout(() => commit((_, s) => { for (let i = 0; i < n; i++) for (let c = 0; c < MAX_COLS; c++) { const o = s.cells[addr(sel.r1 + i, c)]; if (o) s.cells[addr(sel.r2 + 1 + i, c)] = { ...o, v: typeof o.v === "string" && o.v[0] === "=" ? shiftFormula(o.v, n, 0) : o.v }; } }), 0); };
+  const TOOLS = [
+    ["Lignes et colonnes", [["Insérer une ligne au-dessus", insRow], ["Insérer une ligne en dessous", insRowBelow], ["Insérer une colonne à gauche", insCol], ["Insérer une colonne à droite", insColRight],
+      ["Supprimer les lignes", delRow], ["Supprimer les colonnes", delCol], ["Dupliquer la ligne", dupRow], ["Masquer les lignes", () => hideSel("r", true)], ["Masquer les colonnes", () => hideSel("c", true)],
+      ["Afficher lignes et colonnes masquées", showAll], ["Largeur de colonne…", () => sizeSel("c")], ["Hauteur de ligne…", () => sizeSel("r")], ["Ajuster la largeur au contenu", autoFit]]],
+    ["Nombres", [["Partie entière (INT)", () => act("int")], ["Tronquer (TRUNC)", () => act("trunc")], ["Arrondir…", () => doAsk("round", "Nombre de décimales", "0")], ["Arrondir au supérieur…", () => doAsk("roundup", "Nombre de décimales", "0")],
+      ["Arrondir à l'inférieur…", () => doAsk("rounddown", "Nombre de décimales", "0")], ["Valeur absolue (ABS)", () => act("abs")], ["Changer le signe", () => act("neg")], ["Multiplier par…", () => doAsk("mul", "Multiplier par", "1")],
+      ["Ajouter…", () => doAsk("add", "Ajouter", "0")], ["Diviser par 100 (%)", () => act("percent")], ["Texte → nombre", () => act("tonum")], ["Nombre → texte", () => act("totext")]]],
+    ["Texte", [["MAJUSCULES", () => act("upper")], ["minuscules", () => act("lower")], ["Initiales en Majuscules", () => act("proper")], ["Supprimer les espaces en trop", () => act("trim")], ["Supprimer les caractères non imprimables", () => act("clean")],
+      ["Retirer les accents", () => act("noaccent")], ["Ajouter un préfixe…", () => doAsk("prefix", "Préfixe")], ["Ajouter un suffixe…", () => doAsk("suffix", "Suffixe")], ["Rechercher / remplacer…", () => doAsk("replace", "Rechercher", "", "Remplacer par", "")],
+      ["Concaténer les colonnes (formule à droite)…", () => doAsk("concat", "Séparateur entre les valeurs", " ")], ["Scinder en colonnes…", () => doAsk("split", "Séparateur", ",")]]],
+    ["Données", [["Trier A→Z", () => sortSel(1)], ["Trier Z→A", () => sortSel(-1)], ["Supprimer les doublons", () => act("dedupe")], ["Supprimer les lignes vides", () => act("rmblank")], ["Transposer", () => act("transpose")],
+      ["Série linéaire (recopie incrémentée)", () => act("series")], ["Formules → valeurs", () => act("tovalue")]]],
+    ["Totaux", [["Somme", () => act("autosum", "SUM")], ["Moyenne", () => act("autosum", "AVERAGE")], ["Nombre", () => act("autosum", "COUNT")], ["Minimum", () => act("autosum", "MIN")], ["Maximum", () => act("autosum", "MAX")], ["Somme par ligne et par colonne", () => act("autosum", "SUM", "rows")]]],
+    ["Effacer", [["Effacer le contenu", () => act("clear")], ["Effacer la mise en forme", () => act("clearfmt")], ["Tout effacer", () => act("clearall")]]],
+  ];
+  const ctxItems = (kind) => (kind === "row" ? ["Insérer une ligne au-dessus", "Insérer une ligne en dessous", "Supprimer les lignes", "Dupliquer la ligne", "Masquer les lignes", "Hauteur de ligne…", "Afficher lignes et colonnes masquées"]
+    : kind === "col" ? ["Insérer une colonne à gauche", "Insérer une colonne à droite", "Supprimer les colonnes", "Masquer les colonnes", "Largeur de colonne…", "Ajuster la largeur au contenu", "Afficher lignes et colonnes masquées", "Trier A→Z", "Trier Z→A"]
+    : ["Insérer une ligne au-dessus", "Insérer une colonne à gauche", "Supprimer les lignes", "Supprimer les colonnes", "Effacer le contenu", "Effacer la mise en forme", "Supprimer les doublons", "Texte → nombre", "Formules → valeurs", "Trier A→Z", "Trier Z→A"]);
+  const toolFn = (label) => TOOLS.flatMap((g) => g[1]).find((x) => x[0] === label)?.[1];
+  const openCtx = (e, kind, r, c) => {
+    e.preventDefault(); e.stopPropagation();
+    const inside = r >= sel.r1 && r <= sel.r2 && c >= sel.c1 && c <= sel.c2 && (kind === "cell" || (kind === "row" ? sel.c1 === 0 && sel.c2 >= usedBounds(sh).cols - 1 : sel.r1 === 0));
+    if (!inside) { if (kind === "row") { setAnchor({ r, c: 0 }); setFocus({ r, c: Math.max(0, usedBounds(sh).cols - 1) }); } else if (kind === "col") { setAnchor({ r: 0, c }); setFocus({ r: Math.max(0, usedBounds(sh).rows - 1), c }); } else { setAnchor({ r, c }); setFocus({ r, c }); } }
+    const box = e.currentTarget.closest(".sheet")?.getBoundingClientRect() || { left: 0, top: 0 };
+    setCtxMenu({ x: Math.max(0, e.clientX - box.left), y: Math.max(0, e.clientY - box.top), kind });
+  };
+
   // ---- feuilles ----
   const setActive = (i) => { setWb((w) => ({ ...w, active: i })); dirty.current = true; setAnchor({ r: 0, c: 0 }); setFocus({ r: 0, c: 0 }); setEdit(null); };
   const addSheet = () => commit((nb) => { let n = nb.sheets.length + 1; while (nb.sheets.some((s) => s.name === `Feuille ${n}`)) n++; nb.sheets.push(emptySheet(`Feuille ${n}`)); nb.active = nb.sheets.length - 1; });
@@ -4013,7 +4153,31 @@ export default function SheetTile({ sheetId }) {
   const addChart = () => {
     const reg = sel.r1 === sel.r2 && sel.c1 === sel.c2 ? currentRegion(sh, focus.r, focus.c) : sel;
     const rg = reg ? `${addr(reg.r1, reg.c1)}:${addr(reg.r2, reg.c2)}` : "A1:B10";
-    commit((_, s) => { s.charts = [...(s.charts || []), { id: Date.now().toString(36), range: rg, cfg: {} }]; }); setShowCharts(true);
+    setWizard({ idx: null, initial: null, range: rg, at: reg ? { r: reg.r2 + 2, c: reg.c1 } : { r: focus.r + 1, c: focus.c } });
+  };
+  const saveChart = (ch) => {
+    const w0 = wizard; setWizard(null); if (!w0) return;
+    commit((_, s2) => {
+      const list = [...(s2.xcharts || [])];
+      if (w0.idx != null) list[w0.idx] = { ...list[w0.idx], ...ch };
+      else list.push({ ...ch, id: Date.now().toString(36), from: { c: w0.at.c, r: Math.min(w0.at.r, MAX_ROWS - 1), x: 0, y: 0 }, w: 520, h: 320 });
+      s2.xcharts = list;
+    });
+  };
+  const posAt = (x, y) => { let c = 0; while (c < MAX_COLS && offsets[c + 1] <= x) c++; let r = 0; while (r < nRows && rowOff[r + 1] <= y) r++; return { c, r, x: Math.round(x - offsets[c]), y: Math.round(y - rowOff[r]) }; };
+  const dragChart = (e, i, mode, geo) => {
+    e.preventDefault(); e.stopPropagation();
+    const x0 = e.clientX, y0 = e.clientY; let cur = { i, ...geo };
+    const mv = (ev2) => { const dx = ev2.clientX - x0, dy = ev2.clientY - y0; cur = mode === "move" ? { i, ...geo, left: Math.max(0, geo.left + dx), top: Math.max(0, geo.top + dy) } : { i, ...geo, w: Math.max(120, geo.w + dx), h: Math.max(90, geo.h + dy) }; setChDrag(cur); };
+    const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); setChDrag(null);
+      commit((_, s2) => { const list = [...(s2.xcharts || [])]; if (!list[i]) return; const { to, ...rest } = list[i]; list[i] = { ...rest, from: posAt(cur.left, cur.top), w: Math.round(cur.w), h: Math.round(cur.h) }; s2.xcharts = list; }); };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
+  };
+  const dupChart = (i) => commit((_, s2) => { const c = s2.xcharts[i]; if (c) s2.xcharts = [...s2.xcharts, { ...c, id: Date.now().toString(36), from: { ...c.from, r: Math.min(c.from.r + 2, MAX_ROWS - 1), c: c.from.c }, to: undefined }]; });
+  const insertFn = (en, fr) => {
+    const nm = locale === "fr" ? fr : en; setMenu(null);
+    setEdit((e0) => ({ from: "bar", text: e0 && e0.text.startsWith("=") ? e0.text + nm + "(" : "=" + nm + "(" }));
+    setTimeout(() => document.querySelector(".sheet .sh-formula")?.focus(), 0);
   };
   const patchChart = (id, p) => commit((_, s) => { s.charts = s.charts.map((x) => (x.id === id ? { ...x, ...p } : x)); });
 
@@ -4048,13 +4212,28 @@ export default function SheetTile({ sheetId }) {
     d.close();
     setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 4000); }, 400);
   };
+  // Surveillance mémoire : taille du classeur + tas JS de la fenêtre (Chromium) ; avertit quand le seuil est franchi.
+  const count = useMemo(() => countCells(wb), [wb]);
+  const [heap, setHeap] = useState(null);
+  useEffect(() => {
+    const read = () => { const m = performance.memory; setHeap(m ? { used: m.usedJSHeapSize, limit: m.jsHeapSizeLimit } : null); };
+    read(); const id = setInterval(read, 5000); return () => clearInterval(id);
+  }, []);
+  const lvl = level(count, heap), lvlSeen = useRef("ok");
   const note = (m) => { setMsg(m); setTimeout(() => setMsg(""), 4000); };
+  useEffect(() => {
+    if (lvl !== "ok" && lvlSeen.current !== lvl) note(lvl === "crit" ? t("Mémoire critique : risque de plantage, allège le classeur") : t("Mémoire élevée : classeur volumineux"));
+    lvlSeen.current = lvl;
+  }, [lvl]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = !wb || wb.sheets.every((s) => !Object.keys(s.cells).length);
   const doImport = async (file) => {
     if (!file) return;
     try {
       if (!empty && !window.confirm(t("Remplacer le classeur actuel par « {name} » ? (annulable avec Ctrl+Z)", { name: file.name }))) return;
+      if (file.size > LIMITS.fileWarnBytes && !window.confirm(t("« {name} » est volumineux ({mb} Mo) : l'ouverture peut ralentir le Dashboard. Continuer ?", { name: file.name, mb: Math.round(file.size / 1e6) }))) return;
       const nb = await importFile(file); nb.fileName = file.name;
+      const cap = capCells(nb);
+      if (cap.dropped) window.alert(t("Classeur trop grand : {n} cellules au-delà de la limite de {max} n'ont pas été chargées pour protéger la mémoire.", { n: cap.dropped, max: LIMITS.cells }));
       nb.sheets = nb.sheets.map((s) => ({ ...emptySheet(s.name), ...s })); if (!nb.sheets.length) throw new Error(t("classeur vide"));
       undo.current.push(wbRef.current); redo.current = []; dirty.current = true; setWb({ ...nb, active: 0 }); setAnchor({ r: 0, c: 0 }); setFocus({ r: 0, c: 0 });
       note(t("Importé : {n} feuille(s)", { n: nb.sheets.length }));
@@ -4158,7 +4337,7 @@ export default function SheetTile({ sheetId }) {
       const R = x.rects.find((q) => r >= q.r1 && r <= q.r2 && c >= q.c1 && c <= q.c2); if (!R) continue;
       const top = x.rects.reduce((m, q) => ({ r: Math.min(m.r, q.r1), c: Math.min(m.c, q.c1) }), { r: 1e9, c: 1e9 });
       let ok = false;
-      if (x.type === "cellIs") { const w = ev.evalExpr(si, shiftFormula("=" + (x.f[0] || "0"), r - top.r, c - top.c), r, c); const d = typeof v === "number" && typeof w === "number" ? v - w : String(v ?? "").localeCompare(String(w ?? "")); ok = { equal: d === 0, notEqual: d !== 0, greaterThan: d > 0, lessThan: d < 0, greaterThanOrEqual: d >= 0, lessThanOrEqual: d <= 0 }[x.op] ?? false; }
+      if (x.type === "cellIs") { const w = ev.evalExpr(si, shiftFormula("=" + (x.f[0] || "0"), r - top.r, c - top.c), r, c); const d = typeof v === "number" && typeof w === "number" ? v - w : String(v ?? "").localeCompare(String(w ?? "")); if (x.op === "between" || x.op === "notBetween") { const w2 = ev.evalExpr(si, shiftFormula("=" + (x.f[1] || "0"), r - top.r, c - top.c), r, c); const inb = v >= w && v <= w2; ok = x.op === "between" ? inb : !inb; } else ok = { equal: d === 0, notEqual: d !== 0, greaterThan: d > 0, lessThan: d < 0, greaterThanOrEqual: d >= 0, lessThanOrEqual: d <= 0 }[x.op] ?? false; }
       else if (x.f[0]) { const w = ev.evalExpr(si, shiftFormula("=" + x.f[0], r - top.r, c - top.c), r, c); ok = w === true || (typeof w === "number" && w !== 0); if (x.type === "containsBlanks") ok = ok || (v == null || v === ""); }
       else ok = x.type === "containsBlanks" ? v == null || v === "" : v != null && v !== "";
       if (ok) out = { ...x.dxf, ...out };
@@ -4177,7 +4356,7 @@ export default function SheetTile({ sheetId }) {
     const inSel = r >= sel.r1 && r <= sel.r2 && c >= sel.c1 && c <= sel.c2, act = focus.r === r && focus.c === c;
     const w = M ? offsets[M.c2 + 1] - offsets[c] : colW(c), h = M ? rowOff[M.r2 + 1] - rowOff[r] : rowH(r);
     const base = { top: rowOff[r], left: offsets[c], width: w, height: h };
-    if (!cell && !inSel && !editing && !M && !cfRules.length) return <div key={k} className="sh-c" style={{ ...base, lineHeight: `${h - 1}px` }} onPointerDown={(e) => cellDown(e, r, c)} onPointerEnter={() => cellEnter(r, c)} />;
+    if (!cell && !inSel && !editing && !M && !cfRules.length) return <div key={k} className="sh-c" style={{ ...base, lineHeight: `${h - 1}px` }} onContextMenu={(e) => openCtx(e, "cell", r, c)} onPointerDown={(e) => cellDown(e, r, c)} onPointerEnter={() => cellEnter(r, c)} />;
     const v = cell || ev.hasSpill(si, r, c) ? ev.value(si, r, c) : null, s = { ...cell?.s, ...cfStyle(r, c, v) };
     const isNum = typeof v === "number", al = s.al === "l" ? "left" : s.al === "c" ? "center" : s.al === "r" ? "right" : isNum || isErr(v) ? "right" : "left";
     const bd = s.bd || {}, line = (x) => (x ? `1px solid ${x}` : undefined);
@@ -4191,10 +4370,10 @@ export default function SheetTile({ sheetId }) {
     }
     return (
       <div key={k} className={`sh-c${inSel ? " sel" : ""}${act ? " act" : ""}${isErr(v) ? " err" : ""}${s.w ? " wrap" : ""}${spill ? " spill" : ""}`}
-        style={{ ...base, lineHeight: s.w ? undefined : `${h - 1}px`, alignItems: s.va === "m" ? "center" : s.va === "t" ? "flex-start" : undefined, justifyContent: al === "center" ? "center" : al === "right" ? "flex-end" : undefined, textAlign: al,
+        style={{ ...base, lineHeight: s.w ? undefined : `${h - 1}px`, alignItems: s.va === "m" ? "safe center" : s.va === "t" ? "flex-start" : undefined, justifyContent: al === "center" ? "center" : al === "right" ? "flex-end" : undefined, textAlign: al,
           fontWeight: s.b ? 700 : undefined, fontStyle: s.i ? "italic" : undefined, fontSize: s.sz || undefined, background: s.bg || undefined, color: s.fg || undefined,
           borderTop: line(bd.t), borderRight: line(bd.r), borderBottom: line(bd.b), borderLeft: line(bd.l) }}
-        onPointerDown={(e) => cellDown(e, r, c)} onPointerEnter={() => cellEnter(r, c)} onDoubleClick={() => startEdit()}>
+        onPointerDown={(e) => cellDown(e, r, c)} onPointerEnter={() => cellEnter(r, c)} onDoubleClick={() => startEdit()} onContextMenu={(e) => openCtx(e, "cell", r, c)}>
         {editing ? <input className="sh-in" autoFocus value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} onKeyDown={onEditKey} onBlur={() => { if (!formulaMode) finishEdit(true); }} />
           : <span className="sh-t" style={spill ? { maxWidth: spill } : undefined}>{v == null ? "" : display(v, s, locale)}</span>}
         {opts && <select className="sh-dv" value="" title={t("Liste de choix")} onPointerDown={(e) => e.stopPropagation()} onChange={(e) => { const x = e.target.value; commit((_, sh2) => { setRaw(sh2, r, c, x); }); }}>
@@ -4211,9 +4390,21 @@ export default function SheetTile({ sheetId }) {
   });
   const xcharts = (sh.xcharts || []).map((xc, i) => {
     if (!xc.from) return null;
-    const left = offsets[xc.from.c] + xc.from.x, top = rowOff[Math.min(xc.from.r, nRows)] + xc.from.y;
-    const w = xc.to ? offsets[xc.to.c] + xc.to.x - left : xc.w, h = xc.to ? rowOff[Math.min(xc.to.r, nRows)] + xc.to.y - top : xc.h;
-    return w > 60 && h > 50 ? <div key={`xc${i}`} className="sh-xchart" style={{ left, top, width: w, height: h }}><Soft label={t("Graphique")}><XChart chart={xc} ev={ev} si={si} w={w} h={h} /></Soft></div> : null;
+    let left = offsets[xc.from.c] + xc.from.x, top = rowOff[Math.min(xc.from.r, nRows)] + xc.from.y;
+    let w = xc.to ? offsets[xc.to.c] + xc.to.x - left : xc.w, h = xc.to ? rowOff[Math.min(xc.to.r, nRows)] + xc.to.y - top : xc.h;
+    if (chDrag && chDrag.i === i) ({ left, top, w, h } = chDrag);
+    const geo = { left, top, w, h };
+    return w > 60 && h > 50 ? (
+      <div key={`xc${xc.id || i}`} className="sh-xchart" style={{ left, top, width: w, height: h }} onPointerDown={(e) => e.stopPropagation()}>
+        <Soft label={t("Graphique")}><XChart chart={xc} ev={ev} si={si} w={w} h={h} /></Soft>
+        <div className="sh-xc-bar">
+          <span className="sh-xc-grip" title={t("Déplacer le graphique")} onPointerDown={(e) => dragChart(e, i, "move", geo)}>✥</span>
+          <button title={t("Modifier le graphique")} onClick={() => setWizard({ idx: i, initial: xc, range: xc.range || "" })}>✎</button>
+          <button title={t("Dupliquer le graphique")} onClick={() => dupChart(i)}>⧉</button>
+          <button title={t("Supprimer le graphique")} onClick={() => commit((_, s2) => { s2.xcharts = s2.xcharts.filter((_x, j) => j !== i); })}>×</button>
+        </div>
+        <span className="sh-xc-size" title={t("Redimensionner")} onPointerDown={(e) => dragChart(e, i, "size", geo)} />
+      </div>) : null;
   });
   for (const [k, R] of mergeInfo.anchors) if (!seen.has(k) && R.r1 <= r2 && R.r2 >= r1 && R.c1 <= c2 && R.c2 >= c1) cells.push(drawCell(R.r1, R.c1));
   const chartDock = showCharts && (
@@ -4228,7 +4419,8 @@ export default function SheetTile({ sheetId }) {
     </div>);
 
   return (
-    <div className="sheet" onPointerDown={(e) => e.stopPropagation()} onClick={() => menu && setMenu(null)}>
+    <div className="sheet" onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (menu) setMenu(null); if (ctxMenu) setCtxMenu(null); }}>
+      {wizard && createPortal(<ChartWizard initial={wizard.initial} range={wizard.range} sheetName={sh.name} ev={ev} si={si} onSave={saveChart} onClose={() => setWizard(null)} />, document.body)}
       <div className="sh-tools">
         <button className="sh-b" title={t("Annuler (Ctrl+Z)")} onClick={doUndo}>↶</button>
         <button className="sh-b" title={t("Rétablir (Ctrl+Y)")} onClick={doRedo}>↷</button>
@@ -4249,6 +4441,11 @@ export default function SheetTile({ sheetId }) {
         <button className="sh-b" title={t("Supprimer la ligne")} onClick={delRow}>−≡</button>
         <button className="sh-b" title={t("Insérer une colonne")} onClick={insCol}>＋‖</button>
         <button className="sh-b" title={t("Supprimer la colonne")} onClick={delCol}>−‖</button>
+        <span className="sh-menu"><button className={`sh-b${menu === "tools" ? " on" : ""}`} title={t("Outils : lignes, colonnes, nombres, texte, données, totaux")} onClick={(e) => { e.stopPropagation(); setMenu(menu === "tools" ? null : "tools"); }}>🛠 {t("Outils")} ▾</button>
+          {menu === "tools" && <div className="sh-pop sh-actions" onClick={(e) => e.stopPropagation()}>
+            {TOOLS.map(([g, items]) => <div key={g} className="sh-tg"><b>{t(g)}</b>{items.map(([l, f]) => <button key={l} onClick={() => { setMenu(null); f(); }}>{t(l)}</button>)}</div>)}
+          </div>}
+        </span>
         <span className="sh-sep" />
         <button className={`sh-b${showCharts ? " on" : ""}`} title={t("Ajouter un graphique d'après la sélection")} onClick={addChart}>📊 {t("Graphique")}</button>
         <button className={`sh-b${showCharts ? " on" : ""}`} title={t("Afficher / masquer les graphiques")} onClick={() => setShowCharts((v) => !v)}>▤</button>
@@ -4270,26 +4467,32 @@ export default function SheetTile({ sheetId }) {
       </div>
       <div className="sh-bar">
         <input className="sh-name" value={`${colName(focus.c)}${focus.r + 1}`} readOnly title={t("Cellule active")} />
-        <span className="sh-fx" title={`${t("Fonctions")} : ${FUNCTIONS.slice(0, 40).join(", ")}…`}>ƒx</span>
+        <span className="sh-menu"><button className="sh-fx" title={t("Insérer une fonction")} onClick={(e) => { e.stopPropagation(); setMenu(menu === "fn" ? null : "fn"); }}>ƒx</button>
+          {menu === "fn" && <div className="sh-pop sh-fn" onClick={(e) => e.stopPropagation()}>
+            <input autoFocus value={fnq.q} placeholder={t("Rechercher une fonction…")} onChange={(e) => setFnq({ ...fnq, q: e.target.value })} />
+            <select value={fnq.cat} onChange={(e) => setFnq({ ...fnq, cat: e.target.value })}>{FN_CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select>
+            <div className="sh-fn-list">{fnList().filter((f) => (fnq.cat === "Toutes" || f.cat === fnq.cat) && (!fnq.q || f.en.includes(fnq.q.toUpperCase()) || f.fr.toUpperCase().includes(fnq.q.toUpperCase()))).map((f) => <button key={f.en} onClick={() => insertFn(f.en, f.fr)}><b>{locale === "fr" ? f.fr : f.en}</b>{locale === "fr" ? (f.fr !== f.en ? <i>{f.en}</i> : null) : (f.fr !== f.en ? <i>{f.fr}</i> : null)}<em>{t(f.cat)}</em></button>)}</div>
+          </div>}
+        </span>
         <input className="sh-formula" value={barText} placeholder={t("Valeur ou formule, ex. =SOMME(A1:A10)")}
           onFocus={() => { if (!edit) startEdit(undefined, "bar"); }} onChange={(e) => setEdit({ text: e.target.value, from: "bar" })} onKeyDown={onEditKey} onBlur={() => { if (!formulaMode) finishEdit(true); }} />
       </div>
       <div className="sh-body">
         <div className="sh-grid" ref={gridRef} tabIndex={0} onKeyDown={onKey} onCopy={(e) => doCopy(e, false)} onCut={(e) => doCopy(e, true)} onPaste={doPaste}
-          onScroll={(e) => setView((v) => ({ ...v, top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft }))}>
+          onScroll={(e) => { const top = e.currentTarget.scrollTop, left = e.currentTarget.scrollLeft; setView((v) => ({ ...v, top, left })); }}>
           <div className="sh-canvas" style={{ width: HEAD_W + offsets[MAX_COLS] }}>
             <div className="sh-top" style={{ height: ROW_H }}>
               <div className="sh-corner" style={{ width: HEAD_W, height: ROW_H }} onClick={() => { setAnchor({ r: 0, c: 0 }); const b = usedBounds(sh); setFocus({ r: Math.max(0, b.rows - 1), c: Math.max(0, b.cols - 1) }); }} />
               <div className="sh-colh" style={{ width: offsets[MAX_COLS], height: ROW_H }}>
                 {Array.from({ length: c2 - c1 + 1 }, (_, i) => c1 + i).map((c) => (
-                  <div key={c} className={`sh-h${c >= sel.c1 && c <= sel.c2 ? " on" : ""}`} style={{ left: offsets[c], width: colW(c), height: ROW_H }} onClick={() => { setAnchor({ r: 0, c }); setFocus({ r: Math.max(0, usedBounds(sh).rows - 1), c }); }}>
+                  <div key={c} className={`sh-h${c >= sel.c1 && c <= sel.c2 ? " on" : ""}`} style={{ left: offsets[c], width: colW(c), height: ROW_H }} onContextMenu={(e) => openCtx(e, "col", 0, c)} onClick={() => { setAnchor({ r: 0, c }); setFocus({ r: Math.max(0, usedBounds(sh).rows - 1), c }); }}>
                     {colName(c)}<i className="sh-rz" onPointerDown={(e) => resizeCol(e, c)} />
                   </div>))}
               </div>
             </div>
             <div className="sh-main">
               <div className="sh-rowh" style={{ width: HEAD_W, height: rowOff[nRows] }}>
-                {Array.from({ length: r2 - r1 + 1 }, (_, i) => r1 + i).map((r) => <div key={r} className={`sh-h${r >= sel.r1 && r <= sel.r2 ? " on" : ""}`} style={{ top: rowOff[r], height: rowH(r), width: HEAD_W }}
+                {Array.from({ length: r2 - r1 + 1 }, (_, i) => r1 + i).map((r) => <div key={r} className={`sh-h${r >= sel.r1 && r <= sel.r2 ? " on" : ""}`} style={{ top: rowOff[r], height: rowH(r), width: HEAD_W }} onContextMenu={(e) => openCtx(e, "row", r, 0)}
                   onClick={() => { setAnchor({ r, c: 0 }); setFocus({ r, c: Math.max(0, usedBounds(sh).cols - 1) }); }}>{r + 1}</div>)}
               </div>
               <div className="sh-cells" style={{ width: offsets[MAX_COLS], height: rowOff[nRows] }}>{cells}{images}{xcharts}</div>
@@ -4298,6 +4501,9 @@ export default function SheetTile({ sheetId }) {
         </div>
         {chartDock}
       </div>
+      {ctxMenu && <div className="sh-pop sh-ctx" style={{ left: ctxMenu.x, top: ctxMenu.y }} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
+        {ctxItems(ctxMenu.kind).map((l) => <button key={l} onClick={() => { setCtxMenu(null); toolFn(l)?.(); }}>{t(l)}</button>)}
+      </div>}
       <div className="sh-foot">
         <div className="sh-tabs">
           {wb.sheets.map((s, i) => <button key={i} className={`sh-tab${i === si ? " on" : ""}`} onClick={() => setActive(i)} onDoubleClick={() => renameSheet(i)} onContextMenu={(e) => { e.preventDefault(); delSheet(i); }}
@@ -4305,6 +4511,12 @@ export default function SheetTile({ sheetId }) {
           <button className="sh-tab add" title={t("Nouvelle feuille")} onClick={addSheet}>＋</button>
         </div>
         <span className="sh-stat">{msg || (stats ? `${t("Somme")} ${fmt(stats.sum)} · ${t("Moyenne")} ${fmt(stats.avg)} · ${t("Nb")} ${stats.cnt}${stats.n ? ` · min ${fmt(stats.min)} · max ${fmt(stats.max)}` : ""}` : "")}</span>
+        {lvl !== "ok" && (
+          <span className={`sh-mem ${lvl}`} title={t("Mémoire : {c} cellules{h}. Ferme des tuiles lourdes ou réduis le classeur (feuilles inutiles, plages vides).", { c: count.cells, h: heap ? ` · ${Math.round(heap.used / 1e6)} / ${Math.round(heap.limit / 1e6)} Mo` : "" })}>
+            ⚠ {lvl === "crit" ? t("Mémoire critique") : t("Mémoire élevée")}
+            <button type="button" onClick={() => { undo.current = []; redo.current = []; setHeap((h) => h && { ...h }); note(t("Historique d'annulation vidé")); }}>{t("Vider l'historique")}</button>
+          </span>
+        )}
         <span className={`sh-save ${saved}`} title={saved === "err" ? t("Échec de l'enregistrement, nouvel essai…") : t("Enregistré dans le projet")}>{saved === "ok" ? "✓" : saved === "err" ? "⚠" : saved}</span>
       </div>
     </div>
@@ -5764,7 +5976,7 @@ export default function WebTile({ url, onZoom, onFocus }) {
 
 ```
 
-<!-- FILE: frontend/src/XChart.jsx sha256=a23d23cd71466e618e28231015efc2dacb70df31a708cdb9a2db8ee34a754e9f -->
+<!-- FILE: frontend/src/XChart.jsx sha256=25fb0a1f3e0430414e70f13f87300ca9f7d81d8fe996049ad0e8df233e01e903 -->
 ```jsx
 import { useMemo } from "react";
 import { parseRef, isErr } from "./sheet/engine.js";
@@ -5782,34 +5994,89 @@ const num = (v) => (typeof v === "number" && isFinite(v) ? v : typeof v === "boo
 const nice = (max) => { if (!(max > 0)) return 1; const p = 10 ** Math.floor(Math.log10(max)), m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
 const fmt = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "M" : Math.abs(v) >= 1e4 ? (v / 1e3).toFixed(0) + "k" : String(Math.round(v * 100) / 100));
 
+const MON = (d) => d.toLocaleDateString(undefined, { month: "short" }).replace(".", "");
+const axisLabel = (v, fmt, date) => {
+  if (!date) return fmt;
+  const d = new Date(Math.round((v - 25569) * 864e5)), f = (fmt || "").toLowerCase();
+  if (f.includes("mmm") && f.includes("yyyy")) return `${MON(d)} ${d.getUTCFullYear()}`;
+  if (f.includes("mmm") && f.includes("yy")) return `${MON(d)} '${String(d.getUTCFullYear()).slice(2)}`;
+  if (f.includes("mmm")) return MON(d);
+  if (f === "yyyy") return String(d.getUTCFullYear());
+  return d.toLocaleDateString(undefined, { timeZone: "UTC" });
+};
+const colorAlpha = (c, a) => (a == null ? 1 : a);
+// Graphique à bulles : x = date/nombre, y = rang, taille = aire de la bulle (la plus grande = 25 % de la zone, × bubbleScale).
+function bubbleBody({ chart, data, px, py, pw, ph }) {
+  const ax = chart.axes || [], xa = ax.find((a) => a.pos === "b" || a.pos === "t") || ax[0] || {}, ya = ax.find((a) => a.pos === "l" || a.pos === "r") || ax[1] || {};
+  const bx = (s, i) => { const c = s.cats[i]; return c !== "" && c != null && isFinite(num(c)) ? num(c) : i + 1; };
+  const xv = data.flatMap((s) => s.ys.map((_, i) => bx(s, i))), yv = data.flatMap((s) => s.ys).filter(isFinite), sz = data.flatMap((s) => s.sizes).filter((v) => isFinite(v) && v > 0);
+  if (!xv.length || !yv.length) return null;
+  const big = Math.max(...sz, 0) || 1, rmax = (Math.min(pw, ph) * 0.25 * (chart.bubbleScale || 100)) / 200;
+  const x0 = xa.min ?? Math.min(...xv), x1 = xa.max ?? Math.max(...xv), y0 = ya.min ?? Math.min(...yv) - 0.5, y1 = ya.max ?? Math.max(...yv) + 0.5;
+  const padX = rmax, X = (v) => px + padX + ((v - x0) / ((x1 - x0) || 1)) * (pw - 2 * padX), Y = (v) => (ya.rev ? py + ((v - y0) / ((y1 - y0) || 1)) * ph : py + ph - ((v - y0) / ((y1 - y0) || 1)) * ph);
+  const date = /[dmy]/i.test((xa.fmt || "").replace(/\[[^\]]*\]|"[^"]*"/g, "")) && x0 > 20000 && x1 < 80000;
+  const xt = []; 
+  if (date) {
+    const want = Math.max(2, Math.floor(pw / 70)), months = (x1 - x0) / 30.44, stepM = [1, 2, 3, 6, 12, 24, 60].find((m) => months / m <= want) || 60;
+    const d0 = new Date(Math.round((x0 - 25569) * 864e5)); let y = d0.getUTCFullYear(), m = d0.getUTCMonth() + (d0.getUTCDate() > 1 ? 1 : 0);
+    for (let k = 0; k < 200; k++) { const v = Date.UTC(y, m + k * stepM, 1) / 864e5 + 25569; if (v > x1) break; if (v >= x0) xt.push(v); }
+  } else { const st = xa.unit || nice((x1 - x0) / 6); for (let v = Math.ceil(x0 / st) * st; v <= x1 + 1e-9 && xt.length < 24; v += st) xt.push(v); }
+  const yt = []; const ys = ya.unit || Math.max(1, nice((y1 - y0) / 12)); for (let v = Math.ceil(y0 / ys) * ys; v <= y1 + 1e-9 && yt.length < 60; v += ys) yt.push(v);
+  const top = xa.lblPos === "high" !== !!ya.rev;
+  return (<g>
+    {ya.grid !== false && yt.map((v, i) => <line key={i} x1={px} x2={px + pw} y1={Y(v)} y2={Y(v)} className="xc-grid" />)}
+    {!xa.del && xt.map((v, i) => <g key={i}><line x1={X(v)} x2={X(v)} y1={top ? py - 3 : py + ph} y2={top ? py : py + ph + 3} className="xc-axis" /><text x={X(v)} y={top ? py - 6 : py + ph + 13} textAnchor="middle" className="xc-lbl">{date ? axisLabel(v, xa.fmt, true) : fmt(v)}</text></g>)}
+    {!xa.del && <line x1={px} x2={px + pw} y1={top ? py : py + ph} y2={top ? py : py + ph} className="xc-axis" />}
+    {!ya.del && yt.map((v, i) => <text key={i} x={px - 4} y={Y(v) + 3} textAnchor="end" className="xc-lbl">{fmt(v)}</text>)}
+    {data.map((s, k) => <g key={k}>{s.ys.map((v, i) => {
+      const xx = bx(s, i), z = s.sizes[i]; if (!isFinite(v) || !isFinite(xx) || !(z > 0)) return null;
+      const r = rmax * Math.sqrt(z / big);
+      return <circle key={i} cx={X(xx)} cy={Y(v)} r={r} fill={s.pts[i] || s.color} fillOpacity={colorAlpha(null, s.alpha)} stroke={s.line || s.color} strokeWidth="0.8"><title>{`${s.name} ${date ? axisLabel(xx, xa.fmt, true) : xx}: ${fmt(z)}`}</title></circle>;
+    })}
+      {s.labelSer && s.name && (() => { const i = s.ys.findIndex((v, j) => isFinite(v) && true && s.sizes[j] > 0); if (i < 0) return null; const r = rmax * Math.sqrt(s.sizes[i] / big), left = s.labelPos === "l" || !s.labelPos; return <text x={left ? X(bx(s, i)) - r - 3 : X(bx(s, i)) + r + 3} y={Y(s.ys[i]) + 3} textAnchor={left ? "end" : "start"} className="xc-lbl">{s.name}</text>; })()}
+    </g>)}
+  </g>);
+}
+
 export default function XChart({ chart, ev, si, w, h }) {
   const data = useMemo(() => {
     const series = chart.series.map((s, i) => {
       let ys = (readRef(ev, si, s.val) || s.valLit || []).map(num), cats = readRef(ev, si, s.cat) || s.catLit || [];
       const nm = s.nameRef ? readRef(ev, si, s.nameRef)?.[0] : s.name;
       if (ys.length > MAXPTS) { const k = Math.ceil(ys.length / MAXPTS); ys = ys.filter((_, j) => j % k === 0); cats = cats.filter((_, j) => j % k === 0); }
-      return { name: nm == null || nm === "" ? "" : String(nm), ys, cats, color: s.color || `var(--dc-${(i % 8) + 1})`, pts: s.pts || {} };
+      const sizes = s.size ? (readRef(ev, si, s.size) || []).map(num) : [];
+      if (sizes.length > MAXPTS) { const k = Math.ceil(sizes.length / MAXPTS); sizes.splice(0, sizes.length, ...sizes.filter((_, j) => j % k === 0)); }
+      return { sizes, alpha: s.alpha, line: s.line, labelSer: s.labelSer, labelPos: s.labelPos, kind: s.kind, name: nm == null || nm === "" ? s.name || "" : String(nm), ys, cats, color: s.color || `var(--dc-${(i % 8) + 1})`, pts: s.pts || {} };
     });
     return series;
   }, [chart, ev, si]);
   if (w < 60 || h < 50) return null;
-  const type = chart.type, pie = type === "pie" || type === "doughnut";
-  const title = chart.title ? 18 : 0, legend = data.length > 1 || pie ? 16 : 0;
-  const padL = pie ? 6 : type === "bar" && chart.dir === "bar" ? 74 : 40, padB = pie ? 6 : 22, padT = 8 + title, padR = 8;
-  const px = padL, py = padT, pw = Math.max(10, w - padL - padR), ph = Math.max(10, h - padT - padB - legend);
-  const n = Math.max(0, ...data.map((s) => s.ys.length));
+  const type = chart.type, pie = type === "pie" || type === "doughnut", bubble = type === "bubble", radar = type === "radar";
+  const horiz = type === "bar" && chart.dir === "bar", n = Math.max(0, ...data.map((s) => s.ys.length));
+  // légende : position choisie, sinon comportement d'origine (en bas si plusieurs séries ou secteurs)
+  const lgPos = chart.legend || ((data.length > 1 || pie) && !bubble ? "bottom" : "none");
+  const lgItems = lgPos === "none" ? [] : pie ? (data[0]?.cats || []).slice(0, 12).map((c, i) => ({ name: String(c ?? i + 1), color: data[0].pts[i] || `var(--dc-${(i % 8) + 1})` })) : data.map((s, i) => ({ name: s.name || `${i + 1}`, color: s.color }));
+  const lgSide = lgPos === "left" || lgPos === "right", lgW = lgSide && lgItems.length ? Math.min(130, 24 + Math.max(...lgItems.map((x) => x.name.length)) * 5.6) : 0, lgH = !lgSide && lgItems.length ? 16 : 0;
+  const title = chart.title ? 18 : 0, xT = chart.xTitle && !pie ? 14 : 0, yT = chart.yTitle && !pie ? 14 : 0;
+  const padL = (pie || radar ? 6 : bubble ? 96 : horiz ? 74 : 40) + yT + (lgPos === "left" ? lgW : 0), padB = (pie || radar ? 6 : 22) + xT + (lgPos === "bottom" ? lgH : 0);
+  const padT = 8 + title + (bubble ? 14 : 0) + (lgPos === "top" ? lgH : 0), padR = 8 + (lgPos === "right" ? lgW : 0);
+  const px = padL, py = padT, pw = Math.max(10, w - padL - padR), ph = Math.max(10, h - padT - padB);
   const Frame = ({ children }) => (
     <svg className="xchart-svg" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title || "chart"}>
       <rect width={w} height={h} className="xc-bg" rx="4" />
       {chart.title && <text x={w / 2} y={14} textAnchor="middle" className="xc-title">{chart.title}</text>}
       {children}
-      {legend > 0 && !pie && <g>{data.map((s, i) => { const x = 8 + i * Math.min(110, (w - 16) / data.length); return <g key={i}><rect x={x} y={h - 12} width="8" height="8" fill={s.color} /><text x={x + 11} y={h - 4} className="xc-lbl">{s.name.slice(0, 14)}</text></g>; })}</g>}
+      {chart.xTitle && !pie && <text x={px + pw / 2} y={h - 4 - (lgPos === "bottom" ? lgH : 0)} textAnchor="middle" className="xc-ax-title">{chart.xTitle}</text>}
+      {chart.yTitle && !pie && <text transform={`translate(${10 + (lgPos === "left" ? lgW : 0)},${py + ph / 2}) rotate(-90)`} textAnchor="middle" className="xc-ax-title">{chart.yTitle}</text>}
+      {lgItems.length > 0 && (lgSide
+        ? <g>{lgItems.slice(0, Math.max(1, Math.floor((ph + 8) / 14))).map((x, i) => <g key={i}><rect x={lgPos === "left" ? 6 : w - lgW + 2} y={py + i * 14} width="8" height="8" fill={x.color} /><text x={(lgPos === "left" ? 6 : w - lgW + 2) + 11} y={py + i * 14 + 8} className="xc-lbl">{x.name.slice(0, 18)}</text></g>)}</g>
+        : <g>{lgItems.map((x, i) => { const sp = Math.min(120, (w - 16) / lgItems.length); return <g key={i}><rect x={8 + i * sp} y={lgPos === "top" ? 6 + title : h - 12} width="8" height="8" fill={x.color} /><text x={19 + i * sp} y={lgPos === "top" ? 14 + title : h - 4} className="xc-lbl">{x.name.slice(0, Math.max(4, Math.floor(sp / 5.6) - 3))}</text></g>; })}</g>)}
     </svg>);
   if (!n) return <Frame><text x={w / 2} y={h / 2} textAnchor="middle" className="xc-lbl">—</text></Frame>;
 
   if (pie) {
     const s = data[0], vals = s.ys.map((v) => (isFinite(v) && v > 0 ? v : 0)), tot = vals.reduce((a, b) => a + b, 0) || 1;
-    const R = Math.min(pw, ph) / 2 - 4, cx = w / 2, cy = padT + ph / 2, r0 = type === "doughnut" ? R * 0.55 : 0;
+    const R = Math.max(8, Math.min(pw, ph) / 2 - 4), cx = px + pw / 2, cy = py + ph / 2, r0 = type === "doughnut" ? R * 0.55 : 0;
     let a0 = -Math.PI / 2;
     return (<Frame>{vals.map((v, i) => {
       const a1 = a0 + (v / tot) * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0, p = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
@@ -5817,52 +6084,78 @@ export default function XChart({ chart, ev, si, w, h }) {
       const d = v / tot >= 0.9999 && !r0 ? `M${cx - R},${cy}a${R},${R} 0 1,0 ${2 * R},0a${R},${R} 0 1,0 ${-2 * R},0` : `M${x0},${y0}A${R},${R} 0 ${big} 1 ${x1},${y1}${r0 ? `L${xi},${yi}A${r0},${r0} 0 ${big} 0 ${xj},${yj}Z` : `L${cx},${cy}Z`}`;
       const mid = (a0 + a1) / 2; a0 = a1;
       return <g key={i}><path d={d} fill={s.pts[i] || `var(--dc-${(i % 8) + 1})`} className="xc-slice"><title>{`${s.cats[i] ?? i + 1}: ${fmt(v)}`}</title></path>
-        {v / tot > 0.06 && <text x={cx + (R + r0) / 2 * Math.cos(mid)} y={cy + (R + r0) / 2 * Math.sin(mid) + 3} textAnchor="middle" className="xc-val">{Math.round((v / tot) * 100)}%</text>}</g>;
-    })}
-      {data[0].cats.length > 0 && <g>{vals.slice(0, 6).map((_, i) => <g key={i}><rect x={8 + i * Math.min(100, (w - 16) / Math.min(6, vals.length))} y={h - 12} width="8" height="8" fill={s.pts[i] || `var(--dc-${(i % 8) + 1})`} /><text x={19 + i * Math.min(100, (w - 16) / Math.min(6, vals.length))} y={h - 4} className="xc-lbl">{String(s.cats[i] ?? "").slice(0, 12)}</text></g>)}</g>}
+        {v / tot > 0.06 && <text x={cx + (R + r0) / 2 * Math.cos(mid)} y={cy + (R + r0) / 2 * Math.sin(mid) + 3} textAnchor="middle" className="xc-val">{chart.labels ? `${fmt(v)} (${Math.round((v / tot) * 100)}%)` : `${Math.round((v / tot) * 100)}%`}</text>}</g>;
+    })}</Frame>);
+  }
+  if (bubble) return <Frame>{bubbleBody({ chart, data, px, py, pw, ph })}</Frame>;
+
+  const catLabel = (i) => { const c = data[0].cats[i]; return c == null ? String(i + 1) : String(typeof c === "number" && c > 20000 && c < 80000 ? new Date((c - 25569) * 864e5).toLocaleDateString() : c); };
+  const stacked = (chart.grouping === "stacked" || chart.grouping === "percentStacked") && (type === "bar" || type === "area"), pct = chart.grouping === "percentStacked" && stacked;
+  const scatter = type === "scatter", bars = type === "bar" ? data.filter((s) => s.kind !== "line") : [], lined = type === "bar" ? data.filter((s) => s.kind === "line") : data;
+  const xs = scatter ? Array.from({ length: n }, (_, i) => (isFinite(num(data[0].cats[i])) && data[0].cats[i] !== "" && data[0].cats[i] != null ? num(data[0].cats[i]) : i + 1)) : null;
+  let lo = 0, hi = 0;
+  const stackSet = type === "bar" ? bars : data;
+  if (stacked) {
+    for (let i = 0; i < n; i++) { let pos = 0, neg = 0; for (const s of stackSet) { const v = isFinite(s.ys[i]) ? s.ys[i] : 0; v >= 0 ? (pos += v) : (neg += v); } hi = Math.max(hi, pct ? 100 : pos); lo = Math.min(lo, neg); }
+    if (type === "bar") for (const s of lined) for (const v of s.ys) if (isFinite(v)) { hi = Math.max(hi, v); lo = Math.min(lo, v); }
+  } else for (const s of data) for (const v of s.ys) if (isFinite(v)) { hi = Math.max(hi, v); lo = Math.min(lo, v); }
+  if (scatter) { const all = data.flatMap((s) => s.ys.filter(isFinite)); lo = Math.min(0, ...all); }
+  const step = nice((hi - lo) / 4 || 1);
+  let top = Math.ceil(hi / step) * step || step, bot = lo < 0 ? Math.floor(lo / step) * step : 0;
+  if (isFinite(chart.yMin) && chart.yMin !== null && chart.yMin !== "") bot = +chart.yMin;
+  if (isFinite(chart.yMax) && chart.yMax !== null && chart.yMax !== "") top = +chart.yMax;
+  if (top <= bot) top = bot + step;
+  const span = top - bot || 1, st2 = (top - bot) / 4 > 0 ? nice((top - bot) / 4) : step;
+  const ticks = []; for (let k = 0, v = Math.ceil(bot / st2) * st2; k <= 12 && v <= top + 1e-9; k++, v += st2) ticks.push(v);
+
+  if (radar) {
+    const cx = px + pw / 2, cy = py + ph / 2, R = Math.max(10, Math.min(pw, ph) / 2 - 18), m = Math.max(3, n), ang = (i) => -Math.PI / 2 + (i / m) * Math.PI * 2, rv = (v) => ((v - Math.min(0, bot)) / ((top - Math.min(0, bot)) || 1)) * R;
+    return (<Frame>
+      {[1, 2, 3, 4].map((k) => <polygon key={k} points={Array.from({ length: m }, (_, i) => `${cx + (R * k / 4) * Math.cos(ang(i))},${cy + (R * k / 4) * Math.sin(ang(i))}`).join(" ")} fill="none" className="xc-grid" />)}
+      {Array.from({ length: m }, (_, i) => <g key={i}><line x1={cx} y1={cy} x2={cx + R * Math.cos(ang(i))} y2={cy + R * Math.sin(ang(i))} className="xc-grid" />
+        <text x={cx + (R + 9) * Math.cos(ang(i))} y={cy + (R + 9) * Math.sin(ang(i)) + 3} textAnchor="middle" className="xc-lbl">{catLabel(i).slice(0, 10)}</text></g>)}
+      {data.map((s, k) => { const pts = Array.from({ length: m }, (_, i) => { const v = isFinite(s.ys[i]) ? s.ys[i] : 0; return [cx + rv(v) * Math.cos(ang(i)), cy + rv(v) * Math.sin(ang(i))]; });
+        return <g key={k}><polygon points={pts.map((p) => p.join(",")).join(" ")} fill={s.color} fillOpacity="0.18" stroke={s.color} strokeWidth="1.6" />{pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="2.2" fill={s.color}><title>{`${s.name} ${catLabel(i)}: ${fmt(s.ys[i])}`}</title></circle>)}</g>; })}
     </Frame>);
   }
 
-  const horiz = type === "bar" && chart.dir === "bar", stacked = chart.grouping === "stacked" || chart.grouping === "percentStacked", pct = chart.grouping === "percentStacked";
-  const scatter = type === "scatter";
-  const xs = scatter ? data[0].cats.map(num) : null;
-  let lo = 0, hi = 0;
-  if (stacked && (type === "bar" || type === "area")) {
-    for (let i = 0; i < n; i++) { let pos = 0, neg = 0; for (const s of data) { const v = isFinite(s.ys[i]) ? s.ys[i] : 0; v >= 0 ? (pos += v) : (neg += v); } hi = Math.max(hi, pct ? 100 : pos); lo = Math.min(lo, neg); }
-  } else for (const s of data) for (const v of s.ys) if (isFinite(v)) { hi = Math.max(hi, v); lo = Math.min(lo, v); }
-  if (scatter) { const all = data.flatMap((s) => s.ys.filter(isFinite)); lo = Math.min(0, ...all); }
-  const step = nice((hi - lo) / 4 || 1), top = Math.ceil(hi / step) * step || step, bot = lo < 0 ? Math.floor(lo / step) * step : 0, span = top - bot || 1;
-  const ticks = []; for (let k = 0; k <= 12 && bot + k * step <= top + 1e-9; k++) ticks.push(bot + k * step);
   const vpos = (v) => (horiz ? px + ((v - bot) / span) * pw : py + ph - ((v - bot) / span) * ph);
-  const xmin = scatter ? Math.min(...xs.filter(isFinite)) : 0, xmax = scatter ? Math.max(...xs.filter(isFinite)) : 1, xspan = xmax - xmin || 1;
+  const xv = scatter ? xs.filter(isFinite) : [], xmin = scatter ? Math.min(...xv) : 0, xmax = scatter ? Math.max(...xv) : 1, xspan = xmax - xmin || 1;
   const cpos = (i) => (scatter ? px + (((xs[i] ?? i) - xmin) / xspan) * pw : horiz ? py + ((i + 0.5) / n) * ph : px + ((i + 0.5) / n) * pw);
   const band = (horiz ? ph : pw) / n, skip = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((horiz ? ph / 12 : pw / 48)))));
-  const label = (i) => { const c = data[0].cats[i]; return c == null ? String(i + 1) : String(typeof c === "number" && c > 20000 && c < 80000 ? new Date((c - 25569) * 864e5).toLocaleDateString() : c); };
+  const grid = chart.grid !== false, lab = chart.labels;
   return (<Frame>
     {ticks.map((v, i) => horiz
-      ? <g key={i}><line x1={vpos(v)} x2={vpos(v)} y1={py} y2={py + ph} className="xc-grid" /><text x={vpos(v)} y={py + ph + 12} textAnchor="middle" className="xc-lbl">{fmt(v)}</text></g>
-      : <g key={i}><line x1={px} x2={px + pw} y1={vpos(v)} y2={vpos(v)} className="xc-grid" /><text x={px - 4} y={vpos(v) + 3} textAnchor="end" className="xc-lbl">{fmt(v)}</text></g>)}
+      ? <g key={i}>{grid && <line x1={vpos(v)} x2={vpos(v)} y1={py} y2={py + ph} className="xc-grid" />}<text x={vpos(v)} y={py + ph + 12} textAnchor="middle" className="xc-lbl">{fmt(v)}</text></g>
+      : <g key={i}>{grid && <line x1={px} x2={px + pw} y1={vpos(v)} y2={vpos(v)} className="xc-grid" />}<text x={px - 4} y={vpos(v) + 3} textAnchor="end" className="xc-lbl">{fmt(v)}</text></g>)}
     {!scatter && Array.from({ length: n }, (_, i) => i).filter((i) => i % skip === 0).map((i) => horiz
-      ? <text key={i} x={px - 4} y={cpos(i) + 3} textAnchor="end" className="xc-lbl">{label(i).slice(0, 8)}</text>
-      : <text key={i} x={cpos(i)} y={py + ph + 12} textAnchor="middle" className="xc-lbl">{label(i).slice(0, 8)}</text>)}
-    {type === "bar" && data.map((s, k) => s.ys.map((v, i) => {
+      ? <text key={i} x={px - 4} y={cpos(i) + 3} textAnchor="end" className="xc-lbl">{catLabel(i).slice(0, 10)}</text>
+      : <text key={i} x={cpos(i)} y={py + ph + 12} textAnchor="middle" className="xc-lbl">{catLabel(i).slice(0, 10)}</text>)}
+    {scatter && [0, 1, 2, 3, 4].map((k) => { const v = xmin + (xspan * k) / 4; return <text key={k} x={px + (pw * k) / 4} y={py + ph + 12} textAnchor="middle" className="xc-lbl">{fmt(v)}</text>; })}
+    {bars.map((s, k) => s.ys.map((v, i) => {
       if (!isFinite(v)) return null;
       const col = s.pts[i] || s.color;
       let a, b;
-      if (stacked) { let base = 0; for (let j = 0; j < k; j++) { const u = data[j].ys[i]; if (isFinite(u) && (u >= 0) === (v >= 0)) base += u; } const sc = pct ? 100 / (data.reduce((t, d) => t + (isFinite(d.ys[i]) ? Math.abs(d.ys[i]) : 0), 0) || 1) : 1; a = vpos(base * sc); b = vpos((base + v) * sc); }
-      else { a = vpos(0); b = vpos(v); }
-      const bw = stacked ? band * 0.7 : (band * 0.8) / data.length, off = stacked ? band * 0.15 : band * 0.1 + k * bw, c0 = (horiz ? py : px) + i * band + off;
-      return horiz ? <rect key={`${k}-${i}`} x={Math.min(a, b)} y={c0} width={Math.abs(b - a)} height={bw} fill={col}><title>{`${s.name} ${label(i)}: ${fmt(v)}`}</title></rect>
-        : <rect key={`${k}-${i}`} x={c0} y={Math.min(a, b)} width={bw} height={Math.abs(b - a)} fill={col}><title>{`${s.name} ${label(i)}: ${fmt(v)}`}</title></rect>;
+      if (stacked) { let base = 0; for (let j = 0; j < k; j++) { const u = bars[j].ys[i]; if (isFinite(u) && (u >= 0) === (v >= 0)) base += u; } const sc = pct ? 100 / (bars.reduce((t, d) => t + (isFinite(d.ys[i]) ? Math.abs(d.ys[i]) : 0), 0) || 1) : 1; a = vpos(base * sc); b = vpos((base + v) * sc); }
+      else { a = vpos(Math.max(bot, Math.min(0, top))); b = vpos(Math.min(top, Math.max(bot, v))); }
+      const bw = stacked ? band * 0.7 : (band * 0.8) / bars.length, off = stacked ? band * 0.15 : band * 0.1 + k * bw, c0 = (horiz ? py : px) + i * band + off;
+      const tx = horiz ? Math.max(a, b) + 3 : c0 + bw / 2, ty = horiz ? c0 + bw / 2 + 3 : Math.min(a, b) - 3;
+      return <g key={`${k}-${i}`}>{horiz ? <rect x={Math.min(a, b)} y={c0} width={Math.abs(b - a)} height={bw} fill={col}><title>{`${s.name} ${catLabel(i)}: ${fmt(v)}`}</title></rect>
+        : <rect x={c0} y={Math.min(a, b)} width={bw} height={Math.abs(b - a)} fill={col}><title>{`${s.name} ${catLabel(i)}: ${fmt(v)}`}</title></rect>}
+        {lab && !stacked && band > 14 && <text x={tx} y={ty} textAnchor={horiz ? "start" : "middle"} className="xc-lbl">{fmt(v)}</text>}</g>;
     }))}
-    {(type === "line" || type === "scatter" || type === "area") && data.map((s, k) => {
-      const base = stacked && type === "area" ? Array.from({ length: n }, (_, i) => data.slice(0, k).reduce((t, d) => t + (isFinite(d.ys[i]) ? d.ys[i] : 0), 0)) : null;
-      const pts = s.ys.map((v, i) => (isFinite(v) ? [cpos(i), vpos(v + (base ? base[i] : 0)), i] : null)).filter(Boolean); if (!pts.length) return null;
+    {lined.map((s, k) => {
+      const base = stacked && type === "area" ? Array.from({ length: n }, (_, i) => data.slice(0, data.indexOf(s)).reduce((t, d) => t + (isFinite(d.ys[i]) ? d.ys[i] : 0), 0)) : null;
+      const pts = s.ys.map((v, i) => (isFinite(v) ? [cpos(i), vpos(v + (base ? base[i] : 0)), i, v] : null)).filter(Boolean); if (!pts.length) return null;
+      if (scatter) pts.sort((p, q) => p[0] - q[0]);
       const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
-      return <g key={k}>{type === "area" && <path d={`${line}L${pts[pts.length - 1][0]},${vpos(0)}L${pts[0][0]},${vpos(0)}Z`} fill={s.color} opacity="0.55" />}
-        <path d={line} fill="none" stroke={s.color} strokeWidth="1.6" />{pts.length <= 40 && type !== "area" && pts.map((p) => <circle key={p[2]} cx={p[0]} cy={p[1]} r="2.2" fill={s.color} />)}</g>;
+      const noLine = scatter && chart.lines === false, dots = noLine || (pts.length <= 40 && type !== "area");
+      return <g key={k}>{type === "area" && <path d={`${line}L${pts[pts.length - 1][0]},${vpos(Math.max(bot, 0))}L${pts[0][0]},${vpos(Math.max(bot, 0))}Z`} fill={s.color} opacity="0.55" />}
+        {!noLine && <path d={line} fill="none" stroke={s.color} strokeWidth="1.6" />}
+        {dots && pts.map((p) => <circle key={p[2]} cx={p[0]} cy={p[1]} r="2.6" fill={s.color}><title>{`${s.name} ${scatter ? fmt(xs[p[2]]) : catLabel(p[2])}: ${fmt(p[3])}`}</title></circle>)}
+        {lab && pts.length <= 60 && pts.map((p) => <text key={`l${p[2]}`} x={p[0]} y={p[1] - 5} textAnchor="middle" className="xc-lbl">{fmt(p[3])}</text>)}</g>;
     })}
-    <line x1={px} x2={px + pw} y1={horiz ? py + ph : vpos(0)} y2={horiz ? py + ph : vpos(0)} className="xc-axis" />
+    <line x1={px} x2={px + pw} y1={horiz ? py + ph : vpos(Math.max(bot, Math.min(0, top)))} y2={horiz ? py + ph : vpos(Math.max(bot, Math.min(0, top)))} className="xc-axis" />
   </Frame>);
 }
 
@@ -5895,7 +6188,7 @@ export function resultTrigger(rules, result, last) {
 
 ```
 
-<!-- FILE: frontend/src/align.js sha256=48c06722c82ec69a4ed52325d64ba13ceaff5f168394bfb8c319247d9292890f -->
+<!-- FILE: frontend/src/align.js sha256=41a03affa881682f20465e75c8e4c1d3e73412aad70af11d3f7844cbd60e9780 -->
 ```javascript
 // Rangement à partir du coin haut-gauche : la tuile la plus proche de ce coin donne l'origine et la hauteur.
 // Les tuiles sont rangées dans l'ordre de lecture (rangée puis gauche -> droite), en gardant chacune sa largeur,
@@ -5941,8 +6234,9 @@ export function alignTiles(tiles, areaW = window.innerWidth) {
       flex.forEach((o, i) => { const w = i === flex.length - 1 ? flexW + (maxW - used) - acc : Math.round(o.w * k); o.w = w; acc += w; });
     }
   }
-  const areaH = window.innerHeight;
-  const rowH = Math.max(h, Math.floor((areaH - y0 - MARGIN - GAP * (rowsOut.length - 1)) / rowsOut.length));
+  const areaH = document.documentElement.clientHeight || window.innerHeight;
+  // hauteur ajustée à la fenêtre (agrandie ou réduite), plancher de 140 px (ascenseur si trop de rangées)
+  const rowH = Math.max(140, Math.floor((areaH - y0 - MARGIN - GAP * (rowsOut.length - 1)) / rowsOut.length));
   rowsOut.forEach((r, ri) => {
     let xx = x0;
     for (const { t, w } of r) { place.set(t.id, { x: xx, y: y0 + ri * (rowH + GAP), w, h: rowH }); xx += w + GAP; }
@@ -6376,7 +6670,7 @@ export const useT = () => useContext(Ctx).t;
 
 ```
 
-<!-- FILE: frontend/src/infoContent.js sha256=65a910fb26395fc4a5c84c7e56e0bc73d78c3bf0ac77f128273e45301ead9400 -->
+<!-- FILE: frontend/src/infoContent.js sha256=cd618358d46de2d0578ba0e14ae25ff2c5b29e46346908380e4b55b529cd82ca -->
 ```javascript
 // Contenu du didacticiel, FR et EN côte à côte (aucune clé de traduction à synchroniser).
 // imgs : noms de captures (src/assets/tutorial/<langue>-<nom>.jpg, générées par scripts/screenshots).
@@ -6559,7 +6853,7 @@ export const CHAPTERS = [
       "Lanceur d'application : mini-tuile (icône + nom) qui démarre l'application pointée, choisie avec « Parcourir… » (exécutable, raccourci .desktop, document) ou tapée (nom de commande du PATH). L'icône se choisit dans une liste livrée avec le dashboard (ou reprend celle de l'application) et prend les couleurs du thème ; elle réagit comme les tuiles : halo au survol, contour tournant et lever de soleil à chaque lancement en thème Braise. Le lancement est fait par Electron, sans shell, uniquement pour la cible enregistrée dans la tuile.",
       "Horloge : l'heure d'une ville au choix, en numérique (24 h ou AM/PM) ou sur cadran, dans une mini-tuile. La ville se choisit avec ⚙ (fuseau donné par la recherche) ; le bouton 🕐 bascule cadran / numérique. Un petit monument du pays à gauche du nom de la ville (cathédrale pour la France, Big Ben, Colisée, torii, pyramides…). Menu + > Apps > Horloge.",
       "Rapport : tuile de tableau de bord de données configurable (indicateurs KPI, courbes/colonnes à double axe, classement, répartition, tableau, entonnoir). Les sources sont une API HTTP (JSON/CSV, jeton dans le coffre), un outil MCP en lecture seule, une feuille du Tableur ou du JSON collé. ⚙ Configurer pour ajouter des blocs, choisir les champs, l'actualisation automatique et le style (thème ou papier clair) ; Imprimer / PDF ; « Exemple » charge un rapport complet. Menu + > Apps > Rapport.",
-      "Tableur : formules Excel (~160 fonctions FR/EN, LET, LAMBDA, FILTER, SORT, XLOOKUP, références de tableaux, résultats qui se déversent), vérifiées contre les valeurs calculées par Excel sur des classeurs réels. L'import .xlsx/.xltx/.ods reprend les graphiques (barres, courbes, aires, secteurs, nuages), qui suivent les cellules. « 🗂 Dossier Excel » range les classeurs dans le dossier Excel du Dashboard (enregistrer, rouvrir, télécharger, supprimer) : il est sauvegardé et restauré avec le reste.",
+      "Tableur : formules Excel (~430 fonctions FR/EN (lois statistiques, finance, ingénierie, base de données, REDUCE/SCAN/TAKE/VSTACK…), LET, LAMBDA, FILTER, SORT, XLOOKUP, références de tableaux, résultats qui se déversent), vérifiées contre les valeurs calculées par Excel sur des classeurs réels. L'import .xlsx/.xltx/.ods reprend les graphiques (barres, courbes, aires, secteurs, nuages), qui suivent les cellules. « 🗂 Dossier Excel » range les classeurs dans le dossier Excel du Dashboard (enregistrer, rouvrir, télécharger, supprimer) : il est sauvegardé et restauré avec le reste.",
       "Chat : tuile de discussion avec le LLM local, des points animés signalent la réponse à venir. Mode débogage (menu + > Diagnostic) : journal des erreurs et des appels, secrets masqués, copiable pour un rapport. Résilience : une erreur dans une tuile (ou dans un graphique importé) affiche un repli avec « Réessayer » / « Fermer la tuile » et ne plante jamais le Dashboard.",
       "Météo : mini-tuile avec une image (soleil, nuage, pluie, neige, orage…), le nom de la ville et la température. Au survol seulement, l'image s'anime : nuage qui arrive, pluie ou neige qui tombe, soleil qui tourne et brille, éclair, brouillard qui glisse, lune qui luit (coupé en mode économique). Le ⚙ de la tuile permet de chercher une ville et de choisir l'unité (Celsius ou Fahrenheit) ; le bouton °C/°F la change d'un clic. Un clic sur la tuile ouvre le détail : ressenti, humidité, vent, précipitations et prévisions sur 5 jours. Données : Open-Meteo, gratuit, sans compte ni clé.",
       "Santé de l'application : charge machine, CPU/mémoire de la Gateway, moteur LLM, processus MCP et orphelins. « Nettoyer les orphelins » les arrête ; « Stop / Start » arrête tout (Gateway, MCP, LLM) puis relance proprement et recharge la fenêtre.",
@@ -6577,7 +6871,7 @@ export const CHAPTERS = [
       "App launcher: a mini tile (icon + name) that starts the pointed application, chosen with “Browse…” (executable, .desktop shortcut, document) or typed (a command name from PATH). The icon comes from a list shipped with the dashboard (or reuses the application's own) and takes the theme colors; it reacts like tiles do: glow on hover, rotating outline and sunrise at each launch in the Braise theme. Launching is done by Electron, without a shell, only for the target saved in the tile.",
       "Clock: the time in a city of your choice, digital (24 h or AM/PM) or on a dial, in a mini tile. Pick the city with ⚙ (time zone given by the search); the 🕐 button switches between dial and digital. A small landmark of the country appears left of the city name (cathedral for France, Big Ben, Colosseum, torii, pyramids…). Menu + > Apps > Clock.",
       "Report: a configurable data-dashboard tile (KPIs, dual-axis lines/columns, ranking, breakdown, table, funnel). Sources are an HTTP API (JSON/CSV, token in the vault), a read-only MCP tool, a Spreadsheet sheet or pasted JSON. Use Configure to add blocks, pick fields, auto-refresh and style (theme or light paper); Print / PDF; “Example” loads a complete report. Menu + > Apps > Report.",
-      "Spreadsheet: Excel formulas (~160 FR/EN functions, LET, LAMBDA, FILTER, SORT, XLOOKUP, table references, spilling results), checked against Excel's own computed values on real workbooks. Importing .xlsx/.xltx/.ods brings the charts (bars, lines, areas, pies, scatter) which follow the cells. “🗂 Excel folder” stores workbooks in the Dashboard Excel folder (save, reopen, download, delete): it is backed up and restored with everything else.",
+      "Spreadsheet: Excel formulas (~430 FR/EN functions (statistical distributions, finance, engineering, database, REDUCE/SCAN/TAKE/VSTACK…), LET, LAMBDA, FILTER, SORT, XLOOKUP, table references, spilling results), checked against Excel's own computed values on real workbooks. Importing .xlsx/.xltx/.ods brings the charts (bars, lines, areas, pies, scatter) which follow the cells. “🗂 Excel folder” stores workbooks in the Dashboard Excel folder (save, reopen, download, delete): it is backed up and restored with everything else.",
       "Chat: a discussion tile with the local LLM, animated dots show the reply is coming. Debug mode (+ menu > Diagnostics): error and call log, secrets masked, copyable for a report. Resilience: an error in a tile (or in an imported chart) shows a fallback with “Retry” / “Close tile” and never crashes the Dashboard.",
       "Weather: a mini tile with an image (sun, cloud, rain, snow, thunderstorm…), the city name and the temperature. On hover only, the image animates: a cloud drifts in, rain or snow falls, the sun spins and shines, lightning flashes, fog slides, the moon glows (off in eco mode). The tile's ⚙ lets you search a city and pick the unit (Celsius or Fahrenheit); the °C/°F button switches it in one click. Clicking the tile opens the details: feels-like, humidity, wind, precipitation and a 5-day forecast. Data: Open-Meteo, free, no account or key.",
       "Application health: machine load, Gateway CPU/memory, LLM engine, MCP and orphan processes. “Clean up orphans” stops them; “Stop / Start” stops everything (Gateway, MCP, LLM), restarts cleanly and reloads the window.",
@@ -7557,7 +7851,7 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/locales/en/g4.js sha256=9abb7ac554087bd0e018cd681673b59259452a42bff0f571268c0b90c9824cf0 -->
+<!-- FILE: frontend/src/locales/en/g4.js sha256=1b6262cd5473136a3bf0dc194b3bf36475d15ccccb94f59210af54af5a627233 -->
 ```javascript
 export default {
   // Recherche globale et TOTP
@@ -7790,6 +8084,69 @@ export default {
   "Insérer une ligne": "Insert row",
   "Supprimer la ligne": "Delete row",
   "Insérer une colonne": "Insert column",
+  "Outils": "Tools",
+  "Outils : lignes, colonnes, nombres, texte, données, totaux": "Tools: rows, columns, numbers, text, data, totals",
+  "Lignes et colonnes": "Rows and columns",
+  "Nombres": "Numbers",
+  "Données": "Data",
+  "Totaux": "Totals",
+  "Effacer": "Clear",
+  "Insérer une ligne au-dessus": "Insert row above",
+  "Insérer une ligne en dessous": "Insert row below",
+  "Insérer une colonne à gauche": "Insert column left",
+  "Insérer une colonne à droite": "Insert column right",
+  "Supprimer les lignes": "Delete rows",
+  "Supprimer les colonnes": "Delete columns",
+  "Dupliquer la ligne": "Duplicate row",
+  "Masquer les lignes": "Hide rows",
+  "Masquer les colonnes": "Hide columns",
+  "Afficher lignes et colonnes masquées": "Show hidden rows and columns",
+  "Largeur de colonne…": "Column width…",
+  "Hauteur de ligne…": "Row height…",
+  "Ajuster la largeur au contenu": "Fit width to content",
+  "Largeur de colonne (pixels)": "Column width (pixels)",
+  "Hauteur de ligne (pixels)": "Row height (pixels)",
+  "Partie entière (INT)": "Integer part (INT)",
+  "Tronquer (TRUNC)": "Truncate (TRUNC)",
+  "Arrondir…": "Round…",
+  "Arrondir au supérieur…": "Round up…",
+  "Arrondir à l'inférieur…": "Round down…",
+  "Valeur absolue (ABS)": "Absolute value (ABS)",
+  "Changer le signe": "Change sign",
+  "Multiplier par…": "Multiply by…",
+  "Ajouter…": "Add…",
+  "Diviser par 100 (%)": "Divide by 100 (%)",
+  "Texte → nombre": "Text → number",
+  "Nombre → texte": "Number → text",
+  "Nombre de décimales": "Number of decimals",
+  "Multiplier par": "Multiply by",
+  "Ajouter": "Add",
+  "MAJUSCULES": "UPPERCASE",
+  "minuscules": "lowercase",
+  "Initiales en Majuscules": "Proper Case",
+  "Supprimer les espaces en trop": "Trim extra spaces",
+  "Supprimer les caractères non imprimables": "Remove non-printing characters",
+  "Retirer les accents": "Remove accents",
+  "Ajouter un préfixe…": "Add prefix…",
+  "Ajouter un suffixe…": "Add suffix…",
+  "Rechercher / remplacer…": "Find / replace…",
+  "Concaténer les colonnes (formule à droite)…": "Concatenate columns (formula on the right)…",
+  "Scinder en colonnes…": "Split into columns…",
+  "Rechercher": "Find",
+  "Remplacer par": "Replace with",
+  "Séparateur entre les valeurs": "Separator between values",
+  "Séparateur": "Separator",
+  "Trier A→Z": "Sort A→Z",
+  "Supprimer les doublons": "Remove duplicates",
+  "Supprimer les lignes vides": "Remove blank rows",
+  "Transposer": "Transpose",
+  "Série linéaire (recopie incrémentée)": "Linear series (incremental fill)",
+  "Formules → valeurs": "Formulas → values",
+  "Nombre": "Count",
+  "Somme par ligne et par colonne": "Sum by row and column",
+  "Effacer le contenu": "Clear contents",
+  "Effacer la mise en forme": "Clear formatting",
+  "Tout effacer": "Clear all",
   "Supprimer la colonne": "Delete column",
   "Ajouter un graphique d'après la sélection": "Add a chart from the selection",
   "Afficher / masquer les graphiques": "Show / hide charts",
@@ -7948,7 +8305,20 @@ export default {
   "LLM seul": "LLM only",
   "MCP (lecture seule) :": "MCP (read-only):",
   "Nouvelle conversation": "New conversation",
-  "Pose une question. Avec un MCP choisi, la réponse vient de ses données (lecture seule).": "Ask a question. With an MCP selected, the answer comes from its data (read-only).",
+  "Pose une question. Avec les MCP, la réponse vient de leurs données (lecture seule) et s'affiche avec tableau, graphique et images.": "Ask a question. With MCPs, the answer comes from their data (read-only) and is shown with table, chart and images.",
+  "« {name} » est volumineux ({mb} Mo) : l'ouverture peut ralentir le Dashboard. Continuer ?": "“{name}” is large ({mb} MB): opening it may slow the Dashboard down. Continue?",
+  "Classeur trop grand : {n} cellules au-delà de la limite de {max} n'ont pas été chargées pour protéger la mémoire.": "Workbook too large: {n} cells beyond the {max} limit were not loaded to protect memory.",
+  "Mémoire : {c} cellules{h}. Ferme des tuiles lourdes ou réduis le classeur (feuilles inutiles, plages vides).": "Memory: {c} cells{h}. Close heavy tiles or shrink the workbook (unused sheets, empty ranges).",
+  "Mémoire critique": "Critical memory",
+  "Mémoire élevée": "High memory",
+  "Vider l'historique": "Clear history",
+  "Historique d'annulation vidé": "Undo history cleared",
+  "Mémoire critique : risque de plantage, allège le classeur": "Critical memory: crash risk, lighten the workbook",
+  "Mémoire élevée : classeur volumineux": "High memory: large workbook",
+  "Tous les MCP accessibles (auto)": "All accessible MCPs (auto)",
+  "MCP (auto)": "MCP (auto)",
+  "Données lues ({n} lignes) : tableau et graphique": "Data read ({n} rows): table and chart",
+  "Outils utilisés": "Tools used",
   "Moi": "Me",
   "LLM": "LLM",
   "Le modèle réfléchit…": "The model is thinking…",
@@ -7957,6 +8327,8 @@ export default {
   "Cette tuile a rencontré une erreur": "This tile hit an error",
   "Recharger": "Reload",
   "Fermer la tuile": "Close tile",
+  // Assistant de graphique et sélecteur de fonctions du Tableur
+  "Assistant graphique": "Chart wizard", "Type de graphique": "Chart type", "Barre": "Bar", "Ligne": "Line", "Secteurs": "Pie", "XY (nuage de points)": "XY (scatter)", "Bulles": "Bubble", "Réseau (radar)": "Net (radar)", "Colonne et ligne": "Column and line", "Normal": "Normal", "Empilé": "Stacked", "Empilé en pourcentage": "Percent stacked", "En bas": "Bottom", "En haut": "Top", "À droite": "Right", "À gauche": "Left", "Variante": "Variant", "Relier les points": "Connect points", "Taille des bulles": "Bubble size", "Plage de données": "Data range", "Séries en": "Series in", "colonnes": "columns", "Première ligne comme étiquette": "First row as label", "Première colonne comme étiquette": "First column as label", "Séries": "Series", "Nom ou cellule": "Name or cell", "Nom (texte ou cellule, ex. B1)": "Name (text or cell, e.g. B1)", "Valeurs Y": "Y values", "Valeurs X": "X values", "Valeurs": "Values", "Catégories": "Categories", "Tailles": "Sizes", "Représentation": "Display as", "Retirer la série": "Remove series", "Éléments du graphique": "Chart elements", "Titre de l'axe X": "X axis title", "Titre de l'axe Y": "Y axis title", "Légende": "Legend", "Afficher les valeurs": "Show values", "Quadrillage": "Grid", "Axe Y": "Y axis", "Aperçu": "Preview", "Annuler": "Cancel", "Appliquer": "Apply", "Insérer": "Insert", "Fermer": "Close", "Déplacer le graphique": "Move the chart", "Modifier le graphique": "Edit the chart", "Dupliquer le graphique": "Duplicate the chart", "Redimensionner": "Resize", "Insérer une fonction": "Insert a function", "Rechercher une fonction…": "Search a function…", "Toutes": "All", "Logique": "Logical", "Recherche et matrices": "Lookup and arrays", "Information": "Information", "Finance": "Finance", "Statistiques": "Statistics", "Mathématiques": "Mathematics",
 }
 
 ```
@@ -8534,11 +8906,239 @@ export function demoReport(lang = "fr") {
 
 ```
 
-<!-- FILE: frontend/src/sheet/engine.js sha256=01b69035036431f5d095383570fcf493f99a94f3e4e409b28eb6a751df98cd3b -->
+<!-- FILE: frontend/src/sheet/actions.js sha256=4d52095f604f43190d1cae589332c39319edefd14469b3dbe718eca7e9ee1a88 -->
+```javascript
+// Actions du Tableur sur la sélection (menu Outils et clic droit) : transformations, texte, structure, totaux.
+// Fonctions pures : `run(id, s, sel, ctx)` modifie la feuille `s` (copie déjà faite par l'appelant) et renvoie true si quelque chose a changé.
+// ctx = { val(r, c) : valeur calculée, arg, arg2, parseLiteral, shiftFormula, colName, addr }.
+// Sur une cellule-formule, une transformation enveloppe la formule (=ARRONDI(<formule>)) au lieu de la figer.
+
+const noAccent = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const proper = (t) => t.toLowerCase().replace(/(^|[^\p{L}\d'’])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+const isFormula = (v) => typeof v === "string" && v[0] === "=" && v.length > 1;
+const q = (t) => `"${String(t).replace(/"/g, '""')}"`;
+const numArg = (a, d = 0) => { const n = parseFloat(String(a ?? "").replace(",", ".")); return Number.isFinite(n) ? n : d; };
+const rnd = (x, d) => { const p = 10 ** d; return Math.round((x + Math.sign(x) * Number.EPSILON * Math.abs(x)) * p) / p; };
+
+// id -> { js(valeur, arg) | undefined si non applicable, fx(formule, arg) -> formule enveloppée, kind: "n" (nombres) | "t" (texte) }
+const OPS = {
+  int: { kind: "n", js: (v) => Math.floor(v), fx: (f) => `=INT(${f})` },
+  trunc: { kind: "n", js: (v) => Math.trunc(v), fx: (f) => `=TRUNC(${f})` },
+  round: { kind: "n", js: (v, a) => rnd(v, numArg(a, 0)), fx: (f, a) => `=ROUND(${f},${numArg(a, 0)})` },
+  roundup: { kind: "n", js: (v, a) => { const p = 10 ** numArg(a, 0); return Math.sign(v) * Math.ceil(Math.abs(v) * p) / p; }, fx: (f, a) => `=ROUNDUP(${f},${numArg(a, 0)})` },
+  rounddown: { kind: "n", js: (v, a) => { const p = 10 ** numArg(a, 0); return Math.sign(v) * Math.floor(Math.abs(v) * p) / p; }, fx: (f, a) => `=ROUNDDOWN(${f},${numArg(a, 0)})` },
+  abs: { kind: "n", js: (v) => Math.abs(v), fx: (f) => `=ABS(${f})` },
+  neg: { kind: "n", js: (v) => -v, fx: (f) => `=-(${f})` },
+  mul: { kind: "n", js: (v, a) => v * numArg(a, 1), fx: (f, a) => `=(${f})*${numArg(a, 1)}` },
+  add: { kind: "n", js: (v, a) => v + numArg(a, 0), fx: (f, a) => `=(${f})+${numArg(a, 0)}` },
+  percent: { kind: "n", js: (v) => v / 100, fx: (f) => `=(${f})/100` },
+  upper: { kind: "t", js: (v) => String(v).toUpperCase(), fx: (f) => `=UPPER(${f})` },
+  lower: { kind: "t", js: (v) => String(v).toLowerCase(), fx: (f) => `=LOWER(${f})` },
+  proper: { kind: "t", js: (v) => proper(String(v)), fx: (f) => `=PROPER(${f})` },
+  trim: { kind: "t", js: (v) => String(v).replace(/\s+/g, " ").trim(), fx: (f) => `=TRIM(${f})` },
+  clean: { kind: "t", js: (v) => String(v).replace(/[\u0000-\u001f\u007f]/g, ""), fx: (f) => `=CLEAN(${f})` },
+  noaccent: { kind: "t", js: (v) => noAccent(String(v)) },
+  prefix: { kind: "t", js: (v, a) => String(a ?? "") + v, fx: (f, a) => `=${q(a ?? "")}&${f}` },
+  suffix: { kind: "t", js: (v, a) => v + String(a ?? ""), fx: (f, a) => `=${f}&${q(a ?? "")}` },
+  replace: { kind: "t", js: (v, a, b) => (a ? String(v).split(a).join(b ?? "") : v), fx: (f, a, b) => `=SUBSTITUTE(${f},${q(a)},${q(b ?? "")})` },
+};
+
+export const OP_IDS = Object.keys(OPS);
+
+function eachCell(sel, fn) { for (let r = sel.r1; r <= sel.r2; r++) for (let c = sel.c1; c <= sel.c2; c++) fn(r, c); }
+
+export function run(id, s, sel, ctx) {
+  const { val, addr, colName, parseLiteral } = ctx; const cells = s.cells; let changed = false;
+  const put = (r, c, v) => { const k = addr(r, c), o = cells[k]; if ((v === "" || v == null) && !(o && o.s)) delete cells[k]; else cells[k] = { ...o, v: v ?? "" }; changed = true; };
+  const empty = (v) => v == null || v === "";
+
+  if (OPS[id]) {
+    const op = OPS[id];
+    eachCell(sel, (r, c) => {
+      const o = cells[addr(r, c)]; if (!o || empty(o.v)) return;
+      if (isFormula(o.v)) { if (op.fx) put(r, c, op.fx(o.v.slice(1), ctx.arg, ctx.arg2)); return; }
+      const v = val(r, c); if (v == null || typeof v === "object") return;
+      if (op.kind === "n") { const n = typeof v === "number" ? v : Number(String(v).replace(",", ".")); if (!Number.isFinite(n) || String(v).trim() === "") return; put(r, c, op.js(n, ctx.arg, ctx.arg2)); }
+      else put(r, c, op.js(typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : v, ctx.arg, ctx.arg2));
+    });
+    return changed;
+  }
+
+  switch (id) {
+    case "tonum": // texte -> nombre (espaces, virgule décimale, symboles monétaires)
+      eachCell(sel, (r, c) => { const o = cells[addr(r, c)]; if (!o || typeof o.v !== "string" || isFormula(o.v)) return; const t = o.v.replace(/[\s\u00a0€$£%]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", "."); if (t !== "" && Number.isFinite(Number(t))) put(r, c, Number(t)); });
+      return changed;
+    case "totext": // nombre -> texte (apostrophe de tête)
+      eachCell(sel, (r, c) => { const o = cells[addr(r, c)]; if (!o || isFormula(o.v) || empty(o.v) || typeof o.v === "string" && o.v[0] === "'") return; put(r, c, "'" + o.v); });
+      return changed;
+    case "tovalue": // formules -> valeurs calculées
+      eachCell(sel, (r, c) => { const o = cells[addr(r, c)]; if (!o || !isFormula(o.v)) return; const v = val(r, c); if (v && typeof v === "object") return; put(r, c, v ?? ""); });
+      return changed;
+    case "clear": eachCell(sel, (r, c) => { const o = cells[addr(r, c)]; if (!o) return; if (o.s) cells[addr(r, c)] = { ...o, v: "" }; else delete cells[addr(r, c)]; changed = true; }); return changed;
+    case "clearfmt": eachCell(sel, (r, c) => { const o = cells[addr(r, c)]; if (!o?.s) return; const n = { ...o }; delete n.s; if (empty(n.v)) delete cells[addr(r, c)]; else cells[addr(r, c)] = n; changed = true; }); return changed;
+    case "clearall": eachCell(sel, (r, c) => { if (cells[addr(r, c)]) { delete cells[addr(r, c)]; changed = true; } }); return changed;
+
+    case "dedupe": { // supprime les lignes en double de la sélection (les suivantes sont vidées, les lignes restantes remontent)
+      const seen = new Set(), keep = [];
+      for (let r = sel.r1; r <= sel.r2; r++) {
+        const row = []; for (let c = sel.c1; c <= sel.c2; c++) { const v = val(r, c); row.push(v == null ? "" : String(v).trim().toLowerCase()); }
+        const k = JSON.stringify(row); if (row.every((x) => x === "") || seen.has(k)) continue; seen.add(k); keep.push(r);
+      }
+      return compact(keep);
+    }
+    case "rmblank": { // retire les lignes entièrement vides de la sélection
+      const keep = []; for (let r = sel.r1; r <= sel.r2; r++) { let any = false; for (let c = sel.c1; c <= sel.c2; c++) if (!empty(val(r, c))) any = true; if (any) keep.push(r); }
+      return compact(keep);
+    }
+    case "transpose": {
+      const h = sel.r2 - sel.r1 + 1, w = sel.c2 - sel.c1 + 1, grid = [];
+      for (let r = 0; r < h; r++) { grid.push([]); for (let c = 0; c < w; c++) grid[r].push(cells[addr(sel.r1 + r, sel.c1 + c)] || null); }
+      eachCell({ r1: sel.r1, c1: sel.c1, r2: sel.r1 + Math.max(h, w) - 1, c2: sel.c1 + Math.max(h, w) - 1 }, (r, c) => delete cells[addr(r, c)]);
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const o = grid[r][c]; if (!o) continue; cells[addr(sel.r1 + c, sel.c1 + r)] = isFormula(o.v) ? { ...o, v: ctx.shiftFormula(o.v, c - r, r - c) } : o; }
+      return true;
+    }
+    case "concat": { // joint les colonnes de la sélection dans une formule, colonne libre à droite
+      const sep = ctx.arg ?? " "; const col = sel.c2 + 1; if (col > 199) return false;
+      for (let r = sel.r1; r <= sel.r2; r++) {
+        const parts = []; for (let c = sel.c1; c <= sel.c2; c++) parts.push(`${colName(c)}${r + 1}`);
+        put(r, col, "=" + parts.join(sep === "" ? "&" : `&${q(sep)}&`));
+      }
+      return true;
+    }
+    case "split": { // sépare le texte de la 1re colonne de la sélection en colonnes (à partir de cette colonne)
+      const sep = ctx.arg || ","; for (let r = sel.r1; r <= sel.r2; r++) {
+        const v = val(r, sel.c1); if (typeof v !== "string" || !v.includes(sep)) continue;
+        v.split(sep).forEach((p, i) => { if (sel.c1 + i < 200) put(r, sel.c1 + i, parseLiteral(p.trim()) ?? p.trim()); });
+      }
+      return changed;
+    }
+    case "series": { // série linéaire à partir des deux premières valeurs (ou +1) de chaque colonne
+      for (let c = sel.c1; c <= sel.c2; c++) {
+        const a = val(sel.r1, c), b = sel.r2 > sel.r1 + 1 ? val(sel.r1 + 1, c) : null;
+        if (typeof a !== "number") continue; const step = typeof b === "number" ? b - a : 1;
+        for (let r = sel.r1 + (typeof b === "number" ? 2 : 1); r <= sel.r2; r++) put(r, c, a + step * (r - sel.r1));
+      }
+      return changed;
+    }
+    case "autosum": { // SOMME/MOYENNE/NB/MIN/MAX : sous chaque colonne de la sélection, ou à droite si une seule colonne n'est pas numérique
+      const fn = ctx.arg || "SUM"; const oneRow = sel.r1 === sel.r2 && sel.c2 > sel.c1;
+      if (oneRow) { put(sel.r1, sel.c2 + 1, `=${fn}(${colName(sel.c1)}${sel.r1 + 1}:${colName(sel.c2)}${sel.r1 + 1})`); return true; }
+      for (let c = sel.c1; c <= sel.c2; c++) put(sel.r2 + 1, c, `=${fn}(${colName(c)}${sel.r1 + 1}:${colName(c)}${sel.r2 + 1})`);
+      if (sel.c2 > sel.c1 && ctx.arg2 === "rows") for (let r = sel.r1; r <= sel.r2; r++) put(r, sel.c2 + 1, `=${fn}(${colName(sel.c1)}${r + 1}:${colName(sel.c2)}${r + 1})`);
+      return true;
+    }
+    default: return false;
+  }
+
+  // Replace les lignes conservées vers le haut de la sélection ; les lignes libérées sont vidées (mise en forme comprise).
+  function compact(keep) {
+    const rows = []; for (let r = sel.r1; r <= sel.r2; r++) { const row = []; for (let c = sel.c1; c <= sel.c2; c++) row.push(cells[addr(r, c)] || null); rows.push(row); }
+    if (keep.length === sel.r2 - sel.r1 + 1 && keep.every((r, i) => r === sel.r1 + i)) return false;
+    eachCell(sel, (r, c) => delete cells[addr(r, c)]);
+    keep.forEach((src, i) => rows[src - sel.r1].forEach((o, j) => { if (!o) return; cells[addr(sel.r1 + i, sel.c1 + j)] = isFormula(o.v) ? { ...o, v: ctx.shiftFormula(o.v, i - (src - sel.r1), 0) } : o; }));
+    return true;
+  }
+}
+
+// Masquer / afficher : la taille d'origine est mémorisée dans `s.hid` ; 1 px = masqué.
+export function setHidden(s, axis, indices, hide, colName) {
+  const key = (i) => (axis === "c" ? colName(i) : i), map = axis === "c" ? "colW" : "rowH";
+  s[map] = { ...(s[map] || {}) }; s.hid = { c: { ...(s.hid?.c || {}) }, r: { ...(s.hid?.r || {}) } };
+  for (const i of indices) {
+    const k = key(i);
+    if (hide) { if (s.hid[axis][k] == null) s.hid[axis][k] = s[map][k] ?? 0; s[map][k] = 1; }
+    else if (s.hid[axis][k] != null) { if (s.hid[axis][k]) s[map][k] = s.hid[axis][k]; else delete s[map][k]; delete s.hid[axis][k]; }
+    else if (s[map][k] === 1) delete s[map][k];
+  }
+}
+
+// Largeur ajustée au contenu de la colonne.
+export const autoWidth = (texts) => Math.max(48, Math.min(420, Math.round(texts.reduce((m, t) => Math.max(m, String(t).length), 1) * 7.2 + 18)));
+
+```
+
+<!-- FILE: frontend/src/sheet/charts.js sha256=88efb4de860966ae1a903ef16dc3b5c8b7d261b0ae5ed9d55e44345e4d97c05e -->
+```javascript
+// Création de graphiques à la LibreOffice : types, variantes et construction des séries depuis une plage (module pur, testé).
+import { parseRef, addr } from "./engine.js";
+
+// Chaque entrée = un type du menu ; `type`/`dir` sont ceux compris par XChart, `combo` = dernière série en ligne.
+export const CHART_KINDS = [
+  { id: "col", label: "Colonne", type: "bar", dir: "col", groupings: true },
+  { id: "bar", label: "Barre", type: "bar", dir: "bar", groupings: true },
+  { id: "line", label: "Ligne", type: "line", groupings: false },
+  { id: "area", label: "Aire", type: "area", groupings: true },
+  { id: "pie", label: "Secteurs", type: "pie", groupings: false },
+  { id: "doughnut", label: "Anneau", type: "doughnut", groupings: false },
+  { id: "scatter", label: "XY (nuage de points)", type: "scatter", groupings: false },
+  { id: "bubble", label: "Bulles", type: "bubble", groupings: false },
+  { id: "radar", label: "Réseau (radar)", type: "radar", groupings: false },
+  { id: "colline", label: "Colonne et ligne", type: "bar", dir: "col", combo: true, groupings: false },
+];
+export const GROUPINGS = [["clustered", "Normal"], ["stacked", "Empilé"], ["percentStacked", "Empilé en pourcentage"]];
+export const LEGENDS = [["bottom", "En bas"], ["top", "En haut"], ["right", "À droite"], ["left", "À gauche"], ["none", "Aucune"]];
+
+export const kindOf = (chart) => {
+  if (!chart) return CHART_KINDS[0].id;
+  if (chart.type === "bar" && (chart.series || []).some((s) => s.kind === "line")) return "colline";
+  return (CHART_KINDS.find((k) => k.type === chart.type && (k.type !== "bar" || k.dir === (chart.dir || "col")) && !k.combo) || CHART_KINDS[0]).id;
+};
+
+const refOf = (sheet, r1, c1, r2, c2) => `${sheet ? (/^[A-Za-z_][\w.]*$/.test(sheet) ? sheet : `'${sheet.replace(/'/g, "''")}'`) + "!" : ""}$${colL(c1)}$${r1 + 1}${r1 === r2 && c1 === c2 ? "" : `:$${colL(c2)}$${r2 + 1}`}`;
+const colL = (c) => addr(0, c).replace(/\d+/g, "");
+
+// Séries d'une plage « A1:D10 ». opts : byCols (séries en colonnes), firstRow / firstCol (étiquettes).
+export function buildSeries(range, kindId, { byCols = true, firstRow = true, firstCol = true, sheet = "" } = {}) {
+  const a = parseRef(String(range || "").replace(/^=/, "").trim()); if (!a) return [];
+  const r1 = Math.min(a.r, a.to ? a.to.r : a.r), r2 = Math.max(a.r, a.to ? a.to.r : a.r), c1 = Math.min(a.c, a.to ? a.to.c : a.c), c2 = Math.max(a.c, a.to ? a.to.c : a.c);
+  const sh = a.sheet != null ? a.sheet : sheet, kind = CHART_KINDS.find((k) => k.id === kindId) || CHART_KINDS[0];
+  const xy = kind.type === "scatter" || kind.type === "bubble";
+  const cols = byCols ? c2 - c1 + 1 : r2 - r1 + 1;
+  const hasHead = byCols ? firstRow : firstCol, hasCat = xy || (byCols ? firstCol : firstRow);
+  // hasHead : ligne (ou colonne) des titres de séries ; hasCat : première colonne (ou ligne) = catégories / X
+  const dR1 = byCols ? r1 + (hasHead ? 1 : 0) : r1, dC1 = byCols ? c1 : c1 + (hasHead ? 1 : 0);
+  const first = hasCat ? 1 : 0, n = byCols ? r2 - dR1 + 1 : c2 - dC1 + 1; if (n < 1 || cols - first < 1) return [];
+  const line = (idx) => (byCols ? refOf(sh, dR1, c1 + idx, r2, c1 + idx) : refOf(sh, r1 + idx, dC1, r1 + idx, c2));
+  const head = (idx) => (hasHead ? (byCols ? refOf(sh, r1, c1 + idx, r1, c1 + idx) : refOf(sh, r1 + idx, c1, r1 + idx, c1)) : "");
+  const cat = hasCat ? line(0) : "";
+  const out = [];
+  if (kind.type === "bubble") {
+    for (let k = first; k < cols; k += 2) out.push({ name: `${out.length + 1}`, nameRef: head(k), cat, val: line(k), size: k + 1 < cols ? line(k + 1) : line(k) });
+  } else for (let k = first; k < cols; k++) out.push({ name: `Série ${out.length + 1}`, nameRef: head(k), cat, val: line(k) });
+  const lim = kind.type === "pie" || kind.type === "doughnut" ? out.slice(0, 1) : out.slice(0, 50);
+  if (kind.combo && lim.length > 1) lim[lim.length - 1].kind = "line";
+  else if (kind.combo && lim.length === 1) lim[0].kind = "line";
+  return lim;
+}
+
+// Graphique complet prêt à être stocké dans `sheet.xcharts`.
+export function buildChart(range, kindId, opts = {}, base = {}) {
+  const kind = CHART_KINDS.find((k) => k.id === kindId) || CHART_KINDS[0];
+  return {
+    type: kind.type, dir: kind.dir || "col", grouping: "clustered", title: "", legend: "bottom", labels: false, grid: true, xTitle: "", yTitle: "", lines: true, yMin: null, yMax: null, bubbleScale: 100,
+    ...base, range, series: buildSeries(range, kindId, opts), opts,
+  };
+}
+// Changement de type en gardant titres/options : les séries sont reconstruites seulement si la forme des données change.
+export function retype(chart, kindId) {
+  const kind = CHART_KINDS.find((k) => k.id === kindId) || CHART_KINDS[0], old = CHART_KINDS.find((k) => k.id === kindOf(chart));
+  const xy = (t) => t === "scatter" || t === "bubble", shapeChanged = xy(kind.type) !== xy(old?.type) || (kind.type === "bubble") !== (old?.type === "bubble");
+  const next = { ...chart, type: kind.type, dir: kind.dir || "col", grouping: kind.groupings ? chart.grouping || "clustered" : "clustered" };
+  if (chart.range && shapeChanged) next.series = buildSeries(chart.range, kindId, chart.opts || {});
+  else next.series = (chart.series || []).map((s, i, a) => { const { kind: _k, ...rest } = s; return kind.combo && i === a.length - 1 ? { ...rest, kind: "line" } : rest; });
+  if (kind.type === "pie" || kind.type === "doughnut") next.series = next.series.slice(0, 1);
+  if (kind.type === "bubble") next.series = next.series.map((s) => ({ ...s, size: s.size || s.val }));
+  return next;
+}
+
+```
+
+<!-- FILE: frontend/src/sheet/engine.js sha256=3ded1238a4b184a8adcc2a85a07e935518701be8a6a4631b4d9c0710190c7a4e -->
 ```javascript
 // Moteur du tableur : adresses, formules (analyse + évaluation paresseuse), formats, CSV.
 // Aucune dépendance. Les formules acceptent les noms anglais ET français (SOMME, SI, RECHERCHEV…) et « , » ou « ; » comme séparateur.
 
+import { buildExtra, EXTRA_FR } from "./fn_extra.js";
 export const colName = (n) => { let s = ""; n += 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 export const colIndex = (s) => { let n = 0; for (const ch of s.toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
 export const addr = (r, c) => colName(c) + (r + 1);
@@ -8573,6 +9173,7 @@ const FR = {
   HEURE: "HOUR", SECONDE: "SECOND", TEMPS: "TIME", DATEVAL: "DATEVALUE", "MOIS.DECALER": "EDATE", "FIN.MOIS": "EOMONTH", JOURS: "DAYS", "NB.JOURS.OUVRES": "NETWORKDAYS", "SERIE.JOUR.OUVRE": "WORKDAY", FILTRE: "FILTER",
   LIGNES: "ROWS", DECALER: "OFFSET", ADRESSE: "ADDRESS", "RANG.EGAL": "RANK.EQ", "RANG.MOYEN": "RANK.AVG", "TRIER.PAR": "SORTBY", COLONNES: "COLUMNS", VPM: "PMT", VC: "FV", VA: "PV", VAN: "NPV",
 };
+export const FR_NAMES = FR;
 const SHEET = "(?:'(?:[^']|'')+'|[A-Za-z_\\u00C0-\\u024F][\\w.\\u00C0-\\u024F]*)!";
 const REF = "\\$?[A-Za-z]{1,3}\\$?\\d+";
 const TOKENS = [
@@ -8912,6 +9513,11 @@ const FN = {
   SORTBY: (a) => { const r = a[0]; if (!(r instanceof Rng)) return r; const keys = []; for (let i = 1; i < a.length; i += 2) { if (!(a[i] instanceof Rng) || a[i].h !== r.h) return E.val; keys.push([a[i].flat(), a[i + 1] === undefined || num(cell0(a[i + 1])) !== -1 ? 1 : -1]); }
     return new Rng(r.rows.map((row, i) => ({ row, i })).sort((x, y) => { for (const [v, d] of keys) { const c = cmp(v[x.i], v[y.i]) * d; if (c) return c; } return 0; }).map((o) => o.row)); },
 };
+{ // fonctions ajoutées (fn_extra.js) : seules les clés absentes sont ajoutées
+  const X = buildExtra({ E, Rng, isErr, num, str, truthy, numbers, flatVals, criterion, scalar, toSerial, fromSerial, cmp, FN });
+  for (const k of Object.keys(X)) if (!FN[k]) FN[k] = X[k];
+  Object.assign(FR, EXTRA_FR);
+}
 // ---------- fonctions supplémentaires (statistiques, dates, logique, texte, finance, tableaux dynamiques) ----------
 class Lam { constructor(params, body, ctx) { this.params = params; this.body = body; this.ctx = ctx; } }
 const CALC = new XErr("#CALC!");
@@ -9053,7 +9659,7 @@ for (const k of ["XLOOKUP", "VLOOKUP", "HLOOKUP", "MATCH"]) { // recherche d'une
   const f = FN[k];
   FN[k] = (a, ctx) => { const key = a[0]; if (!isMulti(key)) return f(a, ctx); return new Rng(key.rows.map((row) => row.map((v) => f([v, ...a.slice(1)], ctx)))); };
 }
-export const FUNCTIONS = Object.keys(FN).filter((k) => FN[k] || ["ISERROR", "IFERROR", "IF"].includes(k)).concat(["LET", "LAMBDA", "MAP", "OFFSET", "INDIRECT", "ANCHORARRAY"]).sort();
+export const FUNCTIONS = Object.keys(FN).filter((k) => FN[k] || ["ISERROR", "IFERROR", "IF"].includes(k)).concat(["LET", "LAMBDA", "MAP", "REDUCE", "SCAN", "BYROW", "BYCOL", "MAKEARRAY", "OFFSET", "INDIRECT", "ANCHORARRAY"]).sort();
 
 // ---------- évaluateur ----------
 // wb = { sheets: [{name, cells: {A1: {v, s}}}] } ; renvoie { value(si, r, c), range(...) } avec mémo et détection de cycle.
@@ -9066,7 +9672,7 @@ export function makeEvaluator(wb) {
     if (!x) { try { x = { ast: parse(raw.slice(1).replace(/(?:_xl(?:fn|ws|pm)\.)+/g, "")) }; } catch { x = { err: E.name }; } compiled.set(raw, x); }
     return x;
   }
-  const DYN = /(?:FILTER|SEQUENCE|SORT|UNIQUE|TRANSPOSE|MAP|LET|TEXTSPLIT)\s*\(/i;
+  const DYN = /(?:FILTER|SEQUENCE|SORT|UNIQUE|TRANSPOSE|MAP|LET|TEXTSPLIT|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY|TAKE|DROP|VSTACK|HSTACK|CHOOSECOLS|CHOOSEROWS|TOCOL|TOROW|WRAPROWS|WRAPCOLS|EXPAND|RANDARRAY|FREQUENCY|MODE\.MULT|LINEST|LOGEST|TREND|GROWTH|MMULT|MINVERSE|MUNIT|REGEXEXTRACT|SORTBY|XLOOKUP)\s*\(/i;
   const fullMemo = new Map(); let boxes = []; let boxesReady = false, building = false, oldBoxes = null;
   // Évalue une cellule-formule ; le résultat peut être une matrice (déversement).
   function full(si, r, c) {
@@ -9181,6 +9787,22 @@ export function makeEvaluator(wb) {
           const arrs = n.args.slice(0, -1).map((x) => { const v = evalNode(x, ctx); return v instanceof Rng ? v : new Rng([[v]]); });
           const h = Math.max(...arrs.map((x) => x.h)), w = Math.max(...arrs.map((x) => x.w));
           return new Rng(Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => { const v = evalNode(lam.body, { ...lam.ctx, vars: { ...lam.ctx.vars, ...Object.fromEntries(lam.params.map((p, k) => [p, arrs[k]?.rows[arrs[k].h === 1 ? 0 : r]?.[arrs[k].w === 1 ? 0 : c]])) } }); return scalarOf(v); })));
+        }
+        if (["REDUCE", "SCAN", "BYROW", "BYCOL", "MAKEARRAY"].includes(n.name)) {
+          const lam = evalNode(n.args[n.args.length - 1], ctx); if (!(lam instanceof Lam)) return E.val;
+          const call = (...vals) => scalarOf(evalNode(lam.body, { ...lam.ctx, vars: { ...lam.ctx.vars, ...Object.fromEntries(lam.params.map((p, k) => [p, vals[k]])) } }));
+          if (n.name === "MAKEARRAY") { const R = num(scalarOf(evalNode(n.args[0], ctx))), C = num(scalarOf(evalNode(n.args[1], ctx))); if (isErr(R) || isErr(C) || R < 1 || C < 1 || R * C > 1e6) return E.val; return new Rng(Array.from({ length: R }, (_, r) => Array.from({ length: C }, (_, c) => call(r + 1, c + 1)))); }
+          if (n.name === "REDUCE" || n.name === "SCAN") {
+            const hasInit = n.args.length === 3; const src = evalNode(n.args[hasInit ? 1 : 0], ctx); const items = src instanceof Rng ? src.flat() : [src];
+            let acc = hasInit ? scalarOf(evalNode(n.args[0], ctx)) : items[0]; const out = []; const start = hasInit ? 0 : 1;
+            if (!hasInit) out.push(acc);
+            for (let i = start; i < items.length; i++) { acc = call(acc, items[i]); out.push(acc); }
+            if (n.name === "REDUCE") return acc;
+            return new Rng(src instanceof Rng && src.h > 1 && src.w === 1 ? out.map((x) => [x]) : [out]);
+          }
+          const src = evalNode(n.args[0], ctx); const m = src instanceof Rng ? src : new Rng([[src]]);
+          if (n.name === "BYROW") return new Rng(m.rows.map((row) => [call(new Rng([row]))]));
+          return new Rng([Array.from({ length: m.w }, (_, c) => call(new Rng(m.rows.map((row) => [row[c]]))))]);
         }
         if (n.name === "OFFSET") { // OFFSET(réf; lignes; colonnes; [hauteur]; [largeur])
           const b = n.args[0]?.t === "ref" ? n.args[0].ref : null; if (!b) return E.ref; const si = sheetIdx(b.sheet, ctx.si); if (si < 0) return E.ref;
@@ -9299,12 +9921,20 @@ export function toExcelFormula(f) {
 
 ```
 
-<!-- FILE: frontend/src/sheet/files.js sha256=f118e5947449ca343dd173ec7d487c482166d4d0120ad3c1d7eff469dd5b3a44 -->
+<!-- FILE: frontend/src/sheet/files.js sha256=cd13fb9d9f1218036abd20060c90c059345d2d7d6dba4096c2ff3dc61bfee5db -->
 ```javascript
 // Import / export de classeurs : XLSX (Excel), ODS (LibreOffice), CSV/TSV, JSON. fflate (déjà livré) pour le zip.
-import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
+import { unzipSync as rawUnzip, zipSync, strToU8, strFromU8 } from "fflate";
 import { addr, colName, colIndex, parseAddr, makeEvaluator, parseCsv, toCsv, toExcelFormula, shiftFormula, emptySheet, isErr, parseDateText, toSerial, usedBounds } from "./engine.js";
 
+import { LIMITS } from "./memory.js";
+import { parseXls } from "./xls.js";
+
+// Décompression bornée : une archive piégée (quelques Ko qui s'étendent en Go) ferait planter la fenêtre.
+function unzipSync(bytes) {
+  let total = 0;
+  return rawUnzip(bytes, { filter: (f) => { total += f.originalSize; if (total > LIMITS.unzipBytes) throw new Error("fichier trop volumineux une fois décompressé"); return true; } });
+}
 const LIMIT_ROWS = 20000, LIMIT_COLS = 200;
 const xml = (s) => new DOMParser().parseFromString(s, "application/xml");
 const kids = (n, name) => [...n.getElementsByTagNameNS("*", name)];
@@ -9409,25 +10039,53 @@ function sheetImages(files, sheetPath, sheetDoc) {
   return out;
 }
 // Graphiques Excel (xl/charts/chartN.xml) : type, séries (nom, catégories, valeurs = références vivantes), couleurs, ancre.
-const CHART_TYPES = { barChart: "bar", bar3DChart: "bar", lineChart: "line", line3DChart: "line", pieChart: "pie", pie3DChart: "pie", doughnutChart: "doughnut", areaChart: "area", area3DChart: "area", scatterChart: "scatter", radarChart: "line" };
-function parseChart(cx) {
+const CHART_TYPES = { barChart: "bar", bar3DChart: "bar", lineChart: "line", line3DChart: "line", pieChart: "pie", pie3DChart: "pie", doughnutChart: "doughnut", areaChart: "area", area3DChart: "area", scatterChart: "scatter", bubbleChart: "bubble", radarChart: "radar", stockChart: "line", ofPieChart: "pie" };
+const chartTheme = (files) => {
+  const out = {}, f = files["xl/theme/theme1.xml"]; if (!f) return out;
+  for (const n of ["accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "dk1", "dk2", "lt1", "lt2"]) { const m = new RegExp(`<a:${n}>.*?(?:val|lastClr)="([0-9A-Fa-f]{6})"`).exec(text(f)); if (m) out[n] = "#" + m[1]; }
+  out.tx1 = out.dk1; out.bg1 = out.lt1; out.tx2 = out.dk2; out.bg2 = out.lt2; return out;
+};
+// Couleur DrawingML : srgbClr ou schemeClr (thème), avec lumMod/lumOff (luminosité) et alpha.
+function drawColor(n, theme) {
+  const c = n && [...n.children].find((x) => x.localName === "srgbClr" || x.localName === "schemeClr"); if (!c) return null;
+  let hex = c.localName === "srgbClr" ? "#" + c.getAttribute("val") : theme[c.getAttribute("val")]; if (!hex) return null;
+  const m = (nm) => { const e = [...c.children].find((x) => x.localName === nm); return e ? +e.getAttribute("val") / 100000 : null; };
+  const lm = m("lumMod"), lo = m("lumOff"), al = m("alpha");
+  if (lm != null || lo != null) {
+    let r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, sat = 0, l = (mx + mn) / 2;
+    if (mx !== mn) { const d = mx - mn; sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
+    l = Math.min(1, Math.max(0, l * (lm ?? 1) + (lo ?? 0)));
+    const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat, p2 = 2 * l - q, k = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p2 + (q - p2) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p2 + (q - p2) * (2 / 3 - t) * 6 : p2; };
+    const to = (v) => Math.round(v * 255).toString(16).padStart(2, "0");
+    hex = sat === 0 ? "#" + to(l).repeat(3) : "#" + to(k(h + 1 / 3)) + to(k(h)) + to(k(h - 1 / 3));
+  }
+  return { hex, alpha: al };
+}
+function parseChart(cx, theme = {}) {
   const d = xml(text(cx)), pa = kids(d, "plotArea")[0]; if (!pa) return null;
-  const el = [...pa.children].find((x) => CHART_TYPES[x.localName]); if (!el) return null;
+  const els = [...pa.children].filter((x) => CHART_TYPES[x.localName]); if (!els.length) return null;
+  const el = els.find((x) => CHART_TYPES[x.localName] === "bar") || els[0]; // graphique combiné : les colonnes sont au fond, le reste se superpose en lignes
   const child = (n, nm) => [...n.children].find((x) => x.localName === nm);
   const f = (n) => kids(n, "f")[0]?.textContent || "";
-  const clr = (n) => { const sp = n && child(n, "spPr"), c = sp && kids(sp, "srgbClr")[0]; return c ? "#" + c.getAttribute("val") : null; };
+  const fillOf = (n) => { const sp = n && child(n, "spPr"), fl = sp && child(sp, "solidFill"); return fl ? drawColor(fl, theme) : null; };
+  const clr = (n) => fillOf(n)?.hex || null;
   const lit = (n) => { const pts = kids(n, "pt"); return pts.length ? pts.map((p) => kids(p, "v")[0]?.textContent ?? "") : null; };
-  const series = [...el.children].filter((x) => x.localName === "ser").map((s, i) => {
+  const series = els.flatMap((g) => [...g.children].filter((x) => x.localName === "ser").map((s) => ({ s, over: g !== el && ["line", "area", "scatter"].includes(CHART_TYPES[g.localName]) }))).map(({ s, over }, i) => {
     const tx = child(s, "tx"), cat = child(s, "cat") || child(s, "xVal"), val = child(s, "val") || child(s, "yVal");
     const pts = {}; for (const dp of [...s.children].filter((x) => x.localName === "dPt")) { const k = clr(dp); if (k) pts[+kids(dp, "idx")[0]?.getAttribute("val")] = k; }
-    return { name: tx ? (f(tx) || kids(tx, "v")[0]?.textContent || "") : "", nameRef: tx ? f(tx) : "", cat: cat ? f(cat) : "", val: val ? f(val) : "", catLit: cat && !f(cat) ? lit(cat) : null, valLit: val && !f(val) ? lit(val) : null, color: clr(s), pts };
+    return { name: tx ? (f(tx) || kids(tx, "v")[0]?.textContent || "") : "", nameRef: tx ? f(tx) : "", cat: cat ? f(cat) : "", val: val ? f(val) : "", catLit: cat ? lit(cat) : null, valLit: val ? lit(val) : null, kind: over ? "line" : undefined, color: clr(s), alpha: fillOf(s)?.alpha ?? null, line: (() => { const ln = child(s, "spPr") && child(child(s, "spPr"), "ln"), fl = ln && child(ln, "solidFill"); return fl ? drawColor(fl, theme)?.hex : null; })(), size: child(s, "bubbleSize") ? f(child(s, "bubbleSize")) : "", labelSer: !!kids(s, "showSerName").find((x) => x.getAttribute("val") === "1"), labelPos: kids(s, "dLblPos")[0]?.getAttribute("val") || "", pts };
+  });
+  const axes = [...pa.children].filter((x) => x.localName === "valAx" || x.localName === "dateAx" || x.localName === "catAx").map((a) => {
+    const sc = child(a, "scaling"), v = (n, nm) => { const e = n && child(n, nm); return e ? e.getAttribute("val") : null; };
+    return { pos: v(a, "axPos"), del: v(a, "delete") === "1", min: v(sc, "min") != null ? +v(sc, "min") : null, max: v(sc, "max") != null ? +v(sc, "max") : null, rev: v(sc, "orientation") === "maxMin", fmt: child(a, "numFmt")?.getAttribute("formatCode") || "", lblPos: v(a, "tickLblPos") || "nextTo", unit: v(a, "majorUnit") != null ? +v(a, "majorUnit") : null, grid: !!child(a, "majorGridlines") };
   });
   const tt = child(d.documentElement, "chart") && child(child(d.documentElement, "chart"), "title");
   const grouping = child(el, "grouping")?.getAttribute("val") || "clustered", dir = child(el, "barDir")?.getAttribute("val") || "col";
-  return { type: CHART_TYPES[el.localName], dir, grouping, title: tt ? kids(tt, "t").map((x) => x.textContent).join("") : "", series };
+  return { type: CHART_TYPES[el.localName], dir, grouping, title: tt ? kids(tt, "t").map((x) => x.textContent).join("") : "", series, axes, bubbleScale: +(child(el, "bubbleScale")?.getAttribute("val") || 100) };
 }
 function sheetCharts(files, sheetPath, sheetDoc) {
-  const out = [], dr = kids(sheetDoc, "drawing")[0]; if (!dr) return out;
+  const out = [], theme = chartTheme(files), dr = kids(sheetDoc, "drawing")[0]; if (!dr) return out;
   const id = dr.getAttribute("r:id") || dr.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
   const dpath = relsOf(files, sheetPath)[id]; if (!dpath || !files[dpath]) return out;
   const drels = relsOf(files, dpath), dd = xml(text(files[dpath])), num = (n, nm) => +(kids(n, nm)[0]?.textContent || 0);
@@ -9436,7 +10094,7 @@ function sheetCharts(files, sheetPath, sheetDoc) {
     const ch = kids(a, "chart")[0]; if (!ch) continue;
     const rid = ch.getAttribute("r:id") || ch.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"), mp = drels[rid];
     if (!mp || !files[mp]) continue;
-    let c; try { c = parseChart(files[mp]); } catch { c = null; } if (!c || !c.series.length) continue;
+    let c; try { c = parseChart(files[mp], theme); } catch { c = null; } if (!c || !c.series.length) continue;
     const kidOf = (n) => [...a.children].find((x) => x.localName === n), e = kids(a, "ext")[0];
     out.push({ ...c, from: pos(kidOf("from")), to: pos(kidOf("to")), w: e ? Math.round(+e.getAttribute("cx") / 9525) : 0, h: e ? Math.round(+e.getAttribute("cy") / 9525) : 0 });
   }
@@ -9628,9 +10286,10 @@ export const exportJson = (wb) => JSON.stringify(wb, null, 2);
 // Lit un fichier choisi par l'utilisateur ; renvoie un classeur {sheets:[…]}.
 export async function importFile(file) {
   const name = file.name.toLowerCase();
+  if (file.size > LIMITS.fileBytes) throw new Error(`fichier trop volumineux (${Math.round(file.size / 1e6)} Mo, maximum ${LIMITS.fileBytes / 1e6} Mo)`);
   if (/\.(xlsx|xlsm|xltx)$/.test(name)) return importXlsx(new Uint8Array(await file.arrayBuffer()));
   if (/\.(ods|ots)$/.test(name)) return importOds(new Uint8Array(await file.arrayBuffer()));
-  if (/\.xls$/.test(name)) throw new Error("ancien format .xls : enregistre-le d'abord en .xlsx (ou .ods) depuis Excel / LibreOffice");
+  if (/\.xl[st]$/.test(name)) return parseXls(new Uint8Array(await file.arrayBuffer()), { nfFromCode, BUILTIN_NF, emptySheet });
   const txt = await file.text();
   if (/\.json$/.test(name)) { const j = JSON.parse(txt); if (!Array.isArray(j.sheets)) throw new Error("JSON : classeur attendu"); return { version: 1, active: 0, ...j }; }
   const rows = parseCsv(txt), sh = emptySheet(file.name.replace(/\.[^.]+$/, "").slice(0, 31) || "Import");
@@ -9638,6 +10297,1012 @@ export async function importFile(file) {
   return { version: 1, active: 0, sheets: [sh] };
 }
 void toSerial;
+
+```
+
+<!-- FILE: frontend/src/sheet/fn_extra.js sha256=315a0c2882a371e0e20d98b872d70ab649e4bef31eba76eb0959b68445d520fc -->
+```javascript
+// Fonctions supplémentaires du Tableur (compatibilité Excel) : mathématiques, statistiques, lois, finance, dates, texte, recherche, matrices.
+import * as M from "./fn_math.js";
+
+export function buildExtra(h) {
+  const { E, Rng, isErr, num, str, truthy, numbers, flatVals, criterion, scalar, toSerial, fromSerial, FN } = h;
+  const X = {};
+  const rows = (a) => (a instanceof Rng ? a.rows : [[a]]);
+  const c0 = (a) => (a instanceof Rng ? a.rows[0]?.[0] : a);
+  const N = (a, d) => (a === undefined ? d : num(c0(a)));
+  // fonction scalaire numérique : coercition des arguments, erreurs propagées, NaN → #NUM!
+  const F = (f) => scalar((...x) => {
+    const n = x.map((v) => (v === undefined ? undefined : num(v))); const e = n.find(isErr); if (e) return e;
+    const r = f(...n); return typeof r === "number" && !Number.isFinite(r) ? E.num : r;
+  });
+  const arr = (r) => new Rng(r);
+  const col = (v) => arr(v.map((x) => [x]));
+  const row = (v) => arr([v]);
+  const nums = (a) => { const n = numbers(Array.isArray(a) ? a : [a]); return n; };
+  const sortedN = (a) => { const n = nums(a); return isErr(n) ? n : [...n].sort((x, y) => x - y); };
+  const mean = (v) => v.reduce((s, x) => s + x, 0) / v.length;
+  const pairs = (a, b) => { const x = flatVals([a]), y = flatVals([b]), px = [], py = []; for (let i = 0; i < Math.min(x.length, y.length); i++) if (typeof x[i] === "number" && typeof y[i] === "number") { px.push(x[i]); py.push(y[i]); } return [px, py]; };
+  const alias = (to, from) => { X[to] = (a, c) => FN[from](a, c); };
+  const intg = (v) => Math.trunc(v);
+
+  // ----- mathématiques -----
+  Object.assign(X, {
+    ACOSH: F((x) => (x < 1 ? NaN : Math.acosh(x))), ASINH: F(Math.asinh), ATANH: F((x) => (Math.abs(x) >= 1 ? NaN : Math.atanh(x))),
+    COT: F((x) => (x === 0 ? NaN : 1 / Math.tan(x))), COTH: F((x) => (x === 0 ? NaN : 1 / Math.tanh(x))), CSC: F((x) => 1 / Math.sin(x)), CSCH: F((x) => 1 / Math.sinh(x)),
+    SEC: F((x) => 1 / Math.cos(x)), SECH: F((x) => 1 / Math.cosh(x)), ACOT: F((x) => Math.PI / 2 - Math.atan(x)), ACOTH: F((x) => (Math.abs(x) <= 1 ? NaN : 0.5 * Math.log((x + 1) / (x - 1)))),
+    SQRTPI: F((x) => (x < 0 ? NaN : Math.sqrt(x * Math.PI))),
+    GAMMA: F((x) => (x <= 0 && x === Math.floor(x) ? NaN : M.gammaFn(x))), GAMMALN: F((x) => (x <= 0 ? NaN : M.lgamma(x))), "GAMMALN.PRECISE": F((x) => (x <= 0 ? NaN : M.lgamma(x))),
+    COMBIN: F((n, k) => { n = intg(n); k = intg(k); if (n < 0 || k < 0 || k > n) return E.num; let r = 1; for (let i = 1; i <= Math.min(k, n - k); i++) r = r * (n - Math.min(k, n - k) + i) / i; return Math.round(r); }),
+    COMBINA: F((n, k) => { n = intg(n); k = intg(k); if (n < 0 || k < 0 || (n === 0 && k > 0)) return E.num; if (k === 0) return 1; const m = n + k - 1, q = Math.min(k, m - k); let r = 1; for (let i = 1; i <= q; i++) r = r * (m - q + i) / i; return Math.round(r); }),
+    PERMUT: F((n, k) => { n = intg(n); k = intg(k); if (n < 0 || k < 0 || k > n) return E.num; let r = 1; for (let i = 0; i < k; i++) r *= n - i; return r; }),
+    PERMUTATIONA: F((n, k) => (n < 0 || k < 0 ? E.num : intg(n) ** intg(k))),
+    FACTDOUBLE: F((n) => { n = intg(n); if (n < -1) return E.num; let r = 1; for (let i = n; i > 1; i -= 2) r *= i; return r; }),
+    MULTINOMIAL: (a) => { const n = numbers(a); if (isErr(n)) return n; if (n.some((x) => x < 0)) return E.num; const s = n.reduce((p, q) => p + intg(q), 0); return Math.round(Math.exp(M.lgamma(s + 1) - n.reduce((p, q) => p + M.lgamma(intg(q) + 1), 0))); },
+    "CEILING.MATH": F((x, s = 1, m = 0) => { s = Math.abs(s); if (s === 0) return 0; return x < 0 && !m ? Math.trunc(x / s) * s : Math.ceil(x / s) * s; }),
+    "FLOOR.MATH": F((x, s = 1, m = 0) => { s = Math.abs(s); if (s === 0) return 0; return x < 0 && !m ? Math.ceil(x / s) * s : Math.floor(x / s) * s; }),
+    "CEILING.PRECISE": F((x, s = 1) => (s === 0 ? 0 : Math.ceil(x / Math.abs(s)) * Math.abs(s))), "ISO.CEILING": F((x, s = 1) => (s === 0 ? 0 : Math.ceil(x / Math.abs(s)) * Math.abs(s))),
+    "FLOOR.PRECISE": F((x, s = 1) => (s === 0 ? 0 : Math.floor(x / Math.abs(s)) * Math.abs(s))),
+    BASE: F((n, r, min = 0) => (r < 2 || r > 36 || n < 0 ? E.num : intg(n).toString(r).toUpperCase().padStart(min, "0"))),
+    DECIMAL: scalar((t, r) => { const rad = num(r); const s = str(t).trim().toUpperCase(); if (isErr(rad) || rad < 2 || rad > 36 || !s) return E.num; let v = 0; for (const ch of s) { const d = parseInt(ch, 36); if (Number.isNaN(d) || d >= rad) return E.num; v = v * rad + d; } return v; }),
+    ARABIC: scalar((t) => { const s = str(t).toUpperCase().trim(); if (!s) return 0; const V = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }; let tot = 0; for (let i = 0; i < s.length; i++) { const v = V[s[i]], nx = V[s[i + 1]]; if (!v) return E.val; tot += nx > v ? -v : v; } return tot; }),
+    ROMAN: F((n) => { n = intg(n); if (n < 0 || n > 3999) return E.val; if (n === 0) return ""; const T = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]; let s = ""; for (const [v, r] of T) while (n >= v) { s += r; n -= v; } return s; }),
+    SUMX2MY2: (a) => { const [x, y] = pairs(a[0], a[1]); return x.reduce((s, v, i) => s + v * v - y[i] * y[i], 0); },
+    SUMX2PY2: (a) => { const [x, y] = pairs(a[0], a[1]); return x.reduce((s, v, i) => s + v * v + y[i] * y[i], 0); },
+    SUMXMY2: (a) => { const [x, y] = pairs(a[0], a[1]); return x.reduce((s, v, i) => s + (v - y[i]) ** 2, 0); },
+    SERIESSUM: (a) => { const x = N(a[0]), n = N(a[1]), m = N(a[2]), co = nums(a[3]); for (const v of [x, n, m]) if (isErr(v)) return v; if (isErr(co)) return co; return co.reduce((s, c, i) => s + c * x ** (n + i * m), 0); },
+    RANDARRAY: (a) => { const r = N(a[0], 1), cc = N(a[1], 1), lo = N(a[2], 0), hi = N(a[3], 1), int = a[4] !== undefined && truthy(c0(a[4])) === true; return arr(Array.from({ length: r }, () => Array.from({ length: cc }, () => (int ? Math.floor(lo + Math.random() * (hi - lo + 1)) : lo + Math.random() * (hi - lo))))); },
+    AGGREGATE: (a) => {
+      const f = N(a[0]), opt = N(a[1]); if (isErr(f)) return f; const names = { 1: "AVERAGE", 2: "COUNT", 3: "COUNTA", 4: "MAX", 5: "MIN", 6: "PRODUCT", 7: "STDEV", 8: "STDEVP", 9: "SUM", 10: "VAR", 11: "VARP", 12: "MEDIAN", 13: "MODE", 14: "LARGE", 15: "SMALL", 16: "PERCENTILE", 17: "QUARTILE", 18: "PERCENTILE.EXC", 19: "QUARTILE.EXC" };
+      const fn = FN[names[f]]; if (!fn) return E.val; const skip = [2, 3, 6, 7].includes(opt);
+      const rest = a.slice(2).map((x) => (x instanceof Rng && skip ? arr(x.rows.map((r) => r.filter((v) => !isErr(v)))) : x));
+      return fn(rest);
+    },
+    MDETERM: (a) => { const m = rows(a[0]).map((r) => r.map(num)); const n = m.length; if (!n || m.some((r) => r.length !== n || r.some(isErr))) return E.val; return det(m); },
+    MINVERSE: (a) => { const m = rows(a[0]).map((r) => r.map(num)); const n = m.length; if (!n || m.some((r) => r.length !== n || r.some(isErr))) return E.val; const inv = invert(m); return inv ? arr(inv) : E.num; },
+    MMULT: (a) => { const A = rows(a[0]).map((r) => r.map(num)), B = rows(a[1]).map((r) => r.map(num)); if (!A.length || A[0].length !== B.length || [...A, ...B].some((r) => r.some(isErr))) return E.val; return arr(A.map((r) => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0)))); },
+    MUNIT: (a) => { const n = N(a[0]); if (isErr(n) || n < 1) return E.val; return arr(Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)))); },
+  });
+  function det(m) { const n = m.length, a = m.map((r) => [...r]); let d = 1; for (let i = 0; i < n; i++) { let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(a[r][i]) > Math.abs(a[p][i])) p = r; if (Math.abs(a[p][i]) < 1e-300) return 0; if (p !== i) { [a[p], a[i]] = [a[i], a[p]]; d = -d; } d *= a[i][i]; for (let r = i + 1; r < n; r++) { const f = a[r][i] / a[i][i]; for (let c = i; c < n; c++) a[r][c] -= f * a[i][c]; } } return d; }
+  function invert(m) { const n = m.length, a = m.map((r, i) => [...r, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]); for (let i = 0; i < n; i++) { let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(a[r][i]) > Math.abs(a[p][i])) p = r; if (Math.abs(a[p][i]) < 1e-12) return null; [a[p], a[i]] = [a[i], a[p]]; const d = a[i][i]; for (let c = 0; c < 2 * n; c++) a[i][c] /= d; for (let r = 0; r < n; r++) if (r !== i) { const f = a[r][i]; for (let c = 0; c < 2 * n; c++) a[r][c] -= f * a[i][c]; } } return a.map((r) => r.slice(n)); }
+
+  // ----- statistiques -----
+  const vals = (a) => nums(a);
+  const withV = (f) => (a) => { const v = vals(a); return isErr(v) ? v : f(v); };
+  const pct = (s, k) => { const p = k * (s.length - 1), i = Math.floor(p); return s[i] + (i + 1 < s.length ? (p - i) * (s[i + 1] - s[i]) : 0); };
+  const pctExc = (s, k) => { const n = s.length, p = k * (n + 1); if (p < 1 || p > n) return null; const i = Math.floor(p); return s[i - 1] + (i < n ? (p - i) * (s[i] - s[i - 1]) : 0); };
+  Object.assign(X, {
+    AVEDEV: withV((v) => { if (!v.length) return E.num; const m = mean(v); return mean(v.map((x) => Math.abs(x - m))); }),
+    DEVSQ: withV((v) => { const m = mean(v); return v.reduce((s, x) => s + (x - m) ** 2, 0); }),
+    KURT: withV((v) => { const n = v.length; if (n < 4) return E.div; const m = mean(v), s = Math.sqrt(v.reduce((q, x) => q + (x - m) ** 2, 0) / (n - 1)); if (!s) return E.div; return n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * v.reduce((q, x) => q + ((x - m) / s) ** 4, 0) - 3 * (n - 1) ** 2 / ((n - 2) * (n - 3)); }),
+    SKEW: withV((v) => { const n = v.length; if (n < 3) return E.div; const m = mean(v), s = Math.sqrt(v.reduce((q, x) => q + (x - m) ** 2, 0) / (n - 1)); if (!s) return E.div; return n / ((n - 1) * (n - 2)) * v.reduce((q, x) => q + ((x - m) / s) ** 3, 0); }),
+    "SKEW.P": withV((v) => { const n = v.length; if (n < 1) return E.div; const m = mean(v), s = Math.sqrt(v.reduce((q, x) => q + (x - m) ** 2, 0) / n); if (!s) return E.div; return v.reduce((q, x) => q + ((x - m) / s) ** 3, 0) / n; }),
+    HARMEAN: withV((v) => (!v.length || v.some((x) => x <= 0) ? E.num : v.length / v.reduce((s, x) => s + 1 / x, 0))),
+    TRIMMEAN: (a) => { const v = sortedN(a[0]), p = N(a[1]); if (isErr(v)) return v; if (isErr(p) || p < 0 || p >= 1) return E.num; const k = Math.floor(v.length * p / 2); const w = v.slice(k, v.length - k); return mean(w); },
+    STANDARDIZE: F((x, m, s) => (s <= 0 ? E.num : (x - m) / s)),
+    "PERCENTILE.INC": (a, c) => FN.PERCENTILE(a, c), "QUARTILE.INC": (a, c) => FN.QUARTILE(a, c),
+    "PERCENTILE.EXC": (a) => { const s = sortedN(a[0]), k = N(a[1]); if (isErr(s)) return s; if (isErr(k)) return k; const r = pctExc(s, k); return r == null ? E.num : r; },
+    "QUARTILE.EXC": (a) => { const s = sortedN(a[0]), q = N(a[1]); if (isErr(s)) return s; if (isErr(q) || q < 1 || q > 3) return E.num; const r = pctExc(s, q / 4); return r == null ? E.num : r; },
+    "PERCENTRANK.INC": (a) => prank(a, false), PERCENTRANK: (a) => prank(a, false), "PERCENTRANK.EXC": (a) => prank(a, true),
+    "MODE.SNGL": (a, c) => FN.MODE(a, c),
+    "MODE.MULT": (a) => { const v = vals(a); if (isErr(v)) return v; const c = new Map(); let best = 1; for (const x of v) { const k = (c.get(x) || 0) + 1; c.set(x, k); best = Math.max(best, k); } if (best < 2) return E.na; return col([...c].filter(([, k]) => k === best).map(([x]) => x)); },
+    COVAR: (a) => cov(a, 0), "COVARIANCE.P": (a) => cov(a, 0), "COVARIANCE.S": (a) => cov(a, 1),
+    PEARSON: (a, c) => FN.CORREL(a, c), "FORECAST.LINEAR": (a, c) => FN.FORECAST(a, c),
+    STEYX: (a) => { const [y, x] = pairs(a[0], a[1]); const n = y.length; if (n < 3) return E.div; const mx = mean(x), my = mean(y); const sxx = x.reduce((s, v) => s + (v - mx) ** 2, 0), syy = y.reduce((s, v) => s + (v - my) ** 2, 0), sxy = x.reduce((s, v, i) => s + (v - mx) * (y[i] - my), 0); if (!sxx) return E.div; return Math.sqrt(Math.max(0, (syy - sxy * sxy / sxx) / (n - 2))); },
+    MAXA: (a) => { const v = valsA(a); return isErr(v) ? v : v.length ? Math.max(...v) : 0; }, MINA: (a) => { const v = valsA(a); return isErr(v) ? v : v.length ? Math.min(...v) : 0; },
+    AVERAGEA: (a) => { const v = valsA(a); return isErr(v) ? v : v.length ? mean(v) : E.div; },
+    STDEVA: (a) => { const v = valsA(a); return isErr(v) ? v : v.length < 2 ? E.div : Math.sqrt(v.reduce((s, x) => s + (x - mean(v)) ** 2, 0) / (v.length - 1)); },
+    STDEVPA: (a) => { const v = valsA(a); return isErr(v) ? v : !v.length ? E.div : Math.sqrt(v.reduce((s, x) => s + (x - mean(v)) ** 2, 0) / v.length); },
+    VARA: (a) => { const v = valsA(a); return isErr(v) ? v : v.length < 2 ? E.div : v.reduce((s, x) => s + (x - mean(v)) ** 2, 0) / (v.length - 1); },
+    VARPA: (a) => { const v = valsA(a); return isErr(v) ? v : !v.length ? E.div : v.reduce((s, x) => s + (x - mean(v)) ** 2, 0) / v.length; },
+    FREQUENCY: (a) => { const d = vals(a[0]), b = vals(a[1]); if (isErr(d)) return d; if (isErr(b)) return b; const sb = [...b].sort((p, q) => p - q), out = new Array(sb.length + 1).fill(0); for (const x of d) { let i = 0; while (i < sb.length && x > sb[i]) i++; out[i]++; } return col(out); },
+    PROB: (a) => { const x = vals(a[0]), p = vals(a[1]), lo = N(a[2]), hi = a[3] === undefined ? lo : N(a[3]); if (isErr(x)) return x; if (isErr(p)) return p; if (isErr(lo)) return lo; if (isErr(hi)) return hi; if (x.length !== p.length || p.some((q) => q < 0 || q > 1) || Math.abs(p.reduce((s, q) => s + q, 0) - 1) > 1e-9) return E.num; return x.reduce((s, v, i) => s + (v >= lo && v <= hi ? p[i] : 0), 0); },
+    LINEST: (a) => linest(a, false), LOGEST: (a) => linest(a, true), TREND: (a) => trend(a, false), GROWTH: (a) => trend(a, true),
+  });
+  function valsA(a) {
+    const out = [];
+    for (const x of a) {
+      if (x instanceof Rng) { for (const v of x.flat()) { if (isErr(v)) return v; if (typeof v === "number") out.push(v); else if (typeof v === "boolean") out.push(v ? 1 : 0); else if (typeof v === "string" && v !== "") out.push(0); } }
+      else { const n = num(x); if (isErr(n)) return n; out.push(n); }
+    }
+    return out;
+  }
+  function prank(a, exc) {
+    const s = sortedN(a[0]), x = N(a[1]), sig = N(a[2], 3); if (isErr(s)) return s; if (isErr(x)) return x; const n = s.length; if (!n || x < s[0] || x > s[n - 1]) return E.na;
+    let r; const i = s.findIndex((v) => v >= x);
+    if (s[i] === x) r = exc ? (s.indexOf(x) + 1) / (n + 1) : s.indexOf(x) / (n - 1);
+    else { const f = (x - s[i - 1]) / (s[i] - s[i - 1]); r = exc ? (i + f) / (n + 1) : (i - 1 + f) / (n - 1); }
+    const p = 10 ** sig; return Math.floor(r * p) / p;
+  }
+  function cov(a, ddof) { const [x, y] = pairs(a[0], a[1]); if (x.length < 1 + ddof) return E.div; const mx = mean(x), my = mean(y); return x.reduce((s, v, i) => s + (v - mx) * (y[i] - my), 0) / (x.length - ddof); }
+  // moindres carrés : y (vecteur), x (colonnes ou lignes de variables)
+  function design(yA, xA) {
+    const y = flatVals([yA]).map((v) => (typeof v === "number" ? v : NaN)); const n = y.length; if (!n || y.some(Number.isNaN)) return null;
+    let X2;
+    if (xA === undefined || xA === null) X2 = y.map((_, i) => [i + 1]);
+    else { const r = rows(xA).map((q) => q.map((v) => (typeof v === "number" ? v : NaN))); if (r.length === n) X2 = r; else if (r[0]?.length === n) X2 = r[0].map((_, j) => r.map((q) => q[j])); else return null; }
+    if (X2.some((q) => q.some(Number.isNaN))) return null;
+    return { y, X: X2 };
+  }
+  function solve(X2, y, konst) {
+    const k = X2[0].length, p = k + (konst ? 1 : 0), A = Array.from({ length: p }, () => new Array(p).fill(0)), B = new Array(p).fill(0);
+    X2.forEach((xr, i) => { const v = konst ? [...xr, 1] : xr; for (let a = 0; a < p; a++) { B[a] += v[a] * y[i]; for (let b = 0; b < p; b++) A[a][b] += v[a] * v[b]; } });
+    const inv = invert(A); if (!inv) return null; return { beta: inv.map((r) => r.reduce((s, v, j) => s + v * B[j], 0)), inv, p };
+  }
+  function linest(a, log) {
+    const d = design(a[0], a[1]); if (!d) return E.val; const konst = a[2] === undefined || truthy(c0(a[2])) !== false, stats = a[3] !== undefined && truthy(c0(a[3])) === true;
+    const y = log ? d.y.map(Math.log) : d.y; if (log && y.some((v) => !Number.isFinite(v))) return E.num;
+    const s = solve(d.X, y, konst); if (!s) return E.num; const k = d.X[0].length, n = y.length;
+    const coef = s.beta.slice(0, k).reverse(), b = konst ? s.beta[k] : 0;
+    const out = [[...coef, konst ? b : 0].map((v) => (log ? Math.exp(v) : v))];
+    if (stats) {
+      const pred = d.X.map((xr) => xr.reduce((t, v, j) => t + v * s.beta[j], konst ? b : 0)), sse = y.reduce((t, v, i) => t + (v - pred[i]) ** 2, 0), my = mean(y);
+      const sst = konst ? y.reduce((t, v) => t + (v - my) ** 2, 0) : y.reduce((t, v) => t + v * v, 0), df = n - s.p, ssr = sst - sse, r2 = sst ? ssr / sst : 0, sey = df > 0 ? Math.sqrt(sse / df) : 0;
+      const se = s.inv.map((r, i) => sey * Math.sqrt(Math.max(0, r[i])));
+      const seRow = [...se.slice(0, k).reverse(), konst ? se[k] : 0];
+      out.push(seRow); out.push([r2, sey, ...new Array(k - 1).fill(E.na)]); out.push([df > 0 && sse ? (ssr / k) / (sse / df) : E.na, df, ...new Array(k - 1).fill(E.na)]); out.push([ssr, sse, ...new Array(k - 1).fill(E.na)]);
+      while (out[1].length < k + 1) out[1].push(E.na);
+      for (let i = 2; i < out.length; i++) while (out[i].length < k + 1) out[i].push(E.na);
+    }
+    return arr(out);
+  }
+  function trend(a, log) {
+    const d = design(a[0], a[1]); if (!d) return E.val; const konst = a[3] === undefined || truthy(c0(a[3])) !== false; const y = log ? d.y.map(Math.log) : d.y;
+    const s = solve(d.X, y, konst); if (!s) return E.num; const k = d.X[0].length;
+    let nx = a[2] === undefined ? d.X : (() => { const r = rows(a[2]).map((q) => q.map(num)); return r[0].length === k ? r : r[0].map((_, j) => r.map((q) => q[j])); })();
+    if (a[2] !== undefined && k === 1) nx = rows(a[2]).flat().map((v) => [num(v)]);
+    const keepShape = a[2] === undefined ? d.y.length : null;
+    const res = nx.map((xr) => { const v = xr.reduce((t, q, j) => t + q * s.beta[j], konst ? s.beta[k] : 0); return log ? Math.exp(v) : v; });
+    void keepShape; return col(res);
+  }
+
+  // ----- lois de probabilité -----
+  const cumf = (v) => truthy(v) === true;
+  Object.assign(X, {
+    "NORM.DIST": F((x, m, s, cum) => (s <= 0 ? E.num : cum ? M.normCdf((x - m) / s) : M.normPdf((x - m) / s) / s)),
+    "NORM.S.DIST": F((z, cum = 1) => (cum ? M.normCdf(z) : M.normPdf(z))), NORMSDIST: F((z) => M.normCdf(z)),
+    "NORM.INV": F((p, m, s) => (s <= 0 || p <= 0 || p >= 1 ? E.num : m + s * M.normInv(p))), "NORM.S.INV": F((p) => (p <= 0 || p >= 1 ? E.num : M.normInv(p))),
+    "LOGNORM.DIST": F((x, m, s, cum) => (x <= 0 || s <= 0 ? E.num : cum ? M.normCdf((Math.log(x) - m) / s) : M.normPdf((Math.log(x) - m) / s) / (s * x))), LOGNORMDIST: F((x, m, s) => (x <= 0 || s <= 0 ? E.num : M.normCdf((Math.log(x) - m) / s))),
+    "LOGNORM.INV": F((p, m, s) => (s <= 0 || p <= 0 || p >= 1 ? E.num : Math.exp(m + s * M.normInv(p)))),
+    "GAMMA.DIST": F((x, a, b, cum) => (x < 0 || a <= 0 || b <= 0 ? E.num : cum ? M.gammaCdf(x, a, b) : M.gammaPdf(x, a, b))), "GAMMA.INV": F((p, a, b) => (a <= 0 || b <= 0 ? E.num : M.invert((x) => M.gammaCdf(x, a, b), p, 0, Infinity))),
+    "BETA.DIST": F((x, a, b, cum, lo = 0, hi = 1) => { if (a <= 0 || b <= 0 || x < lo || x > hi || lo >= hi) return E.num; const z = (x - lo) / (hi - lo); return cum ? M.betaI(z, a, b) : M.betaPdf(z, a, b) / (hi - lo); }),
+    BETADIST: F((x, a, b, lo = 0, hi = 1) => { if (a <= 0 || b <= 0 || x < lo || x > hi || lo >= hi) return E.num; return M.betaI((x - lo) / (hi - lo), a, b); }),
+    "BETA.INV": F((p, a, b, lo = 0, hi = 1) => (a <= 0 || b <= 0 ? E.num : lo + (hi - lo) * M.invert((x) => M.betaI(x, a, b), p, 0, 1))),
+    "T.DIST": F((x, v, cum) => (v < 1 ? E.num : cum ? M.tCdf(x, intg(v)) : M.tPdf(x, intg(v)))), "T.DIST.2T": F((x, v) => (v < 1 || x < 0 ? E.num : 2 * (1 - M.tCdf(x, intg(v))))), "T.DIST.RT": F((x, v) => (v < 1 ? E.num : 1 - M.tCdf(x, intg(v)))),
+    TDIST: F((x, v, t) => (v < 1 || x < 0 || (t !== 1 && t !== 2) ? E.num : t * (1 - M.tCdf(x, intg(v))))),
+    "T.INV": F((p, v) => (v < 1 || p <= 0 || p >= 1 ? E.num : M.invert((x) => M.tCdf(x, intg(v)), p, -Infinity, Infinity))), "T.INV.2T": F((p, v) => (v < 1 || p <= 0 || p > 1 ? E.num : -M.invert((x) => M.tCdf(x, intg(v)), p / 2, -Infinity, Infinity))),
+    TINV: F((p, v) => (v < 1 || p <= 0 || p > 1 ? E.num : -M.invert((x) => M.tCdf(x, intg(v)), p / 2, -Infinity, Infinity))),
+    "CHISQ.DIST": F((x, k, cum) => (x < 0 || k < 1 ? E.num : cum ? M.chiCdf(x, intg(k)) : M.chiPdf(x, intg(k)))), "CHISQ.DIST.RT": F((x, k) => (x < 0 || k < 1 ? E.num : 1 - M.chiCdf(x, intg(k)))), CHIDIST: F((x, k) => (x < 0 || k < 1 ? E.num : 1 - M.chiCdf(x, intg(k)))),
+    "CHISQ.INV": F((p, k) => (k < 1 ? E.num : M.invert((x) => M.chiCdf(x, intg(k)), p, 0, Infinity))), "CHISQ.INV.RT": F((p, k) => (k < 1 ? E.num : M.invert((x) => M.chiCdf(x, intg(k)), 1 - p, 0, Infinity))), CHIINV: F((p, k) => (k < 1 ? E.num : M.invert((x) => M.chiCdf(x, intg(k)), 1 - p, 0, Infinity))),
+    "F.DIST": F((x, d1, d2, cum) => (x < 0 || d1 < 1 || d2 < 1 ? E.num : cum ? M.fCdf(x, intg(d1), intg(d2)) : M.fPdf(x, intg(d1), intg(d2)))), "F.DIST.RT": F((x, d1, d2) => (x < 0 || d1 < 1 || d2 < 1 ? E.num : 1 - M.fCdf(x, intg(d1), intg(d2)))), FDIST: F((x, d1, d2) => (x < 0 || d1 < 1 || d2 < 1 ? E.num : 1 - M.fCdf(x, intg(d1), intg(d2)))),
+    "F.INV": F((p, d1, d2) => (d1 < 1 || d2 < 1 ? E.num : M.invert((x) => M.fCdf(x, intg(d1), intg(d2)), p, 0, Infinity))), "F.INV.RT": F((p, d1, d2) => (d1 < 1 || d2 < 1 ? E.num : M.invert((x) => M.fCdf(x, intg(d1), intg(d2)), 1 - p, 0, Infinity))), FINV: F((p, d1, d2) => (d1 < 1 || d2 < 1 ? E.num : M.invert((x) => M.fCdf(x, intg(d1), intg(d2)), 1 - p, 0, Infinity))),
+    "BINOM.DIST": F((k, n, p, cum) => { k = intg(k); n = intg(n); return k < 0 || k > n || p < 0 || p > 1 ? E.num : cum ? M.binomCdf(k, n, p) : M.binomPmf(k, n, p); }),
+    "BINOM.INV": F((n, p, al) => { n = intg(n); if (n < 0 || p < 0 || p > 1 || al < 0 || al > 1) return E.num; for (let k = 0; k <= n; k++) if (M.binomCdf(k, n, p) >= al) return k; return n; }),
+    "POISSON.DIST": F((k, m, cum) => { k = intg(k); return k < 0 || m < 0 ? E.num : cum ? M.poissonCdf(k, m) : M.poissonPmf(k, m); }),
+    "EXPON.DIST": F((x, l, cum) => (x < 0 || l <= 0 ? E.num : cum ? 1 - Math.exp(-l * x) : l * Math.exp(-l * x))),
+    "WEIBULL.DIST": F((x, a, b, cum) => (x < 0 || a <= 0 || b <= 0 ? E.num : cum ? 1 - Math.exp(-((x / b) ** a)) : (a / b ** a) * x ** (a - 1) * Math.exp(-((x / b) ** a)))),
+    "HYPGEOM.DIST": F((k, n, K, Nn, cum) => { k = intg(k); n = intg(n); K = intg(K); Nn = intg(Nn); if (k < 0 || n < 0 || K < 0 || Nn < 1 || n > Nn || K > Nn || k > Math.min(n, K) || k < Math.max(0, n + K - Nn)) return E.num; const pm = (i) => Math.exp(lc(K, i) + lc(Nn - K, n - i) - lc(Nn, n)); if (!cum) return pm(k); let s = 0; for (let i = 0; i <= k; i++) if (i >= Math.max(0, n + K - Nn)) s += pm(i); return s; }),
+    "NEGBINOM.DIST": F((f, s, p, cum) => { f = intg(f); s = intg(s); if (f < 0 || s < 1 || p <= 0 || p >= 1) return E.num; const pm = (i) => Math.exp(lc(i + s - 1, s - 1) + s * Math.log(p) + i * Math.log(1 - p)); if (!cum) return pm(f); let t = 0; for (let i = 0; i <= f; i++) t += pm(i); return t; }),
+    "CONFIDENCE.NORM": F((al, sd, n) => (al <= 0 || al >= 1 || sd <= 0 || n < 1 ? E.num : -M.normInv(al / 2) * sd / Math.sqrt(intg(n)))),
+    "CONFIDENCE.T": F((al, sd, n) => (al <= 0 || al >= 1 || sd <= 0 || n < 2 ? E.num : -M.invert((x) => M.tCdf(x, intg(n) - 1), al / 2, -Infinity, Infinity) * sd / Math.sqrt(intg(n)))),
+    FISHER: F((x) => (Math.abs(x) >= 1 ? E.num : Math.atanh(x))), FISHERINV: F((y) => Math.tanh(y)), GAUSS: F((z) => M.normCdf(z) - 0.5), PHI: F((z) => M.normPdf(z)),
+    ERF: F((lo, hi) => (hi === undefined ? M.erf(lo) : M.erf(hi) - M.erf(lo))), "ERF.PRECISE": F((x) => M.erf(x)), ERFC: F((x) => M.erfc(x)), "ERFC.PRECISE": F((x) => M.erfc(x)),
+    "Z.TEST": (a) => { const v = vals(a[0]), x = N(a[1]); if (isErr(v)) return v; if (isErr(x)) return x; const sd = a[2] === undefined ? Math.sqrt(v.reduce((s, q) => s + (q - mean(v)) ** 2, 0) / (v.length - 1)) : N(a[2]); if (!sd || isErr(sd)) return E.div; return 1 - M.normCdf((mean(v) - x) / (sd / Math.sqrt(v.length))); },
+    "T.TEST": (a) => {
+      const A = vals(a[0]), B = vals(a[1]), tails = N(a[2]), type = N(a[3]); if (isErr(A)) return A; if (isErr(B)) return B; if (![1, 2].includes(tails) || ![1, 2, 3].includes(type)) return E.num;
+      const va = (v) => v.reduce((s, q) => s + (q - mean(v)) ** 2, 0) / (v.length - 1); let t, df;
+      if (type === 1) { if (A.length !== B.length) return E.na; const d = A.map((q, i) => q - B[i]); t = mean(d) / Math.sqrt(va(d) / d.length); df = d.length - 1; }
+      else if (type === 2) { df = A.length + B.length - 2; const sp = ((A.length - 1) * va(A) + (B.length - 1) * va(B)) / df; t = (mean(A) - mean(B)) / Math.sqrt(sp * (1 / A.length + 1 / B.length)); }
+      else { const s1 = va(A) / A.length, s2 = va(B) / B.length; t = (mean(A) - mean(B)) / Math.sqrt(s1 + s2); df = (s1 + s2) ** 2 / (s1 ** 2 / (A.length - 1) + s2 ** 2 / (B.length - 1)); }
+      if (!Number.isFinite(t)) return E.div; const p = betaTail(Math.abs(t), df); return tails === 1 ? p / 2 : p;
+    },
+    "F.TEST": (a) => { const A = vals(a[0]), B = vals(a[1]); if (isErr(A)) return A; if (isErr(B)) return B; if (A.length < 2 || B.length < 2) return E.div; const va = (v) => v.reduce((s, q) => s + (q - mean(v)) ** 2, 0) / (v.length - 1); const f = va(A) / va(B); if (!Number.isFinite(f)) return E.div; const p = M.fCdf(f, A.length - 1, B.length - 1); return 2 * Math.min(p, 1 - p); },
+    "CHISQ.TEST": (a) => { const O = rows(a[0]).flat().map(num), Ex = rows(a[1]).flat().map(num); if (O.length !== Ex.length || O.some(isErr) || Ex.some(isErr)) return E.na; const r = rows(a[0]), df = r.length > 1 && r[0].length > 1 ? (r.length - 1) * (r[0].length - 1) : O.length - 1; if (df < 1) return E.div; const chi = O.reduce((s, o, i) => s + (o - Ex[i]) ** 2 / Ex[i], 0); return 1 - M.chiCdf(chi, df); },
+  });
+  const lc = (n, k) => M.lgamma(n + 1) - M.lgamma(k + 1) - M.lgamma(n - k + 1);
+  const betaTail = (t, df) => M.betaI(df / (df + t * t), df / 2, 0.5);
+  for (const [a, b] of [["NORMDIST", "NORM.DIST"], ["NORMINV", "NORM.INV"], ["NORMSINV", "NORM.S.INV"], ["GAMMADIST", "GAMMA.DIST"], ["GAMMAINV", "GAMMA.INV"], ["BETAINV", "BETA.INV"], ["LOGINV", "LOGNORM.INV"], ["BINOMDIST", "BINOM.DIST"], ["CRITBINOM", "BINOM.INV"], ["POISSON", "POISSON.DIST"], ["EXPONDIST", "EXPON.DIST"], ["WEIBULL", "WEIBULL.DIST"], ["HYPGEOMDIST", "HYPGEOM.DIST"], ["NEGBINOMDIST", "NEGBINOM.DIST"], ["CONFIDENCE", "CONFIDENCE.NORM"], ["ZTEST", "Z.TEST"], ["TTEST", "T.TEST"], ["FTEST", "F.TEST"], ["CHITEST", "CHISQ.TEST"]]) X[a] = X[b];
+  X.HYPGEOMDIST = F((k, n, K, Nn) => X["HYPGEOM.DIST"]([k, n, K, Nn, false]));
+  X.NEGBINOMDIST = F((f, s, p) => X["NEGBINOM.DIST"]([f, s, p, false]));
+
+  // ----- finance -----
+  const pmtF = (r, n, pv, fv, t) => (r === 0 ? -(pv + fv) / n : -(r * (fv + pv * (1 + r) ** n)) / ((1 + r * t) * ((1 + r) ** n - 1)));
+  const fvF = (r, n, pmt, pv, t) => (r === 0 ? -(pv + pmt * n) : -(pv * (1 + r) ** n + pmt * (1 + r * t) * ((1 + r) ** n - 1) / r));
+  const ipmtF = (r, per, n, pv, fv, t) => { const pm = pmtF(r, n, pv, fv, t); if (per === 1) return t ? 0 : -pv * r; return t ? (fvF(r, per - 2, pm, pv, 1) - pm) * r : fvF(r, per - 1, pm, pv, 0) * r; };
+  Object.assign(X, {
+    NPER: F((r, pm, pv, fv = 0, t = 0) => { if (r === 0) return pm === 0 ? E.num : -(pv + fv) / pm; const a = pm * (1 + r * t) - fv * r, b = pv * r + pm * (1 + r * t); return a / b <= 0 ? E.num : Math.log(a / b) / Math.log(1 + r); }),
+    RATE: F((n, pm, pv, fv = 0, t = 0, g = 0.1) => { let r = g; for (let i = 0; i < 100; i++) { const f = (x) => (x === 0 ? pv + pm * n + fv : pv * (1 + x) ** n + pm * (1 + x * t) * ((1 + x) ** n - 1) / x + fv); const y = f(r), d = (f(r + 1e-7) - y) / 1e-7; if (!d) break; const nr = r - y / d; if (Math.abs(nr - r) < 1e-10) return nr; r = nr; } return E.num; }),
+    IPMT: F((r, per, n, pv, fv = 0, t = 0) => (per < 1 || per > n ? E.num : ipmtF(r, per, n, pv, fv, t))),
+    PPMT: F((r, per, n, pv, fv = 0, t = 0) => (per < 1 || per > n ? E.num : pmtF(r, n, pv, fv, t) - ipmtF(r, per, n, pv, fv, t))),
+    CUMIPMT: F((r, n, pv, s, e, t) => { if (r <= 0 || n <= 0 || pv <= 0 || s < 1 || e < s || e > n) return E.num; let sum = 0; for (let p = s; p <= e; p++) sum += ipmtF(r, p, n, pv, 0, t); return sum; }),
+    CUMPRINC: F((r, n, pv, s, e, t) => { if (r <= 0 || n <= 0 || pv <= 0 || s < 1 || e < s || e > n) return E.num; let sum = 0; const pm = pmtF(r, n, pv, 0, t); for (let p = s; p <= e; p++) sum += pm - ipmtF(r, p, n, pv, 0, t); return sum; }),
+    SLN: F((c, s, l) => (l === 0 ? E.div : (c - s) / l)), SYD: F((c, s, l, p) => (l <= 0 || p < 1 || p > l ? E.num : (c - s) * (l - p + 1) * 2 / (l * (l + 1)))),
+    DB: F((c, s, l, p, mo = 12) => { if (c < 0 || s < 0 || l <= 0 || p < 1 || mo < 1 || mo > 12) return E.num; const rate = Math.round((1 - (s / c) ** (1 / l)) * 1000) / 1000; let tot = 0, d = 0; for (let i = 1; i <= Math.min(p, l + 1); i++) { d = i === 1 ? c * rate * mo / 12 : i === l + 1 ? (c - tot) * rate * (12 - mo) / 12 : (c - tot) * rate; tot += d; } return d; }),
+    DDB: F((c, s, l, p, f = 2) => { if (c < 0 || s < 0 || l <= 0 || p < 1 || p > l || f <= 0) return E.num; let tot = 0, d = 0; for (let i = 1; i <= p; i++) { d = Math.min((c - tot) * (f / l), Math.max(0, c - s - tot)); tot += d; } return d; }),
+    MIRR: (a) => { const v = vals(a[0]), fr = N(a[1]), rr = N(a[2]); if (isErr(v)) return v; if (isErr(fr)) return fr; if (isErr(rr)) return rr; const n = v.length; const pos = v.map((x) => Math.max(x, 0)), neg = v.map((x) => Math.min(x, 0)); const npvf = (r, w) => w.reduce((s, x, i) => s + x / (1 + r) ** i, 0); if (!pos.some((x) => x > 0) || !neg.some((x) => x < 0)) return E.div; return ((-npvf(rr, pos) * (1 + rr) ** n) / (npvf(fr, neg) * (1 + fr))) ** (1 / (n - 1)) - 1; },
+    XNPV: (a) => { const r = N(a[0]), v = vals(a[1]), d = vals(a[2]); if (isErr(r)) return r; if (isErr(v)) return v; if (isErr(d)) return d; if (v.length !== d.length) return E.num; return v.reduce((s, x, i) => s + x / (1 + r) ** ((d[i] - d[0]) / 365), 0); },
+    XIRR: (a) => { const v = vals(a[0]), d = vals(a[1]); if (isErr(v)) return v; if (isErr(d)) return d; if (v.length !== d.length || !v.some((x) => x > 0) || !v.some((x) => x < 0)) return E.num; let r = a[2] === undefined ? 0.1 : N(a[2]); const f = (x) => v.reduce((s, q, i) => s + q / (1 + x) ** ((d[i] - d[0]) / 365), 0); for (let i = 0; i < 200; i++) { const y = f(r), dy = (f(r + 1e-7) - y) / 1e-7; if (!dy) break; const nr = r - y / dy; if (!Number.isFinite(nr) || nr <= -1) return E.num; if (Math.abs(nr - r) < 1e-10) return nr; r = nr; } return E.num; },
+    EFFECT: F((r, n) => (r <= 0 || n < 1 ? E.num : (1 + r / intg(n)) ** intg(n) - 1)), NOMINAL: F((r, n) => (r <= 0 || n < 1 ? E.num : intg(n) * ((1 + r) ** (1 / intg(n)) - 1))),
+    ISPMT: F((r, per, n, pv) => -pv * r * (1 - per / n)),
+    FVSCHEDULE: (a) => { const p = N(a[0]), s = vals(a[1]); if (isErr(p)) return p; if (isErr(s)) return s; return s.reduce((t, r) => t * (1 + r), p); },
+    PDURATION: F((r, pv, fv) => (r <= 0 || pv <= 0 || fv <= 0 ? E.num : Math.log(fv / pv) / Math.log(1 + r))), RRI: F((n, pv, fv) => (n <= 0 || pv === 0 ? E.num : (fv / pv) ** (1 / n) - 1)),
+    DOLLARDE: F((d, f) => { f = intg(f); if (f < 0) return E.num; if (f === 0) return E.div; const s = Math.sign(d), a = Math.abs(d), i = Math.floor(a), fr = (a - i) * 10 ** Math.ceil(Math.log10(f)); return s * (i + fr / f); }),
+    DOLLARFR: F((d, f) => { f = intg(f); if (f < 0) return E.num; if (f === 0) return E.div; const s = Math.sign(d), a = Math.abs(d), i = Math.floor(a); return s * (i + (a - i) * f / 10 ** Math.ceil(Math.log10(f))); }),
+  });
+
+  // ----- dates -----
+  const parts = (n) => { const d = fromSerial(n); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }; };
+  const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const dim = (y, m) => [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  const days360 = (s, e, eu) => { const a = parts(s), b = parts(e); let d1 = a.d, d2 = b.d; if (eu) { d1 = Math.min(d1, 30); d2 = Math.min(d2, 30); } else { const lastA = a.d === dim(a.y, a.m); if (lastA) d1 = 30; if (d2 === 31 && d1 >= 30) d2 = 30; } return (b.y - a.y) * 360 + (b.m - a.m) * 30 + (d2 - d1); };
+  const weekendMask = (w) => { if (w === undefined) return [0, 6]; if (typeof w === "string") { if (!/^[01]{7}$/.test(w)) return null; return [...w].map((c, i) => (c === "1" ? (i + 1) % 7 : -1)).filter((x) => x >= 0); } const T = { 1: [6, 0], 2: [0, 1], 3: [1, 2], 4: [2, 3], 5: [3, 4], 6: [4, 5], 7: [5, 6], 11: [0], 12: [1], 13: [2], 14: [3], 15: [4], 16: [5], 17: [6] }; return T[w] || null; };
+  const intlWork = (n, wk, hol) => !wk.includes(fromSerial(n).getDay()) && !hol.has(n);
+  const holSet = (x) => new Set(x === undefined ? [] : flatVals([x]).filter((v) => typeof v === "number").map(Math.floor));
+  Object.assign(X, {
+    DAYS360: F((s, e, m = 0) => days360(Math.floor(s), Math.floor(e), !!m)),
+    YEARFRAC: F((s, e, b = 0) => {
+      s = Math.floor(s); e = Math.floor(e); if (s > e) [s, e] = [e, s]; b = intg(b);
+      if (b === 0) return days360(s, e, false) / 360; if (b === 4) return days360(s, e, true) / 360; if (b === 2) return (e - s) / 360; if (b === 3) return (e - s) / 365; if (b !== 1) return E.num;
+      const A = parts(s), B = parts(e); if (A.y === B.y) return (e - s) / (isLeap(A.y) ? 366 : 365);
+      let tot = 0; for (let y = A.y; y <= B.y; y++) tot += isLeap(y) ? 366 : 365; return (e - s) / (tot / (B.y - A.y + 1));
+    }),
+    TIMEVALUE: scalar((t) => { const m = /(\d{1,2}):(\d{2})(?::(\d{2}(?:[.,]\d+)?))?\s*([AaPp][Mm])?/.exec(str(t)); if (!m) return E.val; let hh = +m[1]; const ap = m[4]?.toUpperCase(); if (ap === "PM" && hh < 12) hh += 12; if (ap === "AM" && hh === 12) hh = 0; if (hh > 23 || +m[2] > 59) return E.val; return (hh * 3600 + +m[2] * 60 + parseFloat((m[3] || "0").replace(",", "."))) / 86400; }),
+    "NETWORKDAYS.INTL": (a) => { const s = Math.floor(N(a[0])), e = Math.floor(N(a[1])); if (Number.isNaN(s) || Number.isNaN(e)) return E.val; const wk = weekendMask(a[2] === undefined ? undefined : c0(a[2])); if (!wk) return E.num; const hol = holSet(a[3]); let n = 0; for (let d = Math.min(s, e); d <= Math.max(s, e); d++) if (intlWork(d, wk, hol)) n++; return s <= e ? n : -n; },
+    "WORKDAY.INTL": (a) => { let d = Math.floor(N(a[0])), k = N(a[1]); if (isErr(k) || Number.isNaN(d)) return E.val; const wk = weekendMask(a[2] === undefined ? undefined : c0(a[2])); if (!wk) return E.num; const hol = holSet(a[3]), st = k < 0 ? -1 : 1; k = Math.abs(k); let guard = 0; while (k > 0 && guard++ < 1e5) { d += st; if (intlWork(d, wk, hol)) k--; } return d; },
+  });
+
+  // ----- texte -----
+  const delims = (d) => flatVals([d]).map(str).filter((x) => x !== "");
+  const findDelim = (t, ds, from, ci) => { let best = -1, bl = 0; const T = ci ? t.toLowerCase() : t; for (const d of ds) { const i = T.indexOf(ci ? d.toLowerCase() : d, from); if (i >= 0 && (best < 0 || i < best)) { best = i; bl = d.length; } } return best < 0 ? null : { i: best, l: bl }; };
+  const splitBy = (t, ds, ci) => { const out = []; let p = 0; for (;;) { const f = findDelim(t, ds, p, ci); if (!f) { out.push(t.slice(p)); break; } out.push(t.slice(p, f.i)); p = f.i + f.l; } return out; };
+  const textCut = (before) => (a) => {
+    const t = str(c0(a[0])), ds = delims(a[1]), n = a[2] === undefined ? 1 : N(a[2]), ci = N(a[3], 0) === 1, me = N(a[4], 0) === 1, nf = a[5];
+    if (!ds.length) return before ? "" : t; if (!n || isErr(n)) return E.val;
+    const pos = []; { let p = 0; for (;;) { const f = findDelim(t, ds, p, ci); if (!f) break; pos.push(f); p = f.i + Math.max(1, f.l); } }
+    const idx = n > 0 ? n - 1 : pos.length + n; const hit = pos[idx];
+    if (!hit) { if (me && Math.abs(n) === pos.length + 1) return before ? t : ""; return nf !== undefined ? nf : E.na; }
+    return before ? t.slice(0, hit.i) : t.slice(hit.i + hit.l);
+  };
+  const rx = (pat, fl) => { try { return new RegExp(str(pat), fl); } catch { return null; } };
+  Object.assign(X, {
+    TEXTBEFORE: textCut(true), TEXTAFTER: textCut(false),
+    TEXTSPLIT: (a) => {
+      const t = str(c0(a[0])), cd = delims(a[1]), rd = a[2] === undefined ? [] : delims(a[2]), ign = a[3] !== undefined && truthy(c0(a[3])) === true, ci = N(a[4], 0) === 1, pad = a[5] === undefined ? E.na : c0(a[5]);
+      let rs = rd.length ? splitBy(t, rd, ci) : [t]; let g = rs.map((r) => (cd.length ? splitBy(r, cd, ci) : [r]));
+      if (ign) { g = g.map((r) => r.filter((x) => x !== "")).filter((r) => r.length); }
+      const w = Math.max(...g.map((r) => r.length), 1); return arr(g.map((r) => [...r, ...new Array(w - r.length).fill(pad)]));
+    },
+    FIXED: scalar((n, d, nc) => { const v = num(n), dec = d === undefined ? 2 : num(d); if (isErr(v)) return v; if (isErr(dec)) return dec; const r = Math.round(v * 10 ** Math.max(dec, 0)) / 10 ** Math.max(dec, 0); return r.toLocaleString("fr-FR", { minimumFractionDigits: Math.max(dec, 0), maximumFractionDigits: Math.max(dec, 0), useGrouping: !(nc !== undefined && truthy(nc) === true) }); }),
+    DOLLAR: scalar((n, d) => { const v = num(n), dec = d === undefined ? 2 : num(d); if (isErr(v)) return v; return v.toLocaleString("fr-FR", { minimumFractionDigits: Math.max(dec, 0), maximumFractionDigits: Math.max(dec, 0) }) + " €"; }),
+    UNICODE: scalar((t) => { const s = str(t); return s ? s.codePointAt(0) : E.val; }), ASC: scalar((t) => str(t)), DBCS: scalar((t) => str(t)),
+    VALUETOTEXT: scalar((v) => str(v)), ARRAYTOTEXT: (a) => rows(a[0]).map((r) => r.map(str).join(", ")).join("; "),
+    REGEXTEST: scalar((t, p, f) => { const r = rx(p, f !== undefined && num(f) === 1 ? "i" : ""); return r ? r.test(str(t)) : E.val; }),
+    REGEXEXTRACT: (a) => { const t = str(c0(a[0])), mode = N(a[2], 0), r = rx(c0(a[1]), (N(a[3], 0) === 1 ? "i" : "") + (mode === 1 ? "g" : "")); if (!r) return E.val; if (mode === 1) { const m = t.match(r); return m ? col(m) : E.na; } const m = r.exec(t); if (!m) return E.na; return mode === 2 ? row(m.slice(1)) : m[0]; },
+    REGEXREPLACE: (a) => { const t = str(c0(a[0])), occ = N(a[3], 0), r = rx(c0(a[1]), (N(a[4], 0) === 1 ? "i" : "") + (occ === 0 ? "g" : "")); if (!r) return E.val; const rep = str(c0(a[2])).replace(/\$(\d+)/g, "$$$1"); if (occ <= 0) return t.replace(r, rep); let k = 0; return t.replace(new RegExp(r.source, r.flags.replace("g", "") + "g"), (m, ...g) => (++k === occ ? rep.replace(/\$(\d+)/g, (_, i) => g[+i - 1] ?? "") : m)); },
+  });
+  for (const [a, b] of [["LENB", "LEN"], ["LEFTB", "LEFT"], ["RIGHTB", "RIGHT"], ["MIDB", "MID"], ["FINDB", "FIND"], ["SEARCHB", "SEARCH"], ["REPLACEB", "REPLACE"]]) alias(a, b);
+
+  // ----- information -----
+  const errNum = { "#NULL!": 1, "#DIV/0!": 2, "#VALUE!": 3, "#REF!": 4, "#NAME?": 5, "#NUM!": 6, "#N/A": 7 };
+  Object.assign(X, {
+    ISREF: (a) => a[0] instanceof Rng && !!a[0].meta, TYPE: (a) => { const v = a[0]; if (v instanceof Rng && (v.h > 1 || v.w > 1) && !v.single) return 64; const x = c0(v); return isErr(x) ? 16 : typeof x === "number" ? 1 : typeof x === "boolean" ? 4 : typeof x === "string" ? 2 : 1; },
+    "ERROR.TYPE": (a) => { const x = c0(a[0]); return isErr(x) ? errNum[x.code] || E.na : E.na; }, AREAS: () => 1, HYPERLINK: (a) => (a[1] !== undefined ? c0(a[1]) : c0(a[0])),
+    SHEET: (a, ctx) => (a.length ? E.na : (ctx?.si ?? 0) + 1),
+  });
+
+  // ----- recherche et matrices -----
+  const approx = (key, L) => { let lo = 0, hi = L.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (h.cmp(L[m], key) <= 0) { r = m; lo = m + 1; } else hi = m - 1; } return r; };
+  Object.assign(X, {
+    LOOKUP: (a) => {
+      const key = c0(a[0]), lv = a[1]; let L, R; const rr = rows(lv);
+      if (a[2] !== undefined) { L = rr.flat(); R = rows(a[2]).flat(); } else if (rr.length > rr[0].length) { L = rr.map((r) => r[0]); R = rr.map((r) => r[r.length - 1]); } else { L = rr[0]; R = rr[rr.length - 1]; }
+      const i = approx(key, L); return i < 0 ? E.na : R[i] ?? E.na;
+    },
+    XMATCH: (a) => {
+      const key = c0(a[0]), L = rows(a[1]).flat(), mode = N(a[2], 0), sm = N(a[3], 1); const idx = L.map((_, i) => i); if (sm < 0) idx.reverse();
+      const eq = (v) => (mode === 2 && typeof key === "string" ? criterion(key)(v) : v != null && h.cmp(v, key) === 0);
+      for (const i of idx) if (eq(L[i])) return i + 1;
+      if (mode === 1 || mode === -1) { let best = -1; for (const i of idx) { const v = L[i]; if (v == null || typeof v !== typeof key) continue; const c = h.cmp(v, key); if ((mode === -1 && c < 0 && (best < 0 || h.cmp(v, L[best]) > 0)) || (mode === 1 && c > 0 && (best < 0 || h.cmp(v, L[best]) < 0))) best = i; } if (best >= 0) return best + 1; }
+      return E.na;
+    },
+    VSTACK: (a) => { const out = []; const w = Math.max(...a.map((x) => rows(x)[0].length)); for (const x of a) for (const r of rows(x)) out.push([...r, ...new Array(w - r.length).fill(E.na)]); return arr(out); },
+    HSTACK: (a) => { const hgt = Math.max(...a.map((x) => rows(x).length)); return arr(Array.from({ length: hgt }, (_, i) => a.flatMap((x) => { const r = rows(x); return r[i] ?? new Array(r[0].length).fill(E.na); }))); },
+    TAKE: (a) => { const r = rows(a[0]), n = N(a[1]), m = a[2] === undefined ? undefined : N(a[2]); if (isErr(n)) return n; const sl = (v, k) => (k === undefined ? v : k >= 0 ? v.slice(0, k) : v.slice(k)); const o = sl(r, n).map((q) => sl(q, m)); return o.length && o[0].length ? arr(o) : E.val; },
+    DROP: (a) => { const r = rows(a[0]), n = N(a[1], 0), m = N(a[2], 0); const dr = (v, k) => (k >= 0 ? v.slice(k) : v.slice(0, v.length + k)); const o = dr(r, n).map((q) => dr(q, m)); return o.length && o[0].length ? arr(o) : E.val; },
+    CHOOSECOLS: (a) => { const r = rows(a[0]), w = r[0].length; const ix = a.slice(1).flatMap((x) => flatVals([x]).map(num)); if (ix.some((i) => isErr(i) || !i || Math.abs(i) > w)) return E.val; return arr(r.map((q) => ix.map((i) => q[i > 0 ? i - 1 : w + i]))); },
+    CHOOSEROWS: (a) => { const r = rows(a[0]), n = r.length; const ix = a.slice(1).flatMap((x) => flatVals([x]).map(num)); if (ix.some((i) => isErr(i) || !i || Math.abs(i) > n)) return E.val; return arr(ix.map((i) => r[i > 0 ? i - 1 : n + i])); },
+    TOCOL: (a) => { const ign = N(a[1], 0), byCol = a[2] !== undefined && truthy(c0(a[2])) === true; const r = rows(a[0]); let v = byCol ? r[0].flatMap((_, j) => r.map((q) => q[j])) : r.flat(); if (ign === 1 || ign === 3) v = v.filter((x) => x != null && x !== ""); if (ign === 2 || ign === 3) v = v.filter((x) => !isErr(x)); return col(v); },
+    TOROW: (a) => { const ign = N(a[1], 0), byCol = a[2] !== undefined && truthy(c0(a[2])) === true; const r = rows(a[0]); let v = byCol ? r[0].flatMap((_, j) => r.map((q) => q[j])) : r.flat(); if (ign === 1 || ign === 3) v = v.filter((x) => x != null && x !== ""); if (ign === 2 || ign === 3) v = v.filter((x) => !isErr(x)); return row(v); },
+    WRAPROWS: (a) => { const v = rows(a[0]).flat(), n = N(a[1]), pad = a[2] === undefined ? E.na : c0(a[2]); if (isErr(n) || n < 1) return E.num; const o = []; for (let i = 0; i < v.length; i += n) { const q = v.slice(i, i + n); while (q.length < n) q.push(pad); o.push(q); } return arr(o); },
+    WRAPCOLS: (a) => { const v = rows(a[0]).flat(), n = N(a[1]), pad = a[2] === undefined ? E.na : c0(a[2]); if (isErr(n) || n < 1) return E.num; const k = Math.ceil(v.length / n); const o = Array.from({ length: n }, (_, i) => Array.from({ length: k }, (_, j) => (j * n + i < v.length ? v[j * n + i] : pad))); return arr(o); },
+    EXPAND: (a) => { const r = rows(a[0]), R = N(a[1], r.length), C = a[2] === undefined ? r[0].length : N(a[2]), pad = a[3] === undefined ? E.na : c0(a[3]); if (R < r.length || C < r[0].length) return E.val; return arr(Array.from({ length: R }, (_, i) => Array.from({ length: C }, (_, j) => (r[i]?.[j] !== undefined ? r[i][j] : pad)))); },
+  });
+
+  // ----- ingénierie : conversions de base, bits, complexes -----
+  const baseOut = (n, radix, pl, bits) => { // complément à deux sur 10 chiffres (40 bits pour la binaire : 10 chiffres)
+    const lim = 2 ** bits; if (n < -lim / 2 || n >= lim / 2) return E.num; const v = n < 0 ? n + lim : n; let s = v.toString(radix).toUpperCase();
+    if (pl !== undefined) { if (pl < 0 || pl < s.length) return n < 0 ? s : E.num; s = s.padStart(pl, "0"); } return s;
+  };
+  const baseIn = (t, radix, bits) => { const s = str(t).trim().toUpperCase(); if (s.length > 10 || !s) return s ? E.num : 0; const digs = "0123456789ABCDEF".slice(0, radix); if ([...s].some((c) => !digs.includes(c))) return E.num; let v = parseInt(s, radix); if (s.length === 10 && v >= 2 ** bits / 2) v -= 2 ** bits; return v; };
+  const BITS = { 2: 10, 8: 30, 16: 40 };
+  for (const [fromR, fromN] of [[2, "BIN"], [8, "OCT"], [10, "DEC"], [16, "HEX"]]) {
+    for (const [toR, toN] of [[2, "BIN"], [8, "OCT"], [10, "DEC"], [16, "HEX"]]) {
+      if (fromR === toR) continue;
+      X[`${fromN}2${toN}`] = scalar((t, pl) => {
+        const v = fromR === 10 ? (() => { const n = num(t); return isErr(n) ? n : Math.trunc(n); })() : baseIn(t, fromR, BITS[fromR]); if (isErr(v)) return v;
+        if (toR === 10) return v; const p = pl === undefined ? undefined : num(pl); if (isErr(p)) return p;
+        return baseOut(v, toR, p, BITS[toR]);
+      });
+    }
+  }
+  const bit = (f) => F((a, b) => (a < 0 || b < 0 || a >= 2 ** 48 || b >= 2 ** 48 || a !== intg(a) || b !== intg(b) ? E.num : Number(f(BigInt(a), BigInt(b)))));
+  Object.assign(X, {
+    BITAND: bit((a, b) => a & b), BITOR: bit((a, b) => a | b), BITXOR: bit((a, b) => a ^ b),
+    BITLSHIFT: F((a, n) => (a < 0 || a >= 2 ** 48 || Math.abs(n) > 53 ? E.num : n >= 0 ? a * 2 ** n : Math.floor(a / 2 ** -n))), BITRSHIFT: F((a, n) => (a < 0 || a >= 2 ** 48 || Math.abs(n) > 53 ? E.num : n >= 0 ? Math.floor(a / 2 ** n) : a * 2 ** -n)),
+    DELTA: F((a, b = 0) => (a === b ? 1 : 0)), GESTEP: F((a, s = 0) => (a >= s ? 1 : 0)),
+  });
+  const cx = (t) => { // "a+bi" -> {re, im, suf}
+    if (typeof t === "number") return { re: t, im: 0, suf: "i" }; const s = str(t).replace(/\s/g, ""); if (!s) return { re: 0, im: 0, suf: "i" };
+    const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)?(?:([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)?([ij]))?$/.exec(s); if (!m) return null;
+    if (m[3]) { const im = m[2] === undefined ? (m[1] ? 0 : 1) : parseFloat(m[2]); if (m[2] === undefined && m[1] && /^[+-]?$/.test("")) return null; return { re: m[1] ? parseFloat(m[1]) : 0, im: m[2] === undefined && !m[1] ? 1 : m[2] === undefined ? 1 : im, suf: m[3] }; }
+    const q = /^([+-]?(?:\d+\.?\d*|\.\d+)?)([ij])$/.exec(s); if (q) return { re: 0, im: q[1] === "" || q[1] === "+" ? 1 : q[1] === "-" ? -1 : parseFloat(q[1]), suf: q[2] };
+    return { re: parseFloat(s), im: 0, suf: "i" };
+  };
+  const cstr = (re, im, suf = "i") => { const f = (v) => String(+v.toPrecision(15)); if (!im) return f(re); const ip = im === 1 ? "" : im === -1 ? "-" : f(im); return (re ? f(re) + (im > 0 ? "+" : "") : "") + ip + suf; };
+  const cop = (f) => (a) => { const z = a.map((x) => cx(c0(x))); if (z.some((q) => !q)) return E.num; const r = f(z); return typeof r === "number" ? r : cstr(r.re, r.im, z[0].suf); };
+  Object.assign(X, {
+    COMPLEX: F((re, im, suf = "i") => (suf !== "i" && suf !== "j" ? E.val : cstr(re, im, suf))),
+    IMREAL: cop(([z]) => z.re), IMAGINARY: cop(([z]) => z.im), IMABS: cop(([z]) => Math.hypot(z.re, z.im)), IMARGUMENT: cop(([z]) => (z.re === 0 && z.im === 0 ? E.div : Math.atan2(z.im, z.re))),
+    IMCONJUGATE: cop(([z]) => ({ re: z.re, im: -z.im })), IMSUM: cop((z) => ({ re: z.reduce((s, q) => s + q.re, 0), im: z.reduce((s, q) => s + q.im, 0) })),
+    IMSUB: cop(([a, b]) => ({ re: a.re - b.re, im: a.im - b.im })), IMPRODUCT: cop((z) => z.reduce((p, q) => ({ re: p.re * q.re - p.im * q.im, im: p.re * q.im + p.im * q.re }))),
+    IMDIV: cop(([a, b]) => { const d = b.re ** 2 + b.im ** 2; return d ? { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d } : E.num; }),
+    IMSQRT: cop(([z]) => { const r = Math.hypot(z.re, z.im), a = Math.atan2(z.im, z.re); return { re: Math.sqrt(r) * Math.cos(a / 2), im: Math.sqrt(r) * Math.sin(a / 2) }; }),
+    IMEXP: cop(([z]) => ({ re: Math.exp(z.re) * Math.cos(z.im), im: Math.exp(z.re) * Math.sin(z.im) })), IMLN: cop(([z]) => ({ re: Math.log(Math.hypot(z.re, z.im)), im: Math.atan2(z.im, z.re) })),
+  });
+  const UNITS = { m: ["l", 1], mi: ["l", 1609.344], in: ["l", 0.0254], ft: ["l", 0.3048], yd: ["l", 0.9144], km: ["l", 1000], cm: ["l", 0.01], mm: ["l", 0.001], Nmi: ["l", 1852],
+    g: ["m", 1], kg: ["m", 1000], lbm: ["m", 453.59237], ozm: ["m", 28.349523125], mg: ["m", 0.001], sg: ["m", 14593.9029372],
+    sec: ["t", 1], s: ["t", 1], min: ["t", 60], hr: ["t", 3600], day: ["t", 86400], yr: ["t", 31557600],
+    l: ["v", 1], L: ["v", 1], lt: ["v", 1], ml: ["v", 0.001], gal: ["v", 3.785411784], qt: ["v", 0.946352946], pt: ["v", 0.473176473], tsp: ["v", 0.00492892159375], tbs: ["v", 0.01478676478125], cup: ["v", 0.2365882365],
+    J: ["e", 1], cal: ["e", 4.184], kJ: ["e", 1000], Wh: ["e", 3600], kWh: ["e", 3.6e6], BTU: ["e", 1055.05585262], eV: ["e", 1.602176634e-19],
+    W: ["p", 1], kW: ["p", 1000], HP: ["p", 745.69987158227], N: ["f", 1], lbf: ["f", 4.4482216152605], dyn: ["f", 1e-5],
+    Pa: ["pr", 1], kPa: ["pr", 1000], atm: ["pr", 101325], mmHg: ["pr", 133.322387415], bar: ["pr", 1e5], psi: ["pr", 6894.757293168], Torr: ["pr", 133.322368421],
+    "m/s": ["sp", 1], "km/h": ["sp", 1 / 3.6], mph: ["sp", 0.44704], kn: ["sp", 0.514444444], ha: ["a", 10000], "m2": ["a", 1], acre: ["a", 4046.8564224] };
+  X.CONVERT = scalar((v, f, t) => {
+    const n = num(v); if (isErr(n)) return n; f = str(f); t = str(t); const T = { C: "C", F: "F", K: "K", kel: "K", cel: "C", fah: "F" };
+    if (T[f] && T[t]) { const k = T[f] === "C" ? n + 273.15 : T[f] === "F" ? (n - 32) * 5 / 9 + 273.15 : n; return T[t] === "C" ? k - 273.15 : T[t] === "F" ? (k - 273.15) * 9 / 5 + 32 : k; }
+    const a = UNITS[f], b = UNITS[t]; if (!a || !b || a[0] !== b[0]) return E.na; return n * a[1] / b[1];
+  });
+
+  // ----- fonctions de base de données (BD*) -----
+  const dbRecords = (a) => {
+    const t = rows(a[0]), hdr = t[0]; if (!hdr || t.length < 2) return null; const fld = c0(a[1]); let ci = typeof fld === "number" ? fld - 1 : hdr.findIndex((q) => str(q).toLowerCase() === str(fld).toLowerCase());
+    if (ci < 0 || ci >= hdr.length) return null; const cr = rows(a[2]), ch = cr[0];
+    const conds = cr.slice(1).filter((r) => r.some((x) => x != null && x !== ""));
+    const ok = (rec) => !conds.length || conds.some((r) => r.every((cv, k) => { if (cv == null || cv === "") return true; const j = hdr.findIndex((q) => str(q).toLowerCase() === str(ch[k]).toLowerCase()); if (j < 0) return false; return criterion(typeof cv === "string" ? cv : cv)(rec[j]); }));
+    return t.slice(1).filter(ok).map((r) => r[ci]);
+  };
+  const dbf = (f) => (a) => { const v = dbRecords(a); return v === null ? E.val : f(v); };
+  const dn = (v) => v.filter((x) => typeof x === "number");
+  Object.assign(X, {
+    DSUM: dbf((v) => dn(v).reduce((s, x) => s + x, 0)), DCOUNT: dbf((v) => dn(v).length), DCOUNTA: dbf((v) => v.filter((x) => x != null && x !== "").length),
+    DAVERAGE: dbf((v) => { const n = dn(v); return n.length ? mean(n) : E.div; }), DMAX: dbf((v) => { const n = dn(v); return n.length ? Math.max(...n) : 0; }), DMIN: dbf((v) => { const n = dn(v); return n.length ? Math.min(...n) : 0; }),
+    DPRODUCT: dbf((v) => dn(v).reduce((s, x) => s * x, 1)), DGET: dbf((v) => (v.length === 0 ? E.val : v.length > 1 ? E.num : v[0])),
+    DSTDEV: dbf((v) => { const n = dn(v); return n.length < 2 ? E.div : Math.sqrt(n.reduce((s, x) => s + (x - mean(n)) ** 2, 0) / (n.length - 1)); }), DSTDEVP: dbf((v) => { const n = dn(v); return n.length < 1 ? E.div : Math.sqrt(n.reduce((s, x) => s + (x - mean(n)) ** 2, 0) / n.length); }),
+    DVAR: dbf((v) => { const n = dn(v); return n.length < 2 ? E.div : n.reduce((s, x) => s + (x - mean(n)) ** 2, 0) / (n.length - 1); }), DVARP: dbf((v) => { const n = dn(v); return n.length < 1 ? E.div : n.reduce((s, x) => s + (x - mean(n)) ** 2, 0) / n.length; }),
+  });
+
+  return X;
+}
+
+// Noms français des fonctions ajoutées (nom français → nom anglais).
+export const EXTRA_FR = {
+  DETERMAT: "MDETERM", INVERSEMAT: "MINVERSE", PRODUITMAT: "MMULT", "MATRICE.UNITAIRE": "MUNIT", ARABE: "ARABIC", "PLAFOND.MATH": "CEILING.MATH", "PLANCHER.MATH": "FLOOR.MATH", AGREGAT: "AGGREGATE", "RACINE.PI": "SQRTPI",
+  "SOMME.X2MY2": "SUMX2MY2", "SOMME.X2PY2": "SUMX2PY2", "SOMME.XMY2": "SUMXMY2", "COEFFICIENT.ASYMETRIE": "SKEW", "COEFFICIENT.ASYMETRIE.P": "SKEW.P", KURTOSIS: "KURT", "ECART.MOYEN": "AVEDEV", "SOMME.CARRES.ECARTS": "DEVSQ",
+  "MOYENNE.HARMONIQUE": "HARMEAN", "MOYENNE.GEOMETRIQUE": "GEOMEAN", "MOYENNE.REDUITE": "TRIMMEAN", "CENTREE.REDUITE": "STANDARDIZE", "CENTILE.INCLURE": "PERCENTILE.INC", "CENTILE.EXCLURE": "PERCENTILE.EXC",
+  "QUARTILE.INCLURE": "QUARTILE.INC", "QUARTILE.EXCLURE": "QUARTILE.EXC", "RANG.POURCENTAGE": "PERCENTRANK", "RANG.POURCENTAGE.INCLURE": "PERCENTRANK.INC", "RANG.POURCENTAGE.EXCLURE": "PERCENTRANK.EXC", "MODE.MULTIPLE": "MODE.MULT",
+  "COVARIANCE.PEARSON": "COVARIANCE.P", "COVARIANCE.STANDARD": "COVARIANCE.S", "ERREUR.TYPE.XY": "STEYX", "PREVISION.LINEAIRE": "FORECAST.LINEAR", FREQUENCE: "FREQUENCY", PROBABILITE: "PROB", DROITEREG: "LINEST", LOGREG: "LOGEST", TENDANCE: "TREND", CROISSANCE: "GROWTH",
+  "LOI.NORMALE.N": "NORM.DIST", "LOI.NORMALE.STANDARD.N": "NORM.S.DIST", "LOI.NORMALE.INVERSE.N": "NORM.INV", "LOI.NORMALE.STANDARD.INVERSE.N": "NORM.S.INV", "LOI.NORMALE": "NORMDIST", "LOI.NORMALE.STANDARD": "NORMSDIST", "LOI.NORMALE.INVERSE": "NORMINV", "LOI.NORMALE.STANDARD.INVERSE": "NORMSINV",
+  "LOI.LOGNORMALE.N": "LOGNORM.DIST", "LOI.LOGNORMALE.INVERSE.N": "LOGNORM.INV", "LOI.GAMMA.N": "GAMMA.DIST", LNGAMMA: "GAMMALN", "LOI.GAMMA.INVERSE.N": "GAMMA.INV", "LOI.BETA.N": "BETA.DIST", "BETA.INVERSE.N": "BETA.INV",
+  "LOI.STUDENT.N": "T.DIST", "LOI.STUDENT.BILATERALE": "T.DIST.2T", "LOI.STUDENT.DROITE": "T.DIST.RT", "LOI.STUDENT.INVERSE.N": "T.INV", "LOI.STUDENT.INVERSE.BILATERALE": "T.INV.2T", "LOI.KHIDEUX.N": "CHISQ.DIST", "LOI.KHIDEUX.DROITE": "CHISQ.DIST.RT",
+  "LOI.KHIDEUX.INVERSE": "CHISQ.INV", "LOI.KHIDEUX.INVERSE.DROITE": "CHISQ.INV.RT", "LOI.F.N": "F.DIST", "LOI.F.DROITE": "F.DIST.RT", "INVERSE.LOI.F.N": "F.INV", "INVERSE.LOI.F.DROITE": "F.INV.RT",
+  "LOI.BINOMIALE.N": "BINOM.DIST", "LOI.BINOMIALE.INVERSE": "BINOM.INV", "LOI.POISSON.N": "POISSON.DIST", "LOI.EXPONENTIELLE.N": "EXPON.DIST", "LOI.WEIBULL.N": "WEIBULL.DIST", "LOI.HYPERGEOMETRIQUE.N": "HYPGEOM.DIST", "LOI.BINOMIALE.NEG.N": "NEGBINOM.DIST",
+  "INTERVALLE.CONFIANCE.NORMAL": "CONFIDENCE.NORM", "INTERVALLE.CONFIANCE.STUDENT": "CONFIDENCE.T", "FISHER.INVERSE": "FISHERINV", "TEST.Z": "Z.TEST", "TEST.STUDENT": "T.TEST", "TEST.F": "F.TEST", "TEST.KHIDEUX": "CHISQ.TEST",
+  NPM: "NPER", TAUX: "RATE", INTPER: "IPMT", PRINCPER: "PPMT", "CUMUL.INTER": "CUMIPMT", "CUMUL.PRINCPER": "CUMPRINC", AMORLIN: "SLN", AMORANN: "SYD", TRIM: "MIRR", "VAN.PAIEMENTS": "XNPV", "TRI.PAIEMENTS": "XIRR",
+  "TAUX.EFFECTIF": "EFFECT", "TAUX.NOMINAL": "NOMINAL", "VC.PAIEMENTS": "FVSCHEDULE", "TAUX.INT.EQUIV": "RRI", "PRIX.DEC": "DOLLARDE", "PRIX.FRAC": "DOLLARFR",
+  JOURS360: "DAYS360", "FRACTION.ANNEE": "YEARFRAC", TEMPSVAL: "TIMEVALUE", "NB.JOURS.OUVRES.INTL": "NETWORKDAYS.INTL", "SERIE.JOUR.OUVRE.INTL": "WORKDAY.INTL",
+  "TEXTE.AVANT": "TEXTBEFORE", "TEXTE.APRES": "TEXTAFTER", "DIVISER.TEXTE": "TEXTSPLIT", CTXT: "FIXED", DEVISE: "DOLLAR", ESTREF: "ISREF", "TYPE.ERREUR": "ERROR.TYPE", FEUILLE: "SHEET",
+  RECHERCHE: "LOOKUP", EQUIVX: "XMATCH", PRENDRE: "TAKE", EXCLURE: "DROP", "ASSEMB.V": "VSTACK", "ASSEMB.H": "HSTACK", CHOISIRCOLS: "CHOOSECOLS", CHOISIRLIGNES: "CHOOSEROWS", "EN.COLONNE": "TOCOL", "EN.LIGNE": "TOROW", DEVELOPPER: "EXPAND",
+  REDUIRE: "REDUCE", BALAYER: "SCAN", PARLIGNE: "BYROW", PARCOL: "BYCOL", CREERTABLEAU: "MAKEARRAY",
+  BINDEC: "BIN2DEC", BINHEX: "BIN2HEX", BINOCT: "BIN2OCT", DECBIN: "DEC2BIN", DECHEX: "DEC2HEX", DECOCT: "DEC2OCT", HEXBIN: "HEX2BIN", HEXDEC: "HEX2DEC", HEXOCT: "HEX2OCT", OCTBIN: "OCT2BIN", OCTDEC: "OCT2DEC", OCTHEX: "OCT2HEX",
+  BITET: "BITAND", BITOU: "BITOR", BITOUEXCLUSIF: "BITXOR", BITDECALG: "BITLSHIFT", BITDECALD: "BITRSHIFT", "SUP.SEUIL": "GESTEP", COMPLEXE: "COMPLEX", "SOMME.COMPLEXES": "IMSUM", "MODULE.COMPLEXE": "IMABS", "PARTIE.REELLE": "IMREAL", "PARTIE.IMAGINAIRE": "IMAGINARY",
+  "PRODUIT.COMPLEXE": "IMPRODUCT", "DIFFERENCE.COMPLEXE": "IMSUB", "QUOTIENT.COMPLEXE": "IMDIV", "CONJUGUE.COMPLEXE": "IMCONJUGATE", "ARGUMENT.COMPLEXE": "IMARGUMENT",
+  BDSOMME: "DSUM", BDECARTYPEP: "DSTDEVP", BDVARP: "DVARP", BDNB: "DCOUNT", BDNBVAL: "DCOUNTA", BDMOYENNE: "DAVERAGE", BDMAX: "DMAX", BDMIN: "DMIN", BDLIRE: "DGET", BDPRODUIT: "DPRODUCT", BDECARTYPE: "DSTDEV", BDVAR: "DVAR",
+};
+
+```
+
+<!-- FILE: frontend/src/sheet/fn_math.js sha256=48557cf5079bd3270557874cf276bd5cf4f89009c6ba9ec16f29121537bd41f1 -->
+```javascript
+// Fonctions spéciales et lois de probabilité (gamma, bêta, erreur, normale, Student, χ², Fisher, binomiale, Poisson…), sans dépendance.
+
+export const lgamma = (x) => {
+  if (x < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - lgamma(1 - x);
+  x -= 1;
+  const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  let a = c[0]; const t = x + g + 0.5;
+  for (let i = 1; i < g + 2; i++) a += c[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+};
+export const gammaFn = (x) => (x === Math.floor(x) && x > 0 && x < 171 ? Array.from({ length: x - 1 }, (_, i) => i + 1).reduce((a, b) => a * b, 1) : x < 0.5 ? Math.PI / (Math.sin(Math.PI * x) * gammaFn(1 - x)) : Math.exp(lgamma(x)));
+
+// Gamma incomplète régularisée P(a, x)
+export function gammaP(a, x) {
+  if (x <= 0) return 0;
+  if (x < a + 1) { let s = 1 / a, t = s; for (let n = 1; n < 500; n++) { t *= x / (a + n); s += t; if (Math.abs(t) < Math.abs(s) * 1e-16) break; } return s * Math.exp(-x + a * Math.log(x) - lgamma(a)); }
+  return 1 - gammaQcf(a, x);
+}
+function gammaQcf(a, x) {
+  const tiny = 1e-300; let b = x + 1 - a, c = 1 / tiny, d = 1 / b, h = d;
+  for (let i = 1; i < 500; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < tiny) d = tiny; c = b + an / c; if (Math.abs(c) < tiny) c = tiny; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-16) break; }
+  return Math.exp(-x + a * Math.log(x) - lgamma(a)) * h;
+}
+export const gammaQ = (a, x) => (x <= 0 ? 1 : x < a + 1 ? 1 - gammaP(a, x) : gammaQcf(a, x));
+
+export const erf = (x) => (x < 0 ? -gammaP(0.5, x * x) : gammaP(0.5, x * x));
+export const erfc = (x) => (x < 0 ? 1 + gammaP(0.5, x * x) : gammaQ(0.5, x * x));
+
+// Bêta incomplète régularisée I_x(a, b)
+export function betaI(x, a, b) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  const cf = (x2, a2, b2) => {
+    const tiny = 1e-300; let c = 1, d = 1 - (a2 + b2) * x2 / (a2 + 1); if (Math.abs(d) < tiny) d = tiny; d = 1 / d; let h = d;
+    for (let m = 1; m < 500; m++) {
+      const m2 = 2 * m; let aa = m * (b2 - m) * x2 / ((a2 + m2 - 1) * (a2 + m2));
+      d = 1 + aa * d; if (Math.abs(d) < tiny) d = tiny; c = 1 + aa / c; if (Math.abs(c) < tiny) c = tiny; d = 1 / d; h *= d * c;
+      aa = -(a2 + m) * (a2 + b2 + m) * x2 / ((a2 + m2) * (a2 + m2 + 1));
+      d = 1 + aa * d; if (Math.abs(d) < tiny) d = tiny; c = 1 + aa / c; if (Math.abs(c) < tiny) c = tiny; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-16) break;
+    }
+    return h;
+  };
+  return x < (a + 1) / (a + b + 2) ? bt * cf(x, a, b) / a : 1 - bt * cf(1 - x, b, a) / b;
+}
+
+export const normCdf = (z) => 0.5 * erfc(-z / Math.SQRT2);
+export const normPdf = (z) => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+export function normInv(p) { // algorithme d'Acklam affiné par une étape de Halley
+  if (p <= 0 || p >= 1) return NaN;
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  let x;
+  if (p < 0.02425) { const q = Math.sqrt(-2 * Math.log(p)); x = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  else if (p > 1 - 0.02425) { const q = Math.sqrt(-2 * Math.log(1 - p)); x = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  else { const q = p - 0.5, r = q * q; x = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); }
+  const e = normCdf(x) - p, u = e * Math.sqrt(2 * Math.PI) * Math.exp(x * x / 2);
+  return x - u / (1 + x * u / 2);
+}
+
+// Inversion d'une fonction de répartition croissante par dichotomie
+export function invert(cdf, p, lo, hi) {
+  if (!(p > 0 && p < 1)) return NaN;
+  if (!Number.isFinite(hi)) { hi = Math.max(1, lo + 1); while (cdf(hi) < p && hi < 1e300) hi *= 2; }
+  if (!Number.isFinite(lo)) { lo = -1; while (cdf(lo) > p && lo > -1e300) lo *= 2; }
+  for (let i = 0; i < 300; i++) { const m = (lo + hi) / 2; if (cdf(m) < p) lo = m; else hi = m; if (Math.abs(hi - lo) <= 1e-15 * Math.max(1, Math.abs(m))) break; }
+  return (lo + hi) / 2;
+}
+
+export const tCdf = (x, v) => { const t = betaI(v / (v + x * x), v / 2, 0.5) / 2; return x > 0 ? 1 - t : t; };
+export const tPdf = (x, v) => Math.exp(lgamma((v + 1) / 2) - lgamma(v / 2)) / Math.sqrt(v * Math.PI) * (1 + x * x / v) ** (-(v + 1) / 2);
+export const chiCdf = (x, k) => gammaP(k / 2, x / 2);
+export const chiPdf = (x, k) => (x < 0 ? 0 : Math.exp((k / 2 - 1) * Math.log(x) - x / 2 - (k / 2) * Math.LN2 - lgamma(k / 2)));
+export const fCdf = (x, d1, d2) => (x <= 0 ? 0 : betaI(d1 * x / (d1 * x + d2), d1 / 2, d2 / 2));
+export const fPdf = (x, d1, d2) => (x <= 0 ? 0 : Math.exp(0.5 * (d1 * Math.log(d1 * x) + d2 * Math.log(d2) - (d1 + d2) * Math.log(d1 * x + d2)) - Math.log(x) - (lgamma(d1 / 2) + lgamma(d2 / 2) - lgamma((d1 + d2) / 2))));
+export const gammaCdf = (x, a, b) => gammaP(a, x / b);
+export const gammaPdf = (x, a, b) => (x < 0 ? 0 : Math.exp((a - 1) * Math.log(x) - x / b - a * Math.log(b) - lgamma(a)));
+export const betaPdf = (x, a, b) => (x < 0 || x > 1 ? 0 : Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) + lgamma(a + b) - lgamma(a) - lgamma(b)));
+
+const lchoose = (n, k) => lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1);
+export const choose = (n, k) => Math.round(Math.exp(lchoose(n, k)));
+export const binomPmf = (k, n, p) => (p === 0 ? (k === 0 ? 1 : 0) : p === 1 ? (k === n ? 1 : 0) : Math.exp(lchoose(n, k) + k * Math.log(p) + (n - k) * Math.log(1 - p)));
+export const binomCdf = (k, n, p) => { let s = 0; for (let i = 0; i <= k; i++) s += binomPmf(i, n, p); return Math.min(1, s); };
+export const poissonPmf = (k, m) => Math.exp(-m + k * Math.log(m) - lgamma(k + 1));
+export const poissonCdf = (k, m) => gammaQ(k + 1, m);
+
+```
+
+<!-- FILE: frontend/src/sheet/fnlist.js sha256=ce92ef2441ff3f3ca56636260f8ef31c9ea63a91d415723c7f342f0f24f69bc5 -->
+```javascript
+// Sélecteur de fonctions : catégories (heuristique sur le nom anglais) et nom français correspondant.
+import { FUNCTIONS, FR_NAMES } from "./engine.js";
+
+const CATS = [
+  ["Ingénierie", /^(BIN2|DEC2|HEX2|OCT2|BIT|DELTA|GESTEP|COMPLEX|IM[A-Z]|CONVERT|ERF)/],
+  ["Base de données", /^D(SUM|COUNT|COUNTA|AVERAGE|MAX|MIN|GET|PRODUCT|STDEV|STDEVP|VAR|VARP)$/],
+  ["Date et heure", /^(DATE|TODAY|NORM|LOGNORM|T\.|TDIST|TINV|CHISQ|CHIDIST|CHIINV|F\.|FDIST|FINV|BINOM|POISSON|EXPON|WEIBULL|HYPGEOM|NEGBINOM|GAMMA\.|BETA|CONFIDENCE|LINEST|LOGEST|PROB|STEYX|TRIMMEAN|Z\.TEST|MODE|NOW|YEAR|MONTH|DAY|HOUR|MINUTE|SECOND|WEEKDAY|WEEKNUM|ISOWEEKNUM|EDATE|EOMONTH|DAYS|NETWORKDAYS|WORKDAY|TIME|DATEDIF|YEARFRAC)/],
+  ["Texte", /^(LEFT|RIGHT|MID|LEN|UPPER|LOWER|PROPER|TRIM|CONCAT|TEXT|FIND|SEARCH|SUBSTITUTE|REPLACE|REPT|VALUE|CLEAN|CHAR|CODE|EXACT|NUMBERVALUE|FIXED|DOLLAR|UNICHAR|UNICODE|T$|REVERSE)/],
+  ["Logique", /^(IF|IFS|IFERROR|IFNA|AND|OR|NOT|XOR|SWITCH|TRUE|FALSE|LET|LAMBDA|MAP|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY)/],
+  ["Recherche et matrices", /^(VLOOKUP|HLOOKUP|XLOOKUP|LOOKUP|INDEX|MATCH|XMATCH|CHOOSE|OFFSET|INDIRECT|ROWS?$|COLUMNS?$|FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|TRANSPOSE|ANCHORARRAY|TOCOL|TOROW|HSTACK|VSTACK|TAKE|DROP|ADDRESS|AREAS|RANDARRAY|MMULT)/],
+  ["Information", /^(IS|N$|NA$|TYPE|ERROR\.TYPE|SHEET|CELL)/],
+  ["Finance", /^(PMT|PV|FV|NPV|IRR|RATE|NPER|IPMT|PPMT|XNPV|XIRR|SLN|DB|DDB|MIRR|EFFECT|NOMINAL|CUMIPMT|CUMPRINC)/],
+  ["Statistiques", /^(AVERAGE|COUNT|MAX|MIN|MEDIAN|MODE|STDEV|STDEVP|VAR|LARGE|SMALL|RANK|PERCENTILE|QUARTILE|CORREL|SLOPE|INTERCEPT|FORECAST|COVAR|RSQ|GEOMEAN|HARMEAN|FREQUENCY|TREND|GROWTH|PERCENTRANK|PRODUCT$|SUMPRODUCT|STANDARDIZE|DEVSQ|AVEDEV|SKEW|KURT|NORM|LINEST|TRIMMEAN)/],
+];
+export const FN_CATEGORIES = ["Toutes", ...CATS.map((c) => c[0]), "Mathématiques"];
+export const fnCategory = (name) => (CATS.find(([, re]) => re.test(name)) || ["Mathématiques"])[0];
+const toFr = {}; for (const [fr, en] of Object.entries(FR_NAMES || {})) if (!(en in toFr) || fr.length < toFr[en].length) toFr[en] = fr;
+export const fnFrench = (en) => toFr[en] || en;
+export const fnList = () => FUNCTIONS.map((en) => ({ en, fr: fnFrench(en), cat: fnCategory(en) }));
+
+```
+
+<!-- FILE: frontend/src/sheet/memory.js sha256=c7a5857930e117967ce19dc1104840de7a94bdd63d7ac92ddf9661c09e4da6c9 -->
+```javascript
+// Garde-fous mémoire du Tableur (fonctions pures). Les seuils protègent le processus d'interface : une feuille
+// trop lourde, ou des copies d'annulation trop nombreuses, finiraient par faire planter toute la fenêtre.
+export const LIMITS = {
+  fileBytes: 40e6,          // fichier importé : refusé au-delà
+  fileWarnBytes: 8e6,       // confirmation demandée au-delà
+  unzipBytes: 250e6,        // contenu décompressé d'un xlsx/ods (protège des archives piégées)
+  cells: 400000,            // cellules d'un classeur : import tronqué au-delà
+  warnCells: 120000,        // avertissement permanent au-delà
+  undoBudget: 1500000,      // cellules cumulées conservées dans la pile d'annulation
+  heapWarn: 0.7, heapCrit: 0.85,
+};
+
+export function countCells(wb) {
+  let cells = 0, formulas = 0, imgBytes = 0;
+  for (const s of wb?.sheets || []) {
+    for (const k in s.cells) { cells++; if (String(s.cells[k]?.v ?? "").startsWith("=")) formulas++; }
+    for (const im of s.images || []) imgBytes += (im.src || im.data || "").length;
+  }
+  return { cells, formulas, imgBytes };
+}
+
+// Profondeur d'annulation : 60 pas pour une petite feuille, moins pour une grande (chaque pas copie l'index des cellules).
+export function undoDepth(cells) { return Math.max(5, Math.min(60, Math.floor(LIMITS.undoBudget / Math.max(1, cells)))); }
+
+// Tronque un classeur importé au budget de cellules ; renvoie {wb, dropped}.
+export function capCells(wb, max = LIMITS.cells) {
+  let left = max, dropped = 0;
+  for (const s of wb.sheets) {
+    const keys = Object.keys(s.cells);
+    if (keys.length <= left) { left -= keys.length; continue; }
+    const keep = {}; for (const k of keys.slice(0, Math.max(0, left))) keep[k] = s.cells[k];
+    dropped += keys.length - Math.max(0, left); s.cells = keep; left = 0;
+  }
+  return { wb, dropped };
+}
+
+// Niveau d'alerte : "ok" | "warn" | "crit" ; `heap` = {used, limit} en octets (Chromium `performance.memory`), optionnel.
+export function level(count, heap) {
+  const r = heap && heap.limit ? heap.used / heap.limit : 0;
+  if (r >= LIMITS.heapCrit || count.cells >= LIMITS.cells) return "crit";
+  if (r >= LIMITS.heapWarn || count.cells >= LIMITS.warnCells) return "warn";
+  return "ok";
+}
+
+```
+
+<!-- FILE: frontend/src/sheet/xls.js sha256=dfc7b39c3c9d11cf6bf0d6c2f08bed791931ada04203a80d8e6e7c9ae090e082 -->
+```javascript
+// Lecture native des anciens classeurs Excel .xls (BIFF8 dans un conteneur OLE/CFB), sans LibreOffice ni dépendance.
+// Gère : valeurs (nombres, texte, booléens, erreurs, résultats de formules en cache), dates (formats), gras/italique,
+// largeurs, hauteurs, fusions, feuilles de graphique et graphiques incorporés (colonnes/barres, lignes, aires, secteurs,
+// anneaux, nuage XY, bulles, radar ; séries liées à des plages vivantes, titre, légende, couleurs).
+// Formules : décompilées (références, opérateurs, ~190 fonctions, formules partagées, noms définis) ; si un jeton n'est pas géré, la valeur calculée par Excel est conservée.
+import { addr, colName } from "./engine.js";
+import { decompile } from "./xlsformula.js";
+
+const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+const i16 = (b, o) => (u16(b, o) << 16) >> 16;
+const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+const f64 = (b, o) => new DataView(b.buffer, b.byteOffset + o, 8).getFloat64(0, true);
+const MAX_ROWS = 20000, MAX_COLS = 200;
+
+// ---------- conteneur OLE ----------
+function cfbStream(bytes, wanted) {
+  if (bytes.length < 512 || u32(bytes, 0) !== 0xe011cfd0) throw new Error("pas un classeur .xls (conteneur OLE absent)");
+  const ss = 1 << u16(bytes, 30), mss = 1 << u16(bytes, 32), cutoff = u32(bytes, 56);
+  const sec = (n) => { const o = ss === 512 ? 512 + n * 512 : ss + n * ss; return bytes.subarray(o, o + ss); };
+  const difat = []; for (let i = 0; i < 109; i++) { const v = u32(bytes, 76 + i * 4); if (v < 0xfffffffa) difat.push(v); }
+  let dn = u32(bytes, 68); for (let g = u32(bytes, 72); g > 0 && dn < 0xfffffffa; g--) { const s = sec(dn); for (let i = 0; i < ss / 4 - 1; i++) { const v = u32(s, i * 4); if (v < 0xfffffffa) difat.push(v); } dn = u32(s, ss - 4); }
+  const fat = []; for (const d of difat) { const s = sec(d); for (let i = 0; i < ss / 4; i++) fat.push(u32(s, i * 4)); }
+  const chain = (start, table) => { const out = []; let n = start, guard = 0; while (n < 0xfffffffa && guard++ < 5e6) { out.push(n); n = table[n]; } return out; };
+  const read = (start, size) => { const parts = chain(start, fat).map(sec), out = new Uint8Array(parts.length * ss); parts.forEach((p, i) => out.set(p, i * ss)); return out.subarray(0, size); };
+  const dir = read(u32(bytes, 48), bytes.length);
+  const ents = []; for (let o = 0; o + 128 <= dir.length; o += 128) {
+    const nl = u16(dir, o + 64); let name = ""; for (let i = 0; i < Math.max(0, nl / 2 - 1); i++) name += String.fromCharCode(u16(dir, o + i * 2));
+    ents.push({ name, type: dir[o + 66], start: u32(dir, o + 116), size: u32(dir, o + 120) });
+  }
+  const e = ents.find((x) => x.type === 2 && wanted.includes(x.name)); if (!e) throw new Error("classeur .xls illisible (flux Workbook absent)");
+  if (e.size >= cutoff) return read(e.start, e.size);
+  const root = ents[0], mini = read(root.start, root.size);
+  const mfatBytes = read(u32(bytes, 60), u32(bytes, 64) * ss), mfat = []; for (let i = 0; i + 4 <= mfatBytes.length; i += 4) mfat.push(u32(mfatBytes, i));
+  const parts = chain(e.start, mfat).map((n) => mini.subarray(n * mss, (n + 1) * mss)), out = new Uint8Array(parts.length * mss);
+  parts.forEach((p, i) => out.set(p, i * mss)); return out.subarray(0, e.size);
+}
+
+// ---------- enregistrements ----------
+function records(b) {
+  const out = []; let o = 0;
+  while (o + 4 <= b.length) {
+    const id = u16(b, o), len = u16(b, o + 2); if (o + 4 + len > b.length) break;
+    if (id === 0x3c && out.length) out[out.length - 1].cont.push(b.subarray(o + 4, o + 4 + len));
+    else out.push({ id, d: b.subarray(o + 4, o + 4 + len), cont: [], at: o });
+    o += 4 + len;
+  }
+  return out;
+}
+
+// Lecteur de chaînes Unicode d'Excel, qui traverse les blocs CONTINUE (chaque bloc repart avec son indicateur 8/16 bits).
+function strReader(blocks) {
+  let bi = 0, p = 0; const cur = () => blocks[bi];
+  const need = () => { while (bi < blocks.length && p >= cur().length) { bi++; p = 0; return true; } return false; };
+  const byte = () => { if (p >= cur().length) { bi++; p = 0; } return cur()[p++]; };
+  const w16 = () => { const a = byte(), b = byte(); return a | (b << 8); };
+  const w32 = () => (w16() | (w16() << 16)) >>> 0;
+  const string = (cch, flags) => {
+    const rich = flags & 8 ? w16() : 0, ext = flags & 4 ? w32() : 0; let wide = flags & 1, s = "";
+    for (let i = 0; i < cch; i++) {
+      if (p >= cur().length) { bi++; p = 0; wide = cur()[p++] & 1; }
+      s += String.fromCharCode(wide ? w16() : byte());
+    }
+    for (let i = 0; i < rich * 4 + ext; i++) { if (p >= cur().length) { bi++; p = 0; } p++; }
+    return s;
+  };
+  return { byte, w16, w32, string, more: () => bi < blocks.length && !(bi === blocks.length - 1 && p >= cur().length), need };
+}
+// Chaîne « courte » d'un enregistrement isolé : cch sur 1 ou 2 octets, indicateur, caractères.
+function plainStr(d, o, long) {
+  const cch = long ? u16(d, o) : d[o]; o += long ? 2 : 1; const fl = d[o++]; let s = "";
+  if (fl & 8) o += 2; if (fl & 4) o += 4;
+  for (let i = 0; i < cch; i++) { if (fl & 1) { s += String.fromCharCode(u16(d, o)); o += 2; } else s += String.fromCharCode(d[o++]); }
+  return { s, end: o };
+}
+const decodeRk = (rk) => { let v; if (rk & 2) v = rk >> 2; else { const t = new DataView(new ArrayBuffer(8)); t.setUint32(4, rk & 0xfffffffc, true); v = t.getFloat64(0, true); } return rk & 1 ? v / 100 : v; };
+const PAL = "000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 800000 008000 000080 808000 800080 008080 C0C0C0 808080 9999FF 993366 FFFFCC CCFFFF 660066 FF8080 0066CC CCCCFF 000080 FF00FF FFFF00 00FFFF 800080 800000 008080 0000FF 00CCFF CCFFFF CCFFCC FFFF99 99CCFF FF99CC CC99FF FFCC99 3366FF 33CCCC 99CC00 FFCC00 FF9900 FF6600 666699 969696 003366 339966 003300 333300 993300 993366 333399 333333".split(" ");
+const ERR = { 0: "#NULL!", 7: "#DIV/0!", 15: "#VALUE!", 23: "#REF!", 29: "#NAME?", 36: "#NUM!", 42: "#N/A" };
+const quoteSheet = (n) => (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(n) ? n : `'${n.replace(/'/g, "''")}'`);
+
+// ---------- graphique ----------
+function parseChartStream(recs, ctx) {
+  const ch = { type: "bar", dir: "col", grouping: "clustered", title: "", legend: "none", series: [], grid: true };
+  let ck = 0, depthSer = false, group = -1, cur = null, curSer = -1, waitTitle = false, lastText = "";
+  const groups = [];
+  const aiRef = (d) => {
+    // AI : id u8, rt u8, grbit u16, ifmt u16, cce u16, rgce…
+    const rt = d[1], cce = u16(d, 6); if (rt !== 2 || !cce) return "";
+    const base = d[8] & 0x1f, isArea3 = base === 0x1b, isRef3 = base === 0x1a, isArea = base === 0x05, isRef = base === 0x04;
+    let sheet = ctx.own, o = 9, r1, r2, c1, c2;
+    if (isArea3 || isRef3) {
+      const x = ctx.xti[u16(d, o)]; o += 2;
+      if (!x) return "";
+      if (x.ext) { // plage d'un classeur externe : valeurs mises en cache par Excel (enregistrements CRN)
+        const c = ctx.ext[`${x.book}:${x.sheet}`]; if (!c) return "";
+        const rr1 = u16(d, o), rr2 = u16(d, o + 2), cc1 = u16(d, o + 4) & 0x3fff, cc2 = u16(d, o + 6) & 0x3fff, lit = [];
+        for (let rr = rr1; rr <= rr2; rr++) for (let cc = cc1; cc <= cc2; cc++) lit.push(c[`${rr},${cc}`] ?? "");
+        return { lit };
+      }
+      sheet = x.sheet;
+    }
+    if (isArea3 || isArea) { r1 = u16(d, o); r2 = u16(d, o + 2); c1 = u16(d, o + 4) & 0x3fff; c2 = u16(d, o + 6) & 0x3fff; }
+    else if (isRef3 || isRef) { r1 = r2 = u16(d, o); c1 = c2 = u16(d, o + 2) & 0x3fff; } else return "";
+    const name = ctx.names[sheet]; if (name == null) return "";
+    const a = `$${colName(c1)}$${r1 + 1}`, b = `$${colName(c2)}$${r2 + 1}`;
+    return `${quoteSheet(name)}!${a}${a === b ? "" : ":" + b}`;
+  };
+  for (const r of recs) {
+    const { id, d } = r;
+    if (id === 0x1003) { depthSer = true; curSer = ch.series.length; ch.series.push({ name: "", nameRef: "", cat: "", val: "", size: "", color: null, kind: undefined, pts: {} }); }
+    else if (id === 0x1051 && depthSer && ch.series.length) {
+      const s = ch.series[ch.series.length - 1], k = aiRef(d), t = d[0];
+      if (k && k.lit) { if (t === 0) s.name = String(k.lit[0] ?? ""); else if (t === 1) s.valLit = k.lit.map(String); else if (t === 2) s.catLit = k.lit.map(String); continue; }
+      if (t === 0) s.nameRef = k; else if (t === 1) s.val = k; else if (t === 2) s.cat = k; else if (t === 3) s.size = k;
+    } else if (id === 0x100d) {
+      const idx = u16(d, 0), { s } = plainStr(d, 2, false);
+      if (depthSer && idx === 0 && ch.series.length && !ch.series[ch.series.length - 1].nameRef) ch.series[ch.series.length - 1].name = s;
+      else { lastText = s; if (waitTitle) { ch.title = s; waitTitle = false; } }
+    } else if (id === 0x1027 && u16(d, 0) === 1) { if (lastText) ch.title = lastText; else waitTitle = true; }
+    else if (id === 0x1065) ck = u16(d, 0);
+    else if ((id === 0x203 || id === 0x204 || id === 0x27e) && depthSer && ck && ch.series.length) { // cache des données (séries liées à un classeur externe)
+      const s = ch.series[ch.series.length - 1], key = ck === 2 ? "catLit" : "valLit"; (s[key] = s[key] || []).push(id === 0x203 ? String(f64(d, 6)) : id === 0x204 ? plainStr(d, 6, true).s : "");
+    }
+    else if (id === 0x1014) { group++; cur = { type: null, list: [] }; groups.push(cur); depthSer = false; }
+    else if (id === 0x1016 && cur) { const n = u16(d, 0); for (let i = 0; i < n; i++) cur.list.push(u16(d, 2 + i * 2) - 1); }
+    else if (id === 0x1017) { if (cur) cur.type = "bar"; ch.dir = u16(d, 4) & 1 ? "bar" : "col"; ch.grouping = u16(d, 4) & 4 ? "percentStacked" : u16(d, 4) & 2 ? "stacked" : "clustered"; }
+    else if (id === 0x1018 && cur) { cur.type = "line"; cur.grouping = u16(d, 0) & 2 ? "percentStacked" : u16(d, 0) & 1 ? "stacked" : "standard"; }
+    else if (id === 0x101a && cur) { cur.type = "area"; cur.grouping = u16(d, 0) & 2 ? "percentStacked" : u16(d, 0) & 1 ? "stacked" : "standard"; }
+    else if (id === 0x1019 && cur) cur.type = u16(d, 2) > 0 ? "doughnut" : "pie";
+    else if (id === 0x101b && cur) cur.type = u16(d, 4) & 1 ? "bubble" : "scatter";
+    else if (id === 0x103e && cur) cur.type = "radar";
+    else if (id === 0x1040 && cur) cur.type = "radar";
+    else if (id === 0x1015) ch.legend = ["bottom", "right", "top", "right", "left"][d[16]] || "bottom";
+    else if (id === 0x1006) curSer = u16(d, 2) === 0xffff ? u16(d, 4) : -1;
+    else if (id === 0x100a && curSer >= 0 && ch.series[curSer] && !(u16(d, 10) & 1) && u16(d, 8) > 0) ch.series[curSer].color = `#${[d[0], d[1], d[2]].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+    else if (id === 0x1007 && curSer >= 0 && ch.series[curSer] && !(u16(d, 8) & 1) && !ch.series[curSer].color) ch.series[curSer].lineColor = `#${[d[0], d[1], d[2]].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+  }
+  void group;
+  const main = groups.find((g) => g.type === "bar") || groups.find((g) => g.type);
+  if (!main) return null;
+  ch.type = main.type; if (main.grouping && main.type !== "bar") ch.grouping = main.grouping;
+  groups.forEach((g) => { if (g !== main && g.type && ["line", "area", "scatter"].includes(g.type) && ch.type === "bar") g.list.forEach((i) => { if (ch.series[i]) ch.series[i].kind = "line"; }); });
+  ch.series.forEach((s) => { if (!s.color && s.lineColor && (ch.type === "line" || s.kind === "line" || ch.type === "scatter" || ch.type === "radar")) s.color = s.lineColor; delete s.lineColor; });
+  ch.series = ch.series.filter((s) => s.val || s.valLit);
+  return ch.series.length ? ch : null;
+}
+
+// ---------- classeur ----------
+export function parseXls(bytes, { nfFromCode, BUILTIN_NF, emptySheet }) {
+  const wbs = cfbStream(bytes, ["Workbook", "Book"]), recs = records(wbs);
+  const sst = [], sheets = [], xfs = [], fonts = [], fmts = {}, xti = [];
+  let date1904 = false, xct = null, book = -1;
+  const pal = [], ext = {}, defNames = [], externNames = {};
+  const names = [];
+  // globales (jusqu'au premier EOF)
+  let i = 0;
+  for (; i < recs.length; i++) {
+    const r = recs[i], d = r.d;
+    if (r.id === 0x0a) break;
+    if (r.id === 0x85) { const p = plainStr(d, 6, false); sheets.push({ name: p.s, pos: u32(d, 0), type: d[5], hidden: d[4] }); }
+    else if (r.id === 0xfc) {
+      const rd = strReader([d.subarray(8), ...r.cont]), n = u32(d, 4);
+      for (let k = 0; k < n; k++) { try { const cch = rd.w16(), fl = rd.byte(); sst.push(rd.string(cch, fl)); } catch { break; } }
+    } else if (r.id === 0xe0) xfs.push({ font: u16(d, 0), fmt: u16(d, 2), fill: (u32(d, 10) >>> 26) & 0x3f, fc: u16(d, 12) & 0x7f });
+    else if (r.id === 0x31) fonts.push({ b: u16(d, 6) >= 700, i: !!(u16(d, 2) & 2), ic: u16(d, 4) });
+    else if (r.id === 0x41e) fmts[u16(d, 0)] = plainStr(d, 2, true).s;
+    else if (r.id === 0x22) date1904 = !!u16(d, 0);
+    else if (r.id === 0x17) { const n = u16(d, 0); for (let k = 0; k < n; k++) xti.push({ book: u16(d, 2 + k * 6), sheet: i16(d, 4 + k * 6) }); }
+    else if (r.id === 0x1ae) { /* SUPBOOK : le classeur interne a cch = 0x0401 */ xti.books = (xti.books || []).concat({ internal: u16(d, 2) === 0x0401 }); book++; xct = null; }
+    else if (r.id === 0x92) { for (let q = 0; q < u16(d, 0); q++) pal[q] = [d[2 + q * 4], d[3 + q * 4], d[4 + q * 4]].map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase(); }
+    else if (r.id === 0x18) { const cch = d[3], flag = d[14]; let nm = ""; if (!(u16(d, 0) & 0x20)) for (let q = 0; q < cch; q++) nm += flag & 1 ? String.fromCharCode(u16(d, 15 + q * 2)) : String.fromCharCode(d[15 + q]); defNames.push({ name: nm, cce: u16(d, 4), itab: u16(d, 8), off: 15 + cch * (flag & 1 ? 2 : 1), d }); }
+    else if (r.id === 0x23) { const cch = d[6], fl = d[7]; let nm = ""; for (let q = 0; q < cch; q++) nm += fl & 1 ? String.fromCharCode(u16(d, 8 + q * 2)) : String.fromCharCode(d[8 + q]); (externNames[book] = externNames[book] || []).push(nm); }
+    else if (r.id === 0x59) xct = { n: u16(d, 0), sheet: i16(d, 2) };
+    else if (r.id === 0x5a && xct) {
+      const key = `${book}:${xct.sheet}`, c = (ext[key] = ext[key] || {}); let o = 4;
+      for (let col = d[1]; col <= d[0] && o < d.length; col++) {
+        const t = d[o]; let v = "";
+        if (t === 1) { v = f64(d, o + 1); o += 9; } else if (t === 2) { const q = plainStr(d, o + 1, true); v = q.s; o = q.end; } else if (t === 4) { v = !!d[o + 1]; o += 9; } else if (t === 16) { v = ERR[d[o + 1]] || "#N/A"; o += 9; } else o += 9;
+        c[`${u16(d, 2)},${col}`] = v;
+      }
+    }
+  }
+  const books = xti.books || [];
+  const xtiTab = xti.map((x) => ({ sheet: x.sheet, book: x.book, ext: books[x.book] ? !books[x.book].internal : false }));
+  const nameOfIdx = sheets.map((s) => s.name);
+  const color = (i) => { const h = i >= 8 && i <= 63 ? pal[i - 8] || PAL[i - 8] : null; return h ? "#" + h.toLowerCase() : null; };
+  const styleOf = (xf) => {
+    const x = xfs[xf]; if (!x) return null; const s = {};
+    const code = fmts[x.fmt]; const nf = code != null ? nfFromCode(code) : BUILTIN_NF[x.fmt];
+    if (nf && nf !== "g") s.nf = nf;
+    const f = fonts[x.font > 3 ? x.font - 1 : x.font]; if (f?.b) s.b = true; if (f?.i) s.i = true;
+    const fg = color(f?.ic); if (fg && fg !== "#000000") s.fg = fg;
+    if (x.fill === 1) { const bg = color(x.fc); if (bg && bg !== "#ffffff") s.bg = bg; }
+    return Object.keys(s).length ? s : null;
+  };
+  const styleCache = new Map(), sty = (xf) => { if (!styleCache.has(xf)) styleCache.set(xf, styleOf(xf)); return styleCache.get(xf); };
+  const epoch = date1904 ? 1462 : 0;
+  const out = [], wbNames = {}, localNames = [];
+  const fctx = { row: 0, col: 0, shared: false, sheetNames: nameOfIdx, own: -1, xti: xtiTab, names: defNames.map((n) => n.name), externNames };
+  for (const n of defNames) {
+    if (!n.name || !n.cce) continue;
+    try { const ref = decompile(n.d, n.off, n.cce, fctx); if (n.itab) localNames.push({ sheet: n.itab - 1, name: n.name, ref }); else wbNames[n.name] = ref; } catch { /* nom non converti */ }
+  }
+
+  for (const [si, sh] of sheets.entries()) {
+    if (sh.type !== 0 && sh.type !== 2) continue;
+    const start = recs.findIndex((r) => r.at === sh.pos); if (start < 0) continue;
+    const sheet = emptySheet(sh.name); sheet.merges = []; sheet.xcharts = [];
+    const ctx = { own: si, names: nameOfIdx, xti: xtiTab, ext };
+    let anchor = null, pendingStr = null, depth = 0, lastF = null, cfGroup = null;
+    sheet.cf = [];
+    const formulas = [], shared = {};
+    const colPx = (c) => sheet.colW[colName(c)] || 64, rowPx = (r) => (sheet.rowH && sheet.rowH[r]) || 20;
+    for (let k = start; k < recs.length; k++) {
+      const r = recs[k], d = r.d;
+      if (r.id === 0x809) {
+        const dt = u16(d, 2);
+        if (dt === 0x20 || (sh.type === 2 && k === start)) {
+          const sub = []; let dd = 0, e = k;
+          for (; e < recs.length; e++) { sub.push(recs[e]); if (recs[e].id === 0x809) dd++; if (recs[e].id === 0x0a && --dd === 0) break; }
+          let c = null; try { c = parseChartStream(sub, ctx); } catch { c = null; }
+          if (c) {
+            const a = anchor;
+            let w = 560, h = 340, from = { c: 0, r: 0, x: 0, y: 0 };
+            if (a) {
+              from = { c: a.c1, r: a.r1, x: Math.round(a.dx1 / 1024 * colPx(a.c1)), y: Math.round(a.dy1 / 256 * rowPx(a.r1)) };
+              let x2 = 0; for (let q = a.c1; q < a.c2; q++) x2 += colPx(q); x2 += Math.round(a.dx2 / 1024 * colPx(a.c2)) - from.x;
+              let y2 = 0; for (let q = a.r1; q < a.r2; q++) y2 += rowPx(q); y2 += Math.round(a.dy2 / 256 * rowPx(a.r2)) - from.y;
+              w = Math.max(160, x2); h = Math.max(120, y2);
+            }
+            sheet.xcharts.push({ ...c, from, w, h });
+          }
+          anchor = null; k = e; continue;
+        }
+        if (k !== start) depth++;
+      } else if (r.id === 0x0a) { if (depth-- === 0) break; }
+      else if (r.id === 0xec) {
+        const dd = r.d; for (let o = 0; o + 8 <= dd.length; o++) if (u16(dd, o + 2) === 0xf010 && u32(dd, o + 4) >= 18 && o + 8 + 18 <= dd.length) {
+          const q = o + 8; anchor = { c1: u16(dd, q + 2), dx1: u16(dd, q + 4), r1: u16(dd, q + 6), dy1: u16(dd, q + 8), c2: u16(dd, q + 10), dx2: u16(dd, q + 12), r2: u16(dd, q + 14), dy2: u16(dd, q + 16) }; break;
+        }
+      } else if (r.id === 0x7d) { const px = Math.round(u16(d, 4) / 256 * 7 + 5); for (let c = u16(d, 0); c <= Math.min(u16(d, 2), MAX_COLS - 1); c++) sheet.colW[colName(c)] = px; }
+      else if (r.id === 0x208) { const hgt = u16(d, 6); if (!(hgt & 0x8000) && hgt) { sheet.rowH = sheet.rowH || {}; sheet.rowH[u16(d, 0)] = Math.round(hgt / 15); } }
+      else if (r.id === 0xe5) { const n = u16(d, 0); for (let q = 0; q < n; q++) { const o = 2 + q * 8, a = addr(u16(d, o), u16(d, o + 4)), b = addr(u16(d, o + 2), u16(d, o + 6)); if (a !== b) sheet.merges.push(`${a}:${b}`); } }
+      else {
+        const put = (row, col, v, xf) => {
+          if (row >= MAX_ROWS || col >= MAX_COLS || v === "" || v == null) return;
+          const s = sty(xf); if (epoch && typeof v === "number" && (s?.nf === "d" || s?.nf === "dt")) v += epoch;
+          const cell = { v: typeof v === "string" && /^[=']/.test(v) ? "'" + v : v }; if (s) cell.s = { ...s };
+          sheet.cells[addr(row, col)] = cell;
+        };
+        if (r.id === 0x203) put(u16(d, 0), u16(d, 2), f64(d, 6), u16(d, 4));
+        else if (r.id === 0x27e) put(u16(d, 0), u16(d, 2), decodeRk(u32(d, 6)), u16(d, 4));
+        else if (r.id === 0xbd) { const c0 = u16(d, 2), n = (d.length - 6) / 6; for (let q = 0; q < n; q++) put(u16(d, 0), c0 + q, decodeRk(u32(d, 4 + q * 6 + 2)), u16(d, 4 + q * 6)); }
+        else if (r.id === 0xfd) put(u16(d, 0), u16(d, 2), sst[u32(d, 6)] ?? "", u16(d, 4));
+        else if (r.id === 0x204) put(u16(d, 0), u16(d, 2), plainStr(d, 6, true).s, u16(d, 4));
+        else if (r.id === 0x205) put(u16(d, 0), u16(d, 2), d[7] ? (ERR[d[6]] || "#VALUE!") : !!d[6], u16(d, 4));
+        else if (r.id === 0x1b0) { const n = u16(d, 12), rg = []; for (let q = 0; q < n; q++) { const b = 14 + q * 8; rg.push(`${addr(u16(d, b), u16(d, b + 4))}:${addr(u16(d, b + 2), u16(d, b + 6))}`); } cfGroup = { ranges: rg, top: { row: u16(d, 14), col: u16(d, 18) } }; }
+        else if (r.id === 0x1b1 && cfGroup) {
+          try {
+            const ct = d[0], op = d[1], c1 = u16(d, 2), c2 = u16(d, 4), fl = u32(d, 6), fEnd = d.length - c1 - c2, dxf = {};
+            let o = 12;
+            const hasFont = !!(fl & 0x04000000), hasBorder = !!(fl & 0x10000000), hasPat = !!(fl & 0x20000000);
+            if (hasFont) { if (u32(d, o + 68) & 2) dxf.i = 1; if (u16(d, o + 72) >= 700) dxf.b = 1; const ic = u32(d, o + 80); if (ic !== 0xffffffff && ic !== 0x7fff) { const col = color(ic); if (col) dxf.fg = col; } o += 118; }
+            if (hasBorder) o += 8;
+            if (hasPat) { const pt = u16(d, o) >> 10, cc = u16(d, o + 2); if (pt) { const col = color(cc & 0x7f) || color((cc >> 7) & 0x3f); const bk = color((cc >> 7) & 0x7f); const pick = pt === 1 ? (cc & 0x7f) : (cc >> 7) & 0x7f; const used = color(pick) || col || bk; if (used) dxf.bg = used; } o += 4; }
+            const c = { ...fctx, own: si, row: cfGroup.top.row, col: cfGroup.top.col, shared: true };
+            const f1 = c1 ? decompile(d, fEnd, c1, c) : null, f2 = c2 ? decompile(d, fEnd + c1, c2, c) : null;
+            if (ct === 2) sheet.cf.push({ ranges: cfGroup.ranges, type: "expression", f: [f1], dxf, pri: sheet.cf.length + 1 });
+            else if (ct === 1) { const opn = { 1: "between", 2: "notBetween", 3: "equal", 4: "notEqual", 5: "greaterThan", 6: "lessThan", 7: "greaterThanOrEqual", 8: "lessThanOrEqual" }[op]; if (opn) sheet.cf.push({ ranges: cfGroup.ranges, type: "cellIs", op: opn, f: f2 != null ? [f1, f2] : [f1], dxf, pri: sheet.cf.length + 1 }); }
+          } catch { /* règle non convertie */ }
+        }
+        else if (r.id === 0x4bc && lastF) shared[`${lastF.row},${lastF.col}`] = { d, r1: u16(d, 0), r2: u16(d, 2), c1: d[4], c2: d[5], cce: u16(d, 8) };
+        else if (r.id === 0x06) {
+          lastF = { row: u16(d, 0), col: u16(d, 2) }; formulas.push({ ...lastF, d });
+          if (d[6] === 0 && d[12] === 0xff && d[13] === 0xff) pendingStr = { row: u16(d, 0), col: u16(d, 2), xf: u16(d, 4) };
+          else if (d[12] === 0xff && d[13] === 0xff) { if (d[6] === 1) put(u16(d, 0), u16(d, 2), !!d[8], u16(d, 4)); else if (d[6] === 2) put(u16(d, 0), u16(d, 2), ERR[d[8]] || "#VALUE!", u16(d, 4)); }
+          else put(u16(d, 0), u16(d, 2), f64(d, 6), u16(d, 4));
+        } else if (r.id === 0x207 && pendingStr) { put(pendingStr.row, pendingStr.col, plainStr(d, 0, true).s, pendingStr.xf); pendingStr = null; }
+      }
+    }
+    for (const f of formulas) {
+      const cce = u16(f.d, 20); if (!cce) continue;
+      try {
+        let txt;
+        if (f.d[22] === 0x01) {
+          const sh = shared[`${u16(f.d, 23)},${u16(f.d, 25)}`]; if (!sh) continue;
+          txt = decompile(sh.d, 10, sh.cce, { ...fctx, own: si, row: f.row, col: f.col, shared: true });
+        } else txt = decompile(f.d, 22, cce, { ...fctx, own: si, row: f.row, col: f.col });
+        const key = addr(f.row, f.col), c = sheet.cells[key] || {}; c.v = "=" + txt; sheet.cells[key] = c;
+      } catch { /* jeton non géré : on garde la valeur en cache */ }
+    }
+    if (!sheet.merges.length) delete sheet.merges;
+    if (!sheet.cf.length) delete sheet.cf;
+    out.push(sheet);
+  }
+  if (!out.length) throw new Error("classeur .xls vide");
+  return { version: 1, active: 0, sheets: out, names: wbNames, localNames, tables: [], date1904 };
+}
+
+```
+
+<!-- FILE: frontend/src/sheet/xlsformula.js sha256=405c52bdc7fad1183b9421242b564f51dd7e13ff156b02095b0e874410eb2157 -->
+```javascript
+// Décompilation des formules binaires BIFF8 (jetons « ptg ») d'un classeur .xls en texte de formule du Tableur (noms anglais).
+import { colName } from "./engine.js";
+
+const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+const f64 = (b, o) => new DataView(b.buffer, b.byteOffset + o, 8).getFloat64(0, true);
+
+// Table des fonctions BIFF (indice → nom).
+const NAMES = `0 COUNT|1 IF|2 ISNA|3 ISERROR|4 SUM|5 AVERAGE|6 MIN|7 MAX|8 ROW|9 COLUMN|10 NA|11 NPV|12 STDEV|13 DOLLAR|14 FIXED|15 SIN|16 COS|17 TAN|18 ATAN|19 PI|20 SQRT|21 EXP|22 LN|23 LOG10|24 ABS|25 INT|26 SIGN|27 ROUND|28 LOOKUP|29 INDEX|30 REPT|31 MID|32 LEN|33 VALUE|34 TRUE|35 FALSE|36 AND|37 OR|38 NOT|39 MOD|46 VAR|48 TEXT|49 LINEST|50 TREND|56 PV|57 FV|58 NPER|59 PMT|60 RATE|61 MIRR|62 IRR|63 RAND|64 MATCH|65 DATE|66 TIME|67 DAY|68 MONTH|69 YEAR|70 WEEKDAY|71 HOUR|72 MINUTE|73 SECOND|74 NOW|75 AREAS|76 ROWS|77 COLUMNS|78 OFFSET|82 SEARCH|83 TRANSPOSE|86 TYPE|97 ATAN2|98 ASIN|99 ACOS|100 CHOOSE|101 HLOOKUP|102 VLOOKUP|105 ISREF|109 LOG|111 CHAR|112 LOWER|113 UPPER|114 PROPER|115 LEFT|116 RIGHT|117 EXACT|118 TRIM|119 REPLACE|120 SUBSTITUTE|121 CODE|124 FIND|125 CELL|126 ISERR|127 ISTEXT|128 ISNUMBER|129 ISBLANK|130 T|131 N|140 DATEVALUE|141 TIMEVALUE|142 SLN|143 SYD|144 DDB|148 INDIRECT|162 CLEAN|163 MDETERM|164 MINVERSE|165 MMULT|167 IPMT|168 PPMT|169 COUNTA|183 PRODUCT|184 FACT|190 ISNONTEXT|193 STDEVP|194 VARP|197 TRUNC|198 ISLOGICAL|212 ROUNDUP|213 ROUNDDOWN|216 RANK|219 ADDRESS|220 DAYS360|221 TODAY|227 MEDIAN|228 SUMPRODUCT|229 SINH|230 COSH|231 TANH|232 ASINH|233 ACOSH|234 ATANH|252 FREQUENCY|261 ERROR.TYPE|269 AVEDEV|271 GAMMALN|276 COMBIN|279 EVEN|283 FISHER|284 FISHERINV|285 FLOOR|288 CEILING|293 NORMDIST|294 NORMSDIST|295 NORMINV|296 NORMSINV|297 STANDARDIZE|298 ODD|299 PERMUT|300 POISSON|301 TDIST|303 SUMXMY2|304 SUMX2MY2|305 SUMX2PY2|307 CORREL|308 COVAR|309 FORECAST|311 INTERCEPT|312 PEARSON|313 RSQ|314 STEYX|315 SLOPE|318 DEVSQ|319 GEOMEAN|320 HARMEAN|321 SUMSQ|322 KURT|323 SKEW|325 LARGE|326 SMALL|327 QUARTILE|328 PERCENTILE|329 PERCENTRANK|330 MODE|331 TRIMMEAN|336 CONCATENATE|337 POWER|342 RADIANS|343 DEGREES|344 SUBTOTAL|345 SUMIF|346 COUNTIF|347 COUNTBLANK|350 ISPMT|351 DATEDIF|354 ROMAN|359 HYPERLINK|361 AVERAGEA|362 MAXA|363 MINA|364 STDEVPA|365 VARPA|366 STDEVA|367 VARA`;
+const FN = {}; for (const e of NAMES.split("|")) { const i = e.indexOf(" "); FN[+e.slice(0, i)] = e.slice(i + 1); }
+
+// Fonctions à nombre d'arguments fixe (jeton ptgFunc, sans compteur).
+const FIXED = {
+  2: 1, 3: 1, 10: 0, 15: 1, 16: 1, 17: 1, 18: 1, 19: 0, 20: 1, 21: 1, 22: 1, 23: 1, 24: 1, 25: 1, 26: 1, 27: 2, 30: 2, 32: 1, 33: 1, 34: 0, 35: 0, 38: 1, 39: 2, 63: 0, 65: 3, 66: 3, 67: 1, 68: 1, 69: 1,
+  71: 1, 72: 1, 73: 1, 74: 0, 75: 1, 76: 1, 77: 1, 83: 1, 86: 1, 97: 2, 98: 1, 99: 1, 105: 1, 111: 1, 112: 1, 113: 1, 114: 1, 117: 2, 118: 1, 121: 1, 126: 1, 127: 1, 128: 1, 129: 1, 130: 1, 131: 1,
+  140: 1, 141: 1, 142: 3, 143: 4, 162: 1, 163: 1, 164: 1, 165: 2, 184: 1, 190: 1, 198: 1, 212: 2, 213: 2, 221: 0, 229: 1, 230: 1, 231: 1, 232: 1, 233: 1, 234: 1, 261: 1, 271: 1, 276: 2, 279: 1, 283: 1, 284: 1,
+  285: 2, 288: 2, 294: 1, 296: 1, 297: 3, 298: 1, 299: 2, 303: 2, 304: 2, 305: 2, 307: 2, 308: 2, 309: 3, 311: 2, 312: 2, 313: 2, 314: 2, 315: 2, 325: 2, 326: 2, 327: 2, 328: 2, 337: 2, 342: 1, 343: 1, 346: 2, 347: 1, 350: 4,
+  31: 3, 48: 2, 61: 3, 119: 4, 293: 4, 295: 3, 301: 3, 169: -1,
+};
+delete FIXED[169];
+
+const ERRS = { 0: "#NULL!", 7: "#DIV/0!", 15: "#VALUE!", 23: "#REF!", 29: "#NAME?", 36: "#NUM!", 42: "#N/A" };
+const quote = (n) => (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(n) ? n : `'${n.replace(/'/g, "''")}'`);
+
+// o : { row, col, shared, sheetNames, own, xti: [{sheet, ext, book}], names: [], externNames: { book: [] } }
+export function decompile(d, start, cce, o) {
+  const st = []; let p = start; const end = start + cce;
+  const pop = () => { if (!st.length) throw new Error("pile vide"); return st.pop(); };
+  const cell = (r, c, rr, rc) => `${rc ? "" : "$"}${colName(c)}${rr ? "" : "$"}${r + 1}`;
+  const loc = (rowF, colF, rel) => {
+    let r = rowF, c = colF & 0xff;
+    const relR = !!(colF & 0x8000), relC = !!(colF & 0x4000);
+    if (rel) { if (relR) r = (o.row + ((rowF << 16) >> 16)) & 0xffff; if (relC) c = (o.col + ((colF << 24) >> 24)) & 0xff; }
+    else c = colF & 0x3fff;
+    return { r, c, relR, relC };
+  };
+  const sheetPrefix = (ixti) => {
+    const x = o.xti[ixti]; if (!x || x.ext) throw new Error("référence externe");
+    const n = o.sheetNames[x.sheet]; if (n == null) throw new Error("feuille inconnue");
+    return x.sheet === o.own ? "" : quote(n) + "!";
+  };
+  const area = (pre, r1, c1, r2, c2, a1, a2) => {
+    const A = cell(r1, c1, a1.relR, a1.relC), B = cell(r2, c2, a2.relR, a2.relC);
+    return pre + (A === B ? A : `${A}:${B}`);
+  };
+  while (p < end) {
+    let t = d[p++];
+    if (t >= 0x20) t = (t & 0x1f) | 0x20;
+    switch (true) {
+      case t === 0x01: throw new Error("formule partagée/matricielle");
+      case t >= 0x03 && t <= 0x11: {
+        const b = pop(), a = pop(); const op = { 3: "+", 4: "-", 5: "*", 6: "/", 7: "^", 8: "&", 9: "<", 10: "<=", 11: "=", 12: ">=", 13: ">", 14: "<>", 15: " ", 16: ",", 17: ":" }[t];
+        st.push(t === 16 ? `(${a},${b})` : a + op + b); break;
+      }
+      case t === 0x12: st.push("+" + pop()); break;
+      case t === 0x13: st.push("-" + pop()); break;
+      case t === 0x14: st.push(pop() + "%"); break;
+      case t === 0x15: st.push("(" + pop() + ")"); break;
+      case t === 0x16: st.push(""); break;
+      case t === 0x17: {
+        const n = d[p], f = d[p + 1]; p += 2; let s = "";
+        if (f & 1) { for (let i = 0; i < n; i++) s += String.fromCharCode(u16(d, p + i * 2)); p += n * 2; } else { for (let i = 0; i < n; i++) s += String.fromCharCode(d[p + i]); p += n; }
+        st.push(`"${s.replace(/"/g, '""')}"`); break;
+      }
+      case t === 0x19: {
+        const g = d[p], w = u16(d, p + 1); p += 3;
+        if (g & 0x04) p += (w + 1) * 2;
+        else if (g & 0x10) st.push(`SUM(${pop()})`);
+        break;
+      }
+      case t === 0x1c: st.push(ERRS[d[p++]] || "#VALUE!"); break;
+      case t === 0x1d: st.push(d[p++] ? "TRUE" : "FALSE"); break;
+      case t === 0x1e: st.push(String(u16(d, p))); p += 2; break;
+      case t === 0x1f: { const v = f64(d, p); p += 8; st.push(String(v)); break; }
+      case t === 0x21: case t === 0x22: {
+        let n, idx;
+        if (t === 0x21) { idx = u16(d, p); p += 2; n = FIXED[idx]; if (n == null) throw new Error("fonction " + idx); }
+        else { n = d[p] & 0x7f; idx = u16(d, p + 1) & 0x7fff; p += 3; }
+        const args = []; for (let i = 0; i < n; i++) args.unshift(pop());
+        if (idx === 255) { const name = args.shift(); if (!name) throw new Error("fonction externe"); st.push(`${name}(${args.join(",")})`); break; }
+        if (!FN[idx]) throw new Error("fonction " + idx);
+        st.push(`${FN[idx]}(${args.join(",")})`); break;
+      }
+      case t === 0x23: {
+        const i = u32(d, p); p += 4; const nm = o.names[i - 1]; if (!nm) throw new Error("nom inconnu"); st.push(nm); break;
+      }
+      case t === 0x24: case t === 0x2c: {
+        const L = loc(u16(d, p), u16(d, p + 2), t === 0x2c && o.shared); p += 4; st.push(cell(L.r, L.c, L.relR, L.relC)); break;
+      }
+      case t === 0x25: case t === 0x2d: {
+        const rel = t === 0x2d && o.shared, c1 = u16(d, p + 4), c2 = u16(d, p + 6);
+        const a = loc(u16(d, p), c1, rel), b = loc(u16(d, p + 2), c2, rel); p += 8; st.push(area("", a.r, a.c, b.r, b.c, a, b)); break;
+      }
+      case t === 0x26: case t === 0x27: case t === 0x28: p += 6; break;
+      case t === 0x29: p += 2; break;
+      case t === 0x2a: p += 4; st.push("#REF!"); break;
+      case t === 0x2b: p += 8; st.push("#REF!"); break;
+      case t === 0x39: { // nom externe (fonctions complémentaires comme IFERROR)
+        const x = o.xti[u16(d, p)], idx = u32(d, p + 2); p += 6;
+        const nm = x && o.externNames[x.book] && o.externNames[x.book][idx - 1]; if (!nm) throw new Error("nom externe");
+        st.push(nm.replace(/^_xlfn\./i, "").toUpperCase()); break;
+      }
+      case t === 0x3a: { const pre = sheetPrefix(u16(d, p)); const L = loc(u16(d, p + 2), u16(d, p + 4), o.shared); p += 6; st.push(pre + cell(L.r, L.c, L.relR, L.relC)); break; }
+      case t === 0x3b: {
+        const pre = sheetPrefix(u16(d, p)); const a = loc(u16(d, p + 2), u16(d, p + 6), o.shared), b = loc(u16(d, p + 4), u16(d, p + 8), o.shared); p += 10;
+        st.push(area(pre, a.r, a.c, b.r, b.c, a, b)); break;
+      }
+      case t === 0x3c: p += 6; st.push("#REF!"); break;
+      case t === 0x3d: p += 10; st.push("#REF!"); break;
+      default: throw new Error("jeton 0x" + t.toString(16));
+    }
+  }
+  if (st.length !== 1) throw new Error("expression incomplète");
+  return st[0];
+}
 
 ```
 

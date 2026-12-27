@@ -206,8 +206,13 @@ def _check_llm() -> None:
         raise SkillError(f"Modèle absent : {llm.model_path()} (lancer `python download_model.py`)")
 
 
+ALL = "*"  # chat : tous les MCP accessibles (ceux que le coffre verrouillé bloque ne sont pas montés)
+IMG_RE = re.compile(r"data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]{16,}")
+MAX_IMAGES, MAX_IMAGE_CHARS = 4, 2_000_000
+
+
 async def _tools_of(session: ClientSession, mcp: str):
-    tools = [t for t in (await session.list_tools()).tools if t.name.startswith(mcp + "_")]
+    tools = [t for t in (await session.list_tools()).tools if mcp == ALL or t.name.startswith(mcp + "_")]
     if not tools:
         raise SkillError(f"MCP inactif ou inconnu : {mcp}")
     return tools
@@ -259,7 +264,7 @@ async def run(mcp: str, request: str, allow_write: bool = False, limit: int = 10
         hit = _cache_load().get(key)
         if hit and time.time() - hit["at"] < max_age:
             return {**hit["result"], "cached": True, "ran_at": hit["at"]}
-    env, tmp = mcp_credentials.materialize(mcp, tile)
+    env, tmp = ({}, None) if mcp == ALL else mcp_credentials.materialize(mcp, tile)
     try:
         result = await _unwrap(_run(mcp, request, allow_write, limit, env or None))
     finally:
@@ -277,7 +282,8 @@ async def _run(mcp: str, request: str, allow_write: bool, limit: int, env: dict 
         raise SkillError("demande vide")
     _check_llm()
     system = (
-        f"Tu exécutes la demande de l'utilisateur en appelant les outils du service « {mcp} ».\n"
+        (f"Tu exécutes la demande de l'utilisateur en appelant les outils du service « {mcp} ».\n" if mcp != ALL else
+         "Tu exécutes la demande de l'utilisateur en appelant les outils des services disponibles (choisis ceux qui correspondent).\n") +
         "Règles : appelle les outils nécessaires, ne devine ni n'invente jamais de données ; "
         "quand tu as les données, réponds en français, de façon concise et lisible, en respectant exactement "
         "la demande (filtres, tri, ordre) ; n'indique que des informations renvoyées par les outils ; "
@@ -289,7 +295,7 @@ async def _run(mcp: str, request: str, allow_write: bool, limit: int, env: dict 
         system += "\n\nIndices pour ce service :\n" + hint
     system += injection_guard.SYSTEM_RULE
     messages = [{"role": "system", "content": system}, {"role": "user", "content": request}]
-    steps, aliases, used, items, nudges = [], Aliases(), False, [], 0
+    steps, aliases, used, items, nudges, images = [], Aliases(), False, [], 0, []
     raw_rows: list = []  # JSON brut (lignes d'origine, non aplaties ni tronquées en texte) de la dernière liste valide
 
     async with stdio_client(one4all_params(env), errlog=open(os.devnull, "w")) as (r, w):
@@ -327,6 +333,9 @@ async def _run(mcp: str, request: str, allow_write: bool, limit: int, env: dict 
                         raw = res.structuredContent or {"result": [getattr(b, "text", "") for b in res.content]}
                         out, n = injection_guard.sanitize(aliases.hide(raw))
                         injection_guard.note(fn, n)
+                        for im in IMG_RE.findall(json.dumps(raw, ensure_ascii=False)):
+                            if len(images) < MAX_IMAGES and len(im) <= MAX_IMAGE_CHARS and im not in images:
+                                images.append(im)
                         if not _error_of(raw) and (found := extract_items(raw)):
                             items = found  # la dernière liste valide fait foi
                             raw_rows = (_find_list(raw) or [])[:MAX_ITEMS]
@@ -347,5 +356,5 @@ async def _run(mcp: str, request: str, allow_write: bool, limit: int, env: dict 
                        "*_config.example.json de son dossier config/ (mcp-one4all/Add-on-Mcp-Rag/...) en *_config.json "
                        "et renseigne l'URL et le jeton.")
     items = aliases.show(items)
-    return {"request": request, "answer": answer, "items": items, "raw": aliases.show(raw_rows), "engine": llm_config.last_engine(), "steps": steps,
+    return {"request": request, "answer": answer, "items": items, "raw": aliases.show(raw_rows), "engine": llm_config.last_engine(), "steps": steps, "images": images,
             "read_only": not allow_write}

@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { API, excelApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 import DataChart from "./DataChart.jsx";
 import XChart from "./XChart.jsx";
+import ChartWizard from "./ChartWizard.jsx";
+import { fnList, FN_CATEGORIES } from "./sheet/fnlist.js";
 import { Soft } from "./Boundary.jsx";
 import {
   addr, colName, parseAddr, makeEvaluator, setTextLocale, display, emptySheet, emptyWorkbook, usedBounds, currentRegion, shiftFormula, adjustFormula,
-  renameSheetInFormula, isErr, NUMBER_FORMATS, FUNCTIONS, MAX_ROWS, MAX_COLS, parseLiteral, parseCsv, toCsv,
+  renameSheetInFormula, isErr, colIndex, NUMBER_FORMATS, FUNCTIONS, MAX_ROWS, MAX_COLS, parseLiteral, parseCsv, toCsv,
 } from "./sheet/engine.js";
+import { run as runAction, setHidden, autoWidth } from "./sheet/actions.js";
+import { LIMITS, countCells, undoDepth, capCells, level } from "./sheet/memory.js";
 import { importFile, exportXlsxBytes, exportCsv, exportJson } from "./sheet/files.js";
 
 // Tableur : formules (≈ 90 fonctions, noms français ou anglais), formats, graphiques (DataChart), import / export Excel, LibreOffice, CSV.
@@ -28,7 +33,11 @@ export default function SheetTile({ sheetId }) {
   const [view, setView] = useState({ top: 0, left: 0, w: 600, h: 300 });
   const [msg, setMsg] = useState("");
   const [showCharts, setShowCharts] = useState(false);
-  const [menu, setMenu] = useState(null); // "export" | "fn"
+  const [wizard, setWizard] = useState(null); // {idx|null, initial|null, range}
+  const [chDrag, setChDrag] = useState(null); // déplacement / redimensionnement d'un graphique {i, left, top, w, h}
+  const [fnq, setFnq] = useState({ q: "", cat: "Toutes" });
+  const [menu, setMenu] = useState(null); // "export" | "fn" | "tools"
+  const [ctxMenu, setCtxMenu] = useState(null); // { x, y, kind: "cell" | "row" | "col" }
   const undo = useRef([]), redo = useRef([]), clip = useRef(null), gridRef = useRef(null), fileRef = useRef(null), dirty = useRef(false), wbRef = useRef(null), editRef = useRef(null);
 
   // Chargement : on ne sauvegarde jamais avant d'avoir lu (sinon on écraserait le classeur).
@@ -61,7 +70,7 @@ export default function SheetTile({ sheetId }) {
     const i = Math.min(cur.active || 0, cur.sheets.length - 1);
     next.sheets[i] = { ...cur.sheets[i], cells: { ...cur.sheets[i].cells } };
     const r = fn(next, next.sheets[i], i); if (r === false) return;
-    undo.current.push(cur); if (undo.current.length > 60) undo.current.shift(); redo.current = [];
+    undo.current.push(cur); const keep = undoDepth(Object.keys(cur.sheets[i].cells).length); while (undo.current.length > keep) undo.current.shift(); redo.current = [];
     dirty.current = true; setWb(next);
     void opts;
   }, []);
@@ -185,6 +194,43 @@ export default function SheetTile({ sheetId }) {
     sorted.forEach((src, i) => { for (let c = reg.c1; c <= reg.c2; c++) { const cell = old[rows.indexOf(src)][c], k = addr(rows[i], c); if (cell) s.cells[k] = cell; else delete s.cells[k]; } });
   });
 
+  // ---- actions sur la sélection (menu Outils, clic droit) ----
+  const act = (id, a1, a2) => commit((_, s) => runAction(id, s, sel, { val: (r, c) => ev.value(si, r, c), arg: a1, arg2: a2, parseLiteral, shiftFormula, colName, addr }));
+  const ask = (label, def = "") => { const v = window.prompt(t(label), def); return v == null ? null : v; };
+  const doAsk = (id, label, def, label2, def2) => { const a = ask(label, def); if (a == null) return; let b; if (label2) { b = ask(label2, def2); if (b == null) return; } act(id, a, b); };
+  const hideSel = (axis, hide) => commit((_, s) => { const r = axis === "c" ? [sel.c1, sel.c2] : [sel.r1, sel.r2]; setHidden(s, axis, Array.from({ length: r[1] - r[0] + 1 }, (_x, i) => r[0] + i), hide, colName); });
+  const showAll = () => commit((_, s) => { setHidden(s, "c", Object.keys(s.hid?.c || {}).concat(Object.keys(s.colW || {}).filter((k) => s.colW[k] === 1)).map((k) => colIndex(k)), false, colName); setHidden(s, "r", Object.keys(s.hid?.r || {}).concat(Object.keys(s.rowH || {}).filter((k) => s.rowH[k] === 1)).map(Number), false, colName); });
+  const sizeSel = (axis) => { const cur = axis === "c" ? colW(sel.c1) : rowH(sel.r1); const v = parseInt(ask(axis === "c" ? "Largeur de colonne (pixels)" : "Hauteur de ligne (pixels)", String(Math.round(cur))), 10); if (!(v >= 4 && v <= 800)) return; commit((_, s) => { if (axis === "c") { s.colW = { ...(s.colW || {}) }; for (let c = sel.c1; c <= sel.c2; c++) s.colW[colName(c)] = v; } else { s.rowH = { ...(s.rowH || {}) }; for (let r = sel.r1; r <= sel.r2; r++) s.rowH[r] = v; } }); };
+  const autoFit = () => commit((_, s) => { s.colW = { ...(s.colW || {}) }; for (let c = sel.c1; c <= sel.c2; c++) { const tx = []; for (let r = 0; r < nRows; r++) { const o = s.cells[addr(r, c)]; if (!o) continue; const v = ev.value(si, r, c); tx.push(v == null ? "" : isErr(v) ? v.code : display(v, o.s, locale)); } s.colW[colName(c)] = autoWidth(tx); } });
+  const insRowBelow = () => shiftCells("r", sel.r2 + 1, sel.r2 - sel.r1 + 1), insColRight = () => shiftCells("c", sel.c2 + 1, sel.c2 - sel.c1 + 1);
+  const dupRow = () => { const n = sel.r2 - sel.r1 + 1; shiftCells("r", sel.r2 + 1, n); setTimeout(() => commit((_, s) => { for (let i = 0; i < n; i++) for (let c = 0; c < MAX_COLS; c++) { const o = s.cells[addr(sel.r1 + i, c)]; if (o) s.cells[addr(sel.r2 + 1 + i, c)] = { ...o, v: typeof o.v === "string" && o.v[0] === "=" ? shiftFormula(o.v, n, 0) : o.v }; } }), 0); };
+  const TOOLS = [
+    ["Lignes et colonnes", [["Insérer une ligne au-dessus", insRow], ["Insérer une ligne en dessous", insRowBelow], ["Insérer une colonne à gauche", insCol], ["Insérer une colonne à droite", insColRight],
+      ["Supprimer les lignes", delRow], ["Supprimer les colonnes", delCol], ["Dupliquer la ligne", dupRow], ["Masquer les lignes", () => hideSel("r", true)], ["Masquer les colonnes", () => hideSel("c", true)],
+      ["Afficher lignes et colonnes masquées", showAll], ["Largeur de colonne…", () => sizeSel("c")], ["Hauteur de ligne…", () => sizeSel("r")], ["Ajuster la largeur au contenu", autoFit]]],
+    ["Nombres", [["Partie entière (INT)", () => act("int")], ["Tronquer (TRUNC)", () => act("trunc")], ["Arrondir…", () => doAsk("round", "Nombre de décimales", "0")], ["Arrondir au supérieur…", () => doAsk("roundup", "Nombre de décimales", "0")],
+      ["Arrondir à l'inférieur…", () => doAsk("rounddown", "Nombre de décimales", "0")], ["Valeur absolue (ABS)", () => act("abs")], ["Changer le signe", () => act("neg")], ["Multiplier par…", () => doAsk("mul", "Multiplier par", "1")],
+      ["Ajouter…", () => doAsk("add", "Ajouter", "0")], ["Diviser par 100 (%)", () => act("percent")], ["Texte → nombre", () => act("tonum")], ["Nombre → texte", () => act("totext")]]],
+    ["Texte", [["MAJUSCULES", () => act("upper")], ["minuscules", () => act("lower")], ["Initiales en Majuscules", () => act("proper")], ["Supprimer les espaces en trop", () => act("trim")], ["Supprimer les caractères non imprimables", () => act("clean")],
+      ["Retirer les accents", () => act("noaccent")], ["Ajouter un préfixe…", () => doAsk("prefix", "Préfixe")], ["Ajouter un suffixe…", () => doAsk("suffix", "Suffixe")], ["Rechercher / remplacer…", () => doAsk("replace", "Rechercher", "", "Remplacer par", "")],
+      ["Concaténer les colonnes (formule à droite)…", () => doAsk("concat", "Séparateur entre les valeurs", " ")], ["Scinder en colonnes…", () => doAsk("split", "Séparateur", ",")]]],
+    ["Données", [["Trier A→Z", () => sortSel(1)], ["Trier Z→A", () => sortSel(-1)], ["Supprimer les doublons", () => act("dedupe")], ["Supprimer les lignes vides", () => act("rmblank")], ["Transposer", () => act("transpose")],
+      ["Série linéaire (recopie incrémentée)", () => act("series")], ["Formules → valeurs", () => act("tovalue")]]],
+    ["Totaux", [["Somme", () => act("autosum", "SUM")], ["Moyenne", () => act("autosum", "AVERAGE")], ["Nombre", () => act("autosum", "COUNT")], ["Minimum", () => act("autosum", "MIN")], ["Maximum", () => act("autosum", "MAX")], ["Somme par ligne et par colonne", () => act("autosum", "SUM", "rows")]]],
+    ["Effacer", [["Effacer le contenu", () => act("clear")], ["Effacer la mise en forme", () => act("clearfmt")], ["Tout effacer", () => act("clearall")]]],
+  ];
+  const ctxItems = (kind) => (kind === "row" ? ["Insérer une ligne au-dessus", "Insérer une ligne en dessous", "Supprimer les lignes", "Dupliquer la ligne", "Masquer les lignes", "Hauteur de ligne…", "Afficher lignes et colonnes masquées"]
+    : kind === "col" ? ["Insérer une colonne à gauche", "Insérer une colonne à droite", "Supprimer les colonnes", "Masquer les colonnes", "Largeur de colonne…", "Ajuster la largeur au contenu", "Afficher lignes et colonnes masquées", "Trier A→Z", "Trier Z→A"]
+    : ["Insérer une ligne au-dessus", "Insérer une colonne à gauche", "Supprimer les lignes", "Supprimer les colonnes", "Effacer le contenu", "Effacer la mise en forme", "Supprimer les doublons", "Texte → nombre", "Formules → valeurs", "Trier A→Z", "Trier Z→A"]);
+  const toolFn = (label) => TOOLS.flatMap((g) => g[1]).find((x) => x[0] === label)?.[1];
+  const openCtx = (e, kind, r, c) => {
+    e.preventDefault(); e.stopPropagation();
+    const inside = r >= sel.r1 && r <= sel.r2 && c >= sel.c1 && c <= sel.c2 && (kind === "cell" || (kind === "row" ? sel.c1 === 0 && sel.c2 >= usedBounds(sh).cols - 1 : sel.r1 === 0));
+    if (!inside) { if (kind === "row") { setAnchor({ r, c: 0 }); setFocus({ r, c: Math.max(0, usedBounds(sh).cols - 1) }); } else if (kind === "col") { setAnchor({ r: 0, c }); setFocus({ r: Math.max(0, usedBounds(sh).rows - 1), c }); } else { setAnchor({ r, c }); setFocus({ r, c }); } }
+    const box = e.currentTarget.closest(".sheet")?.getBoundingClientRect() || { left: 0, top: 0 };
+    setCtxMenu({ x: Math.max(0, e.clientX - box.left), y: Math.max(0, e.clientY - box.top), kind });
+  };
+
   // ---- feuilles ----
   const setActive = (i) => { setWb((w) => ({ ...w, active: i })); dirty.current = true; setAnchor({ r: 0, c: 0 }); setFocus({ r: 0, c: 0 }); setEdit(null); };
   const addSheet = () => commit((nb) => { let n = nb.sheets.length + 1; while (nb.sheets.some((s) => s.name === `Feuille ${n}`)) n++; nb.sheets.push(emptySheet(`Feuille ${n}`)); nb.active = nb.sheets.length - 1; });
@@ -209,7 +255,31 @@ export default function SheetTile({ sheetId }) {
   const addChart = () => {
     const reg = sel.r1 === sel.r2 && sel.c1 === sel.c2 ? currentRegion(sh, focus.r, focus.c) : sel;
     const rg = reg ? `${addr(reg.r1, reg.c1)}:${addr(reg.r2, reg.c2)}` : "A1:B10";
-    commit((_, s) => { s.charts = [...(s.charts || []), { id: Date.now().toString(36), range: rg, cfg: {} }]; }); setShowCharts(true);
+    setWizard({ idx: null, initial: null, range: rg, at: reg ? { r: reg.r2 + 2, c: reg.c1 } : { r: focus.r + 1, c: focus.c } });
+  };
+  const saveChart = (ch) => {
+    const w0 = wizard; setWizard(null); if (!w0) return;
+    commit((_, s2) => {
+      const list = [...(s2.xcharts || [])];
+      if (w0.idx != null) list[w0.idx] = { ...list[w0.idx], ...ch };
+      else list.push({ ...ch, id: Date.now().toString(36), from: { c: w0.at.c, r: Math.min(w0.at.r, MAX_ROWS - 1), x: 0, y: 0 }, w: 520, h: 320 });
+      s2.xcharts = list;
+    });
+  };
+  const posAt = (x, y) => { let c = 0; while (c < MAX_COLS && offsets[c + 1] <= x) c++; let r = 0; while (r < nRows && rowOff[r + 1] <= y) r++; return { c, r, x: Math.round(x - offsets[c]), y: Math.round(y - rowOff[r]) }; };
+  const dragChart = (e, i, mode, geo) => {
+    e.preventDefault(); e.stopPropagation();
+    const x0 = e.clientX, y0 = e.clientY; let cur = { i, ...geo };
+    const mv = (ev2) => { const dx = ev2.clientX - x0, dy = ev2.clientY - y0; cur = mode === "move" ? { i, ...geo, left: Math.max(0, geo.left + dx), top: Math.max(0, geo.top + dy) } : { i, ...geo, w: Math.max(120, geo.w + dx), h: Math.max(90, geo.h + dy) }; setChDrag(cur); };
+    const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); setChDrag(null);
+      commit((_, s2) => { const list = [...(s2.xcharts || [])]; if (!list[i]) return; const { to, ...rest } = list[i]; list[i] = { ...rest, from: posAt(cur.left, cur.top), w: Math.round(cur.w), h: Math.round(cur.h) }; s2.xcharts = list; }); };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
+  };
+  const dupChart = (i) => commit((_, s2) => { const c = s2.xcharts[i]; if (c) s2.xcharts = [...s2.xcharts, { ...c, id: Date.now().toString(36), from: { ...c.from, r: Math.min(c.from.r + 2, MAX_ROWS - 1), c: c.from.c }, to: undefined }]; });
+  const insertFn = (en, fr) => {
+    const nm = locale === "fr" ? fr : en; setMenu(null);
+    setEdit((e0) => ({ from: "bar", text: e0 && e0.text.startsWith("=") ? e0.text + nm + "(" : "=" + nm + "(" }));
+    setTimeout(() => document.querySelector(".sheet .sh-formula")?.focus(), 0);
   };
   const patchChart = (id, p) => commit((_, s) => { s.charts = s.charts.map((x) => (x.id === id ? { ...x, ...p } : x)); });
 
@@ -244,13 +314,28 @@ export default function SheetTile({ sheetId }) {
     d.close();
     setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 4000); }, 400);
   };
+  // Surveillance mémoire : taille du classeur + tas JS de la fenêtre (Chromium) ; avertit quand le seuil est franchi.
+  const count = useMemo(() => countCells(wb), [wb]);
+  const [heap, setHeap] = useState(null);
+  useEffect(() => {
+    const read = () => { const m = performance.memory; setHeap(m ? { used: m.usedJSHeapSize, limit: m.jsHeapSizeLimit } : null); };
+    read(); const id = setInterval(read, 5000); return () => clearInterval(id);
+  }, []);
+  const lvl = level(count, heap), lvlSeen = useRef("ok");
   const note = (m) => { setMsg(m); setTimeout(() => setMsg(""), 4000); };
+  useEffect(() => {
+    if (lvl !== "ok" && lvlSeen.current !== lvl) note(lvl === "crit" ? t("Mémoire critique : risque de plantage, allège le classeur") : t("Mémoire élevée : classeur volumineux"));
+    lvlSeen.current = lvl;
+  }, [lvl]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = !wb || wb.sheets.every((s) => !Object.keys(s.cells).length);
   const doImport = async (file) => {
     if (!file) return;
     try {
       if (!empty && !window.confirm(t("Remplacer le classeur actuel par « {name} » ? (annulable avec Ctrl+Z)", { name: file.name }))) return;
+      if (file.size > LIMITS.fileWarnBytes && !window.confirm(t("« {name} » est volumineux ({mb} Mo) : l'ouverture peut ralentir le Dashboard. Continuer ?", { name: file.name, mb: Math.round(file.size / 1e6) }))) return;
       const nb = await importFile(file); nb.fileName = file.name;
+      const cap = capCells(nb);
+      if (cap.dropped) window.alert(t("Classeur trop grand : {n} cellules au-delà de la limite de {max} n'ont pas été chargées pour protéger la mémoire.", { n: cap.dropped, max: LIMITS.cells }));
       nb.sheets = nb.sheets.map((s) => ({ ...emptySheet(s.name), ...s })); if (!nb.sheets.length) throw new Error(t("classeur vide"));
       undo.current.push(wbRef.current); redo.current = []; dirty.current = true; setWb({ ...nb, active: 0 }); setAnchor({ r: 0, c: 0 }); setFocus({ r: 0, c: 0 });
       note(t("Importé : {n} feuille(s)", { n: nb.sheets.length }));
@@ -354,7 +439,7 @@ export default function SheetTile({ sheetId }) {
       const R = x.rects.find((q) => r >= q.r1 && r <= q.r2 && c >= q.c1 && c <= q.c2); if (!R) continue;
       const top = x.rects.reduce((m, q) => ({ r: Math.min(m.r, q.r1), c: Math.min(m.c, q.c1) }), { r: 1e9, c: 1e9 });
       let ok = false;
-      if (x.type === "cellIs") { const w = ev.evalExpr(si, shiftFormula("=" + (x.f[0] || "0"), r - top.r, c - top.c), r, c); const d = typeof v === "number" && typeof w === "number" ? v - w : String(v ?? "").localeCompare(String(w ?? "")); ok = { equal: d === 0, notEqual: d !== 0, greaterThan: d > 0, lessThan: d < 0, greaterThanOrEqual: d >= 0, lessThanOrEqual: d <= 0 }[x.op] ?? false; }
+      if (x.type === "cellIs") { const w = ev.evalExpr(si, shiftFormula("=" + (x.f[0] || "0"), r - top.r, c - top.c), r, c); const d = typeof v === "number" && typeof w === "number" ? v - w : String(v ?? "").localeCompare(String(w ?? "")); if (x.op === "between" || x.op === "notBetween") { const w2 = ev.evalExpr(si, shiftFormula("=" + (x.f[1] || "0"), r - top.r, c - top.c), r, c); const inb = v >= w && v <= w2; ok = x.op === "between" ? inb : !inb; } else ok = { equal: d === 0, notEqual: d !== 0, greaterThan: d > 0, lessThan: d < 0, greaterThanOrEqual: d >= 0, lessThanOrEqual: d <= 0 }[x.op] ?? false; }
       else if (x.f[0]) { const w = ev.evalExpr(si, shiftFormula("=" + x.f[0], r - top.r, c - top.c), r, c); ok = w === true || (typeof w === "number" && w !== 0); if (x.type === "containsBlanks") ok = ok || (v == null || v === ""); }
       else ok = x.type === "containsBlanks" ? v == null || v === "" : v != null && v !== "";
       if (ok) out = { ...x.dxf, ...out };
@@ -373,7 +458,7 @@ export default function SheetTile({ sheetId }) {
     const inSel = r >= sel.r1 && r <= sel.r2 && c >= sel.c1 && c <= sel.c2, act = focus.r === r && focus.c === c;
     const w = M ? offsets[M.c2 + 1] - offsets[c] : colW(c), h = M ? rowOff[M.r2 + 1] - rowOff[r] : rowH(r);
     const base = { top: rowOff[r], left: offsets[c], width: w, height: h };
-    if (!cell && !inSel && !editing && !M && !cfRules.length) return <div key={k} className="sh-c" style={{ ...base, lineHeight: `${h - 1}px` }} onPointerDown={(e) => cellDown(e, r, c)} onPointerEnter={() => cellEnter(r, c)} />;
+    if (!cell && !inSel && !editing && !M && !cfRules.length) return <div key={k} className="sh-c" style={{ ...base, lineHeight: `${h - 1}px` }} onContextMenu={(e) => openCtx(e, "cell", r, c)} onPointerDown={(e) => cellDown(e, r, c)} onPointerEnter={() => cellEnter(r, c)} />;
     const v = cell || ev.hasSpill(si, r, c) ? ev.value(si, r, c) : null, s = { ...cell?.s, ...cfStyle(r, c, v) };
     const isNum = typeof v === "number", al = s.al === "l" ? "left" : s.al === "c" ? "center" : s.al === "r" ? "right" : isNum || isErr(v) ? "right" : "left";
     const bd = s.bd || {}, line = (x) => (x ? `1px solid ${x}` : undefined);
@@ -387,10 +472,10 @@ export default function SheetTile({ sheetId }) {
     }
     return (
       <div key={k} className={`sh-c${inSel ? " sel" : ""}${act ? " act" : ""}${isErr(v) ? " err" : ""}${s.w ? " wrap" : ""}${spill ? " spill" : ""}`}
-        style={{ ...base, lineHeight: s.w ? undefined : `${h - 1}px`, alignItems: s.va === "m" ? "center" : s.va === "t" ? "flex-start" : undefined, justifyContent: al === "center" ? "center" : al === "right" ? "flex-end" : undefined, textAlign: al,
+        style={{ ...base, lineHeight: s.w ? undefined : `${h - 1}px`, alignItems: s.va === "m" ? "safe center" : s.va === "t" ? "flex-start" : undefined, justifyContent: al === "center" ? "center" : al === "right" ? "flex-end" : undefined, textAlign: al,
           fontWeight: s.b ? 700 : undefined, fontStyle: s.i ? "italic" : undefined, fontSize: s.sz || undefined, background: s.bg || undefined, color: s.fg || undefined,
           borderTop: line(bd.t), borderRight: line(bd.r), borderBottom: line(bd.b), borderLeft: line(bd.l) }}
-        onPointerDown={(e) => cellDown(e, r, c)} onPointerEnter={() => cellEnter(r, c)} onDoubleClick={() => startEdit()}>
+        onPointerDown={(e) => cellDown(e, r, c)} onPointerEnter={() => cellEnter(r, c)} onDoubleClick={() => startEdit()} onContextMenu={(e) => openCtx(e, "cell", r, c)}>
         {editing ? <input className="sh-in" autoFocus value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} onKeyDown={onEditKey} onBlur={() => { if (!formulaMode) finishEdit(true); }} />
           : <span className="sh-t" style={spill ? { maxWidth: spill } : undefined}>{v == null ? "" : display(v, s, locale)}</span>}
         {opts && <select className="sh-dv" value="" title={t("Liste de choix")} onPointerDown={(e) => e.stopPropagation()} onChange={(e) => { const x = e.target.value; commit((_, sh2) => { setRaw(sh2, r, c, x); }); }}>
@@ -407,9 +492,21 @@ export default function SheetTile({ sheetId }) {
   });
   const xcharts = (sh.xcharts || []).map((xc, i) => {
     if (!xc.from) return null;
-    const left = offsets[xc.from.c] + xc.from.x, top = rowOff[Math.min(xc.from.r, nRows)] + xc.from.y;
-    const w = xc.to ? offsets[xc.to.c] + xc.to.x - left : xc.w, h = xc.to ? rowOff[Math.min(xc.to.r, nRows)] + xc.to.y - top : xc.h;
-    return w > 60 && h > 50 ? <div key={`xc${i}`} className="sh-xchart" style={{ left, top, width: w, height: h }}><Soft label={t("Graphique")}><XChart chart={xc} ev={ev} si={si} w={w} h={h} /></Soft></div> : null;
+    let left = offsets[xc.from.c] + xc.from.x, top = rowOff[Math.min(xc.from.r, nRows)] + xc.from.y;
+    let w = xc.to ? offsets[xc.to.c] + xc.to.x - left : xc.w, h = xc.to ? rowOff[Math.min(xc.to.r, nRows)] + xc.to.y - top : xc.h;
+    if (chDrag && chDrag.i === i) ({ left, top, w, h } = chDrag);
+    const geo = { left, top, w, h };
+    return w > 60 && h > 50 ? (
+      <div key={`xc${xc.id || i}`} className="sh-xchart" style={{ left, top, width: w, height: h }} onPointerDown={(e) => e.stopPropagation()}>
+        <Soft label={t("Graphique")}><XChart chart={xc} ev={ev} si={si} w={w} h={h} /></Soft>
+        <div className="sh-xc-bar">
+          <span className="sh-xc-grip" title={t("Déplacer le graphique")} onPointerDown={(e) => dragChart(e, i, "move", geo)}>✥</span>
+          <button title={t("Modifier le graphique")} onClick={() => setWizard({ idx: i, initial: xc, range: xc.range || "" })}>✎</button>
+          <button title={t("Dupliquer le graphique")} onClick={() => dupChart(i)}>⧉</button>
+          <button title={t("Supprimer le graphique")} onClick={() => commit((_, s2) => { s2.xcharts = s2.xcharts.filter((_x, j) => j !== i); })}>×</button>
+        </div>
+        <span className="sh-xc-size" title={t("Redimensionner")} onPointerDown={(e) => dragChart(e, i, "size", geo)} />
+      </div>) : null;
   });
   for (const [k, R] of mergeInfo.anchors) if (!seen.has(k) && R.r1 <= r2 && R.r2 >= r1 && R.c1 <= c2 && R.c2 >= c1) cells.push(drawCell(R.r1, R.c1));
   const chartDock = showCharts && (
@@ -424,7 +521,8 @@ export default function SheetTile({ sheetId }) {
     </div>);
 
   return (
-    <div className="sheet" onPointerDown={(e) => e.stopPropagation()} onClick={() => menu && setMenu(null)}>
+    <div className="sheet" onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (menu) setMenu(null); if (ctxMenu) setCtxMenu(null); }}>
+      {wizard && createPortal(<ChartWizard initial={wizard.initial} range={wizard.range} sheetName={sh.name} ev={ev} si={si} onSave={saveChart} onClose={() => setWizard(null)} />, document.body)}
       <div className="sh-tools">
         <button className="sh-b" title={t("Annuler (Ctrl+Z)")} onClick={doUndo}>↶</button>
         <button className="sh-b" title={t("Rétablir (Ctrl+Y)")} onClick={doRedo}>↷</button>
@@ -445,6 +543,11 @@ export default function SheetTile({ sheetId }) {
         <button className="sh-b" title={t("Supprimer la ligne")} onClick={delRow}>−≡</button>
         <button className="sh-b" title={t("Insérer une colonne")} onClick={insCol}>＋‖</button>
         <button className="sh-b" title={t("Supprimer la colonne")} onClick={delCol}>−‖</button>
+        <span className="sh-menu"><button className={`sh-b${menu === "tools" ? " on" : ""}`} title={t("Outils : lignes, colonnes, nombres, texte, données, totaux")} onClick={(e) => { e.stopPropagation(); setMenu(menu === "tools" ? null : "tools"); }}>🛠 {t("Outils")} ▾</button>
+          {menu === "tools" && <div className="sh-pop sh-actions" onClick={(e) => e.stopPropagation()}>
+            {TOOLS.map(([g, items]) => <div key={g} className="sh-tg"><b>{t(g)}</b>{items.map(([l, f]) => <button key={l} onClick={() => { setMenu(null); f(); }}>{t(l)}</button>)}</div>)}
+          </div>}
+        </span>
         <span className="sh-sep" />
         <button className={`sh-b${showCharts ? " on" : ""}`} title={t("Ajouter un graphique d'après la sélection")} onClick={addChart}>📊 {t("Graphique")}</button>
         <button className={`sh-b${showCharts ? " on" : ""}`} title={t("Afficher / masquer les graphiques")} onClick={() => setShowCharts((v) => !v)}>▤</button>
@@ -466,26 +569,32 @@ export default function SheetTile({ sheetId }) {
       </div>
       <div className="sh-bar">
         <input className="sh-name" value={`${colName(focus.c)}${focus.r + 1}`} readOnly title={t("Cellule active")} />
-        <span className="sh-fx" title={`${t("Fonctions")} : ${FUNCTIONS.slice(0, 40).join(", ")}…`}>ƒx</span>
+        <span className="sh-menu"><button className="sh-fx" title={t("Insérer une fonction")} onClick={(e) => { e.stopPropagation(); setMenu(menu === "fn" ? null : "fn"); }}>ƒx</button>
+          {menu === "fn" && <div className="sh-pop sh-fn" onClick={(e) => e.stopPropagation()}>
+            <input autoFocus value={fnq.q} placeholder={t("Rechercher une fonction…")} onChange={(e) => setFnq({ ...fnq, q: e.target.value })} />
+            <select value={fnq.cat} onChange={(e) => setFnq({ ...fnq, cat: e.target.value })}>{FN_CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select>
+            <div className="sh-fn-list">{fnList().filter((f) => (fnq.cat === "Toutes" || f.cat === fnq.cat) && (!fnq.q || f.en.includes(fnq.q.toUpperCase()) || f.fr.toUpperCase().includes(fnq.q.toUpperCase()))).map((f) => <button key={f.en} onClick={() => insertFn(f.en, f.fr)}><b>{locale === "fr" ? f.fr : f.en}</b>{locale === "fr" ? (f.fr !== f.en ? <i>{f.en}</i> : null) : (f.fr !== f.en ? <i>{f.fr}</i> : null)}<em>{t(f.cat)}</em></button>)}</div>
+          </div>}
+        </span>
         <input className="sh-formula" value={barText} placeholder={t("Valeur ou formule, ex. =SOMME(A1:A10)")}
           onFocus={() => { if (!edit) startEdit(undefined, "bar"); }} onChange={(e) => setEdit({ text: e.target.value, from: "bar" })} onKeyDown={onEditKey} onBlur={() => { if (!formulaMode) finishEdit(true); }} />
       </div>
       <div className="sh-body">
         <div className="sh-grid" ref={gridRef} tabIndex={0} onKeyDown={onKey} onCopy={(e) => doCopy(e, false)} onCut={(e) => doCopy(e, true)} onPaste={doPaste}
-          onScroll={(e) => setView((v) => ({ ...v, top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft }))}>
+          onScroll={(e) => { const top = e.currentTarget.scrollTop, left = e.currentTarget.scrollLeft; setView((v) => ({ ...v, top, left })); }}>
           <div className="sh-canvas" style={{ width: HEAD_W + offsets[MAX_COLS] }}>
             <div className="sh-top" style={{ height: ROW_H }}>
               <div className="sh-corner" style={{ width: HEAD_W, height: ROW_H }} onClick={() => { setAnchor({ r: 0, c: 0 }); const b = usedBounds(sh); setFocus({ r: Math.max(0, b.rows - 1), c: Math.max(0, b.cols - 1) }); }} />
               <div className="sh-colh" style={{ width: offsets[MAX_COLS], height: ROW_H }}>
                 {Array.from({ length: c2 - c1 + 1 }, (_, i) => c1 + i).map((c) => (
-                  <div key={c} className={`sh-h${c >= sel.c1 && c <= sel.c2 ? " on" : ""}`} style={{ left: offsets[c], width: colW(c), height: ROW_H }} onClick={() => { setAnchor({ r: 0, c }); setFocus({ r: Math.max(0, usedBounds(sh).rows - 1), c }); }}>
+                  <div key={c} className={`sh-h${c >= sel.c1 && c <= sel.c2 ? " on" : ""}`} style={{ left: offsets[c], width: colW(c), height: ROW_H }} onContextMenu={(e) => openCtx(e, "col", 0, c)} onClick={() => { setAnchor({ r: 0, c }); setFocus({ r: Math.max(0, usedBounds(sh).rows - 1), c }); }}>
                     {colName(c)}<i className="sh-rz" onPointerDown={(e) => resizeCol(e, c)} />
                   </div>))}
               </div>
             </div>
             <div className="sh-main">
               <div className="sh-rowh" style={{ width: HEAD_W, height: rowOff[nRows] }}>
-                {Array.from({ length: r2 - r1 + 1 }, (_, i) => r1 + i).map((r) => <div key={r} className={`sh-h${r >= sel.r1 && r <= sel.r2 ? " on" : ""}`} style={{ top: rowOff[r], height: rowH(r), width: HEAD_W }}
+                {Array.from({ length: r2 - r1 + 1 }, (_, i) => r1 + i).map((r) => <div key={r} className={`sh-h${r >= sel.r1 && r <= sel.r2 ? " on" : ""}`} style={{ top: rowOff[r], height: rowH(r), width: HEAD_W }} onContextMenu={(e) => openCtx(e, "row", r, 0)}
                   onClick={() => { setAnchor({ r, c: 0 }); setFocus({ r, c: Math.max(0, usedBounds(sh).cols - 1) }); }}>{r + 1}</div>)}
               </div>
               <div className="sh-cells" style={{ width: offsets[MAX_COLS], height: rowOff[nRows] }}>{cells}{images}{xcharts}</div>
@@ -494,6 +603,9 @@ export default function SheetTile({ sheetId }) {
         </div>
         {chartDock}
       </div>
+      {ctxMenu && <div className="sh-pop sh-ctx" style={{ left: ctxMenu.x, top: ctxMenu.y }} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
+        {ctxItems(ctxMenu.kind).map((l) => <button key={l} onClick={() => { setCtxMenu(null); toolFn(l)?.(); }}>{t(l)}</button>)}
+      </div>}
       <div className="sh-foot">
         <div className="sh-tabs">
           {wb.sheets.map((s, i) => <button key={i} className={`sh-tab${i === si ? " on" : ""}`} onClick={() => setActive(i)} onDoubleClick={() => renameSheet(i)} onContextMenu={(e) => { e.preventDefault(); delSheet(i); }}
@@ -501,6 +613,12 @@ export default function SheetTile({ sheetId }) {
           <button className="sh-tab add" title={t("Nouvelle feuille")} onClick={addSheet}>＋</button>
         </div>
         <span className="sh-stat">{msg || (stats ? `${t("Somme")} ${fmt(stats.sum)} · ${t("Moyenne")} ${fmt(stats.avg)} · ${t("Nb")} ${stats.cnt}${stats.n ? ` · min ${fmt(stats.min)} · max ${fmt(stats.max)}` : ""}` : "")}</span>
+        {lvl !== "ok" && (
+          <span className={`sh-mem ${lvl}`} title={t("Mémoire : {c} cellules{h}. Ferme des tuiles lourdes ou réduis le classeur (feuilles inutiles, plages vides).", { c: count.cells, h: heap ? ` · ${Math.round(heap.used / 1e6)} / ${Math.round(heap.limit / 1e6)} Mo` : "" })}>
+            ⚠ {lvl === "crit" ? t("Mémoire critique") : t("Mémoire élevée")}
+            <button type="button" onClick={() => { undo.current = []; redo.current = []; setHeap((h) => h && { ...h }); note(t("Historique d'annulation vidé")); }}>{t("Vider l'historique")}</button>
+          </span>
+        )}
         <span className={`sh-save ${saved}`} title={saved === "err" ? t("Échec de l'enregistrement, nouvel essai…") : t("Enregistré dans le projet")}>{saved === "ok" ? "✓" : saved === "err" ? "⚠" : saved}</span>
       </div>
     </div>

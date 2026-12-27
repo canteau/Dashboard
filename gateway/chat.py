@@ -12,6 +12,7 @@ import mcp_chat
 from runner import SkillError, _chat
 
 MAX_TURNS = 12          # messages d'historique renvoyés au modèle
+MAX_ROWS = 50           # lignes de données conservées sous une réponse
 MAX_CHARS = 6000        # taille maximale d'un message conservé
 SYSTEM = ("Tu es l'assistant du Dashboard. Réponds en français (ou dans la langue de l'utilisateur), "
           "de façon concise et exacte ; si tu ne sais pas, dis-le sans inventer.")
@@ -34,7 +35,9 @@ async def reply(messages, mcp: str | None = None) -> dict:
         context = "\n".join(f"{'Utilisateur' if m['role'] == 'user' else 'Assistant'} : {m['content'][:600]}" for m in history[:-1][-4:])
         request = (f"Conversation précédente (contexte) :\n{context}\n\n" if context else "") + "Question : " + history[-1]["content"]
         res = await mcp_chat.run(mcp, request, allow_write=False, limit=10)
-        return {"answer": res["answer"], "mcp": mcp, "steps": [{"tool": s["tool"], "error": s["error"]} for s in res.get("steps", [])]}
+        steps = [{"tool": s["tool"], "error": s["error"]} for s in res.get("steps", [])]
+        # Données lues (tableau/graphique) et images, affichées sous la réponse ; bornées pour ne pas alourdir la sauvegarde
+        return {"answer": res["answer"], "mcp": mcp, "steps": steps, "raw": (res.get("raw") or [])[:MAX_ROWS], "images": res.get("images", [])}
     llm_activity.origin.set("chat")
     msg = await asyncio.to_thread(_chat, [{"role": "system", "content": SYSTEM + injection_guard.SYSTEM_RULE}] + history, [])
     return {"answer": (msg.get("content") or "").strip(), "mcp": None, "steps": []}

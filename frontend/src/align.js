@@ -42,8 +42,9 @@ export function alignTiles(tiles, areaW = window.innerWidth) {
       flex.forEach((o, i) => { const w = i === flex.length - 1 ? flexW + (maxW - used) - acc : Math.round(o.w * k); o.w = w; acc += w; });
     }
   }
-  const areaH = window.innerHeight;
-  const rowH = Math.max(h, Math.floor((areaH - y0 - MARGIN - GAP * (rowsOut.length - 1)) / rowsOut.length));
+  const areaH = document.documentElement.clientHeight || window.innerHeight;
+  // hauteur ajustée à la fenêtre (agrandie ou réduite), plancher de 140 px (ascenseur si trop de rangées)
+  const rowH = Math.max(140, Math.floor((areaH - y0 - MARGIN - GAP * (rowsOut.length - 1)) / rowsOut.length));
   rowsOut.forEach((r, ri) => {
     let xx = x0;
     for (const { t, w } of r) { place.set(t.id, { x: xx, y: y0 + ri * (rowH + GAP), w, h: rowH }); xx += w + GAP; }

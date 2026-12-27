@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { chatApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 
+const DataChart = lazy(() => import("./DataChart.jsx"));
 const KEEP = 40; // messages conservés dans la tuile (layout.json)
 
 // Tuile Chat : discussion avec le LLM actif. Un MCP (lecture seule) peut être choisi pour répondre à partir de ses données.
@@ -9,7 +10,7 @@ const KEEP = 40; // messages conservés dans la tuile (layout.json)
 export default function ChatTile({ chat, onChat }) {
   const { t } = useI18n();
   const messages = chat?.messages || [];
-  const mcp = chat?.mcp || "";
+  const mcp = chat?.mcp ?? "*"; // "*" = tous les MCP accessibles (choisis automatiquement)
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -28,7 +29,8 @@ export default function ChatTile({ chat, onChat }) {
     setText(""); setErr(""); setBusy(true);
     try {
       const r = await chatApi.send(next, mcp);
-      if (live.current) onChat({ ...chat, messages: [...next, { role: "assistant", content: r.answer || t("(réponse vide)"), mcp: r.mcp || undefined }].slice(-KEEP) });
+      if (live.current) onChat({ ...chat, messages: [...next, { role: "assistant", content: r.answer || t("(réponse vide)"), mcp: r.mcp || undefined,
+        tools: [...new Set((r.steps || []).map((x) => x.tool))], raw: r.raw?.length ? r.raw : undefined, images: r.images?.length ? r.images : undefined }].slice(-KEEP) });
     } catch (e) { if (live.current) setErr(e.message || String(e)); }
     finally { if (live.current) setBusy(false); }
   };
@@ -38,6 +40,7 @@ export default function ChatTile({ chat, onChat }) {
       <div className="chat-bar">
         <label>{t("Source")}
           <select value={mcp} onChange={(e) => onChat({ ...chat, messages, mcp: e.target.value })}>
+            <option value="*">{t("Tous les MCP accessibles (auto)")}</option>
             <option value="">{t("LLM seul")}</option>
             {mcps.map((m) => <option key={m} value={m}>{t("MCP (lecture seule) :")} {m}</option>)}
           </select>
@@ -45,11 +48,22 @@ export default function ChatTile({ chat, onChat }) {
         <button type="button" disabled={!messages.length || busy} onClick={() => { setErr(""); onChat({ ...chat, messages: [] }); }}>{t("Nouvelle conversation")}</button>
       </div>
       <div className="chat-log">
-        {!messages.length && <p className="muted">{t("Pose une question. Avec un MCP choisi, la réponse vient de ses données (lecture seule).")}</p>}
+        {!messages.length && <p className="muted">{t("Pose une question. Avec les MCP, la réponse vient de leurs données (lecture seule) et s'affiche avec tableau, graphique et images.")}</p>}
         {messages.map((m, i) => (
           <div key={i} className={`chat-msg ${m.role}`}>
-            <span className="chat-who">{m.role === "user" ? t("Moi") : `${t("LLM")}${m.mcp ? ` · ${m.mcp}` : ""}`}</span>
+            <span className="chat-who">{m.role === "user" ? t("Moi") : `${t("LLM")}${m.mcp ? ` · ${m.mcp === "*" ? t("MCP (auto)") : m.mcp}` : ""}`}</span>
             <div className="chat-txt">{m.content}</div>
+            {m.images?.map((src, k) => <img key={k} className="chat-img" src={src} alt="" />)}
+            {m.raw?.length > 0 && (
+              <details className="chat-data">
+                <summary>{t("Données lues ({n} lignes) : tableau et graphique", { n: m.raw.length })}</summary>
+                <Suspense fallback={null}>
+                  <DataChart data={{ raw: m.raw, fromRaw: true }} config={m.chart}
+                    onConfig={(c) => onChat({ ...chat, messages: messages.map((x, j) => (j === i ? { ...x, chart: c } : x)) })} />
+                </Suspense>
+              </details>
+            )}
+            {m.tools?.length > 0 && <small className="muted">{t("Outils utilisés")} : {m.tools.join(", ")}</small>}
           </div>
         ))}
         {busy && <div className="chat-msg" aria-label={t("Le modèle réfléchit…")} title={t("Le modèle réfléchit…")}><span className="chat-dots"><i /><i /><i /></span></div>}

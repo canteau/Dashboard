@@ -69,3 +69,14 @@ test("noms locaux à une feuille et déversement dépendant d'un autre déversem
   const e2 = makeEvaluator(s);
   assert.equal(e2.value(0, 0, 4), 12);
 });
+
+test("fonctions ajoutées : lois, finance, texte, matrices, lambda", () => {
+  const mk = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { v }]));
+  const cases = [["=NORM.S.DIST(1.96,TRUE)", 0.975002], ["=T.INV.2T(0.05,10)", 2.228139], ["=CHISQ.DIST.RT(3.84,1)", 0.050043], ["=BINOM.DIST(3,10,0.5,FALSE)", 0.1171875],
+    ["=ROMAN(499)", "CDXCIX"], ["=DEC2HEX(-1)", "FFFFFFFFFF"], ["=PMT(0.05/12,60,10000)", -188.7123], ["=IPMT(0.05/12,1,60,10000)", -41.6667], ["=NPER(0.05/12,-188.7123,10000)", 60],
+    ["=MDETERM(A1:B2)", -2], ["=TEXTAFTER(\"a-b-c\",\"-\",-1)", "c"], ["=REDUCE(0,SEQUENCE(4),LAMBDA(a,b,a+b))", 10], ["=SUM(TAKE(SEQUENCE(5),2))", 3], ["=CONVERT(1,\"mi\",\"km\")", 1.609344], ["=SUM(BYROW(A1:B2,LAMBDA(r,SUM(r))))", 10]];
+  const w = { sheets: [{ name: "S", cells: { ...mk({ A1: 1, B1: 2, A2: 3, B2: 4 }), ...Object.fromEntries(cases.map(([f], i) => ["J" + (i + 1), { v: f }])) } }] };
+  const ev = makeEvaluator(w); const bad = [];
+  cases.forEach(([f, want], i) => { let v = ev.value(0, i, 9); if (v && v.rows) v = v.rows[0][0]; const ok = typeof want === "number" ? Math.abs(v - want) <= 1e-4 * Math.max(1, Math.abs(want)) : v === want; if (!ok) bad.push(`${f} => ${v}`); });
+  assert.deepEqual(bad, []);
+});

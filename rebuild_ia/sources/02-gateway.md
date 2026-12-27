@@ -2,7 +2,7 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
-<!-- FILE: gateway/chat.py sha256=fc0fd42fe276e4f35b44c045c4d007fbe1906e6e97ade708a486302c1f40586c -->
+<!-- FILE: gateway/chat.py sha256=68448f0cc8c5e210133349669038051cae740bda12639783b3b93933e8301214 -->
 ```python
 """Tuile Chat : conversation avec le LLM actif (local embarqué ou API), éventuellement appuyée sur un MCP en LECTURE SEULE.
 
@@ -18,6 +18,7 @@ import mcp_chat
 from runner import SkillError, _chat
 
 MAX_TURNS = 12          # messages d'historique renvoyés au modèle
+MAX_ROWS = 50           # lignes de données conservées sous une réponse
 MAX_CHARS = 6000        # taille maximale d'un message conservé
 SYSTEM = ("Tu es l'assistant du Dashboard. Réponds en français (ou dans la langue de l'utilisateur), "
           "de façon concise et exacte ; si tu ne sais pas, dis-le sans inventer.")
@@ -40,7 +41,9 @@ async def reply(messages, mcp: str | None = None) -> dict:
         context = "\n".join(f"{'Utilisateur' if m['role'] == 'user' else 'Assistant'} : {m['content'][:600]}" for m in history[:-1][-4:])
         request = (f"Conversation précédente (contexte) :\n{context}\n\n" if context else "") + "Question : " + history[-1]["content"]
         res = await mcp_chat.run(mcp, request, allow_write=False, limit=10)
-        return {"answer": res["answer"], "mcp": mcp, "steps": [{"tool": s["tool"], "error": s["error"]} for s in res.get("steps", [])]}
+        steps = [{"tool": s["tool"], "error": s["error"]} for s in res.get("steps", [])]
+        # Données lues (tableau/graphique) et images, affichées sous la réponse ; bornées pour ne pas alourdir la sauvegarde
+        return {"answer": res["answer"], "mcp": mcp, "steps": steps, "raw": (res.get("raw") or [])[:MAX_ROWS], "images": res.get("images", [])}
     llm_activity.origin.set("chat")
     msg = await asyncio.to_thread(_chat, [{"role": "system", "content": SYSTEM + injection_guard.SYSTEM_RULE}] + history, [])
     return {"answer": (msg.get("content") or "").strip(), "mcp": None, "steps": []}
@@ -2155,7 +2158,7 @@ async def get_mcps(refresh: bool = False) -> list[dict]:
 
 ```
 
-<!-- FILE: gateway/mcp_chat.py sha256=3d7f724356d51b08d4836da66904c75b812b6bd5f0610bff60706df1d6c3cb28 -->
+<!-- FILE: gateway/mcp_chat.py sha256=72a826a80939c3f18281d19b745249ac2ee10f1713e1249741fec5209bddd8e5 -->
 ```python
 """Demande en langage naturel sur un MCP : reformulation fidèle (sans fautes) puis exécution par le LLM local.
 
@@ -2365,8 +2368,13 @@ def _check_llm() -> None:
         raise SkillError(f"Modèle absent : {llm.model_path()} (lancer `python download_model.py`)")
 
 
+ALL = "*"  # chat : tous les MCP accessibles (ceux que le coffre verrouillé bloque ne sont pas montés)
+IMG_RE = re.compile(r"data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]{16,}")
+MAX_IMAGES, MAX_IMAGE_CHARS = 4, 2_000_000
+
+
 async def _tools_of(session: ClientSession, mcp: str):
-    tools = [t for t in (await session.list_tools()).tools if t.name.startswith(mcp + "_")]
+    tools = [t for t in (await session.list_tools()).tools if mcp == ALL or t.name.startswith(mcp + "_")]
     if not tools:
         raise SkillError(f"MCP inactif ou inconnu : {mcp}")
     return tools
@@ -2418,7 +2426,7 @@ async def run(mcp: str, request: str, allow_write: bool = False, limit: int = 10
         hit = _cache_load().get(key)
         if hit and time.time() - hit["at"] < max_age:
             return {**hit["result"], "cached": True, "ran_at": hit["at"]}
-    env, tmp = mcp_credentials.materialize(mcp, tile)
+    env, tmp = ({}, None) if mcp == ALL else mcp_credentials.materialize(mcp, tile)
     try:
         result = await _unwrap(_run(mcp, request, allow_write, limit, env or None))
     finally:
@@ -2436,7 +2444,8 @@ async def _run(mcp: str, request: str, allow_write: bool, limit: int, env: dict 
         raise SkillError("demande vide")
     _check_llm()
     system = (
-        f"Tu exécutes la demande de l'utilisateur en appelant les outils du service « {mcp} ».\n"
+        (f"Tu exécutes la demande de l'utilisateur en appelant les outils du service « {mcp} ».\n" if mcp != ALL else
+         "Tu exécutes la demande de l'utilisateur en appelant les outils des services disponibles (choisis ceux qui correspondent).\n") +
         "Règles : appelle les outils nécessaires, ne devine ni n'invente jamais de données ; "
         "quand tu as les données, réponds en français, de façon concise et lisible, en respectant exactement "
         "la demande (filtres, tri, ordre) ; n'indique que des informations renvoyées par les outils ; "
@@ -2448,7 +2457,7 @@ async def _run(mcp: str, request: str, allow_write: bool, limit: int, env: dict 
         system += "\n\nIndices pour ce service :\n" + hint
     system += injection_guard.SYSTEM_RULE
     messages = [{"role": "system", "content": system}, {"role": "user", "content": request}]
-    steps, aliases, used, items, nudges = [], Aliases(), False, [], 0
+    steps, aliases, used, items, nudges, images = [], Aliases(), False, [], 0, []
     raw_rows: list = []  # JSON brut (lignes d'origine, non aplaties ni tronquées en texte) de la dernière liste valide
 
     async with stdio_client(one4all_params(env), errlog=open(os.devnull, "w")) as (r, w):
@@ -2486,6 +2495,9 @@ async def _run(mcp: str, request: str, allow_write: bool, limit: int, env: dict 
                         raw = res.structuredContent or {"result": [getattr(b, "text", "") for b in res.content]}
                         out, n = injection_guard.sanitize(aliases.hide(raw))
                         injection_guard.note(fn, n)
+                        for im in IMG_RE.findall(json.dumps(raw, ensure_ascii=False)):
+                            if len(images) < MAX_IMAGES and len(im) <= MAX_IMAGE_CHARS and im not in images:
+                                images.append(im)
                         if not _error_of(raw) and (found := extract_items(raw)):
                             items = found  # la dernière liste valide fait foi
                             raw_rows = (_find_list(raw) or [])[:MAX_ITEMS]
@@ -2506,7 +2518,7 @@ async def _run(mcp: str, request: str, allow_write: bool, limit: int, env: dict 
                        "*_config.example.json de son dossier config/ (mcp-one4all/Add-on-Mcp-Rag/...) en *_config.json "
                        "et renseigne l'URL et le jeton.")
     items = aliases.show(items)
-    return {"request": request, "answer": answer, "items": items, "raw": aliases.show(raw_rows), "engine": llm_config.last_engine(), "steps": steps,
+    return {"request": request, "answer": answer, "items": items, "raw": aliases.show(raw_rows), "engine": llm_config.last_engine(), "steps": steps, "images": images,
             "read_only": not allow_write}
 
 ```
