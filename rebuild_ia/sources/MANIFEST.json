@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "ad5adcac95aff5c3ad7deea82369f78901765729dbc12933056cad1483e27f39"
+  "sha256": "6fe6f0c68d9a83ebbdb529c1782664c4934fb9f5a63215ab5ad29250d72fe5ed"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -366,8 +366,8 @@
  },
  "frontend/electron/main.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 39561,
-  "sha256": "0c89ff558828ba2428d29d04d622f75a3de9bb6baac6940d6bbbe254d148f999"
+  "bytes": 40190,
+  "sha256": "3e7d2dba89566081d70680191417f1d9c9a5791cd8761d5ac1f0f01071f8894a"
  },
  "frontend/electron/preload.cjs": {
   "zone": "03-frontend-electron",
@@ -1436,8 +1436,8 @@
  },
  "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/config/settings.py": {
   "zone": "06-mcp-one4all",
-  "bytes": 2469,
-  "sha256": "b4ac315e10bbdbbfd02c645fdb2aa307063572f0d1dd28adf2a1a13133e8bba9"
+  "bytes": 2515,
+  "sha256": "89c16d9b9bd3fab12d0eecfe580bec1bded370aede6f2ea2c2430185e5d3b883"
  },
  "mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/core/__init__.py": {
   "zone": "06-mcp-one4all",

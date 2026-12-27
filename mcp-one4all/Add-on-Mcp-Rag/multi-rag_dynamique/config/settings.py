@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from pathlib import Path
 from dataclasses import dataclass, field
 
@@ -86,5 +87,5 @@ ALLIANCE_PRESET = {
     "max_file_kb": 256,
     "model": "claude-sonnet-4-6",
     "verbose": True,
-    "cache_dir": "/tmp/multi-rag-alliance-cache",
+    "cache_dir": str(Path(tempfile.gettempdir()) / "multi-rag-alliance-cache"),
 }

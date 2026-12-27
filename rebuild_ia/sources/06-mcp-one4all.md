@@ -23935,7 +23935,7 @@ if __name__ == "__main__":
 
 ```
 
-<!-- FILE: mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/config/settings.py sha256=b4ac315e10bbdbbfd02c645fdb2aa307063572f0d1dd28adf2a1a13133e8bba9 -->
+<!-- FILE: mcp-one4all/Add-on-Mcp-Rag/multi-rag_dynamique/config/settings.py sha256=89c16d9b9bd3fab12d0eecfe580bec1bded370aede6f2ea2c2430185e5d3b883 -->
 ```python
 """
 Configuration centralisée du système Multi-RAG.
@@ -23946,6 +23946,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from pathlib import Path
 from dataclasses import dataclass, field
 
@@ -24025,7 +24026,7 @@ ALLIANCE_PRESET = {
     "max_file_kb": 256,
     "model": "claude-sonnet-4-6",
     "verbose": True,
-    "cache_dir": "/tmp/multi-rag-alliance-cache",
+    "cache_dir": str(Path(tempfile.gettempdir()) / "multi-rag-alliance-cache"),
 }
 
 ```

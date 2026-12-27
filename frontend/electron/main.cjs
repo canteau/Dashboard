@@ -30,10 +30,16 @@ const TOKEN = crypto.randomBytes(32).toString("hex"); // jeton du coffre : par l
 
 // Une ancienne Gateway (session précédente mal fermée) peut encore tenir le port : la nouvelle ne démarrerait pas,
 // et la fenêtre parlerait à un vieux serveur (ancien code, autre jeton du coffre/LLM -> « jeton invalide », réglages perdus).
-// On libère donc le port, mais seulement si le processus est bien NOTRE Gateway (même dossier, server.py). Linux uniquement.
+// On libère donc le port, mais seulement si le processus est bien NOTRE Gateway (même dossier, server.py).
 function freeGatewayPort() {
-  if (process.platform !== "linux") return;
   const fs = require("node:fs");
+  if (process.platform === "win32") { // Windows : processus dont la ligne de commande contient notre dossier Gateway et server.py
+    const dir = fs.realpathSync(GATEWAY_DIR).replace(/'/g, "''");
+    const ps = `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne ${process.pid} -and $_.CommandLine -like '*${dir}*' -and $_.CommandLine -like '*server.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
+    try { require("node:child_process").spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { timeout: 15000, windowsHide: true }); } catch {}
+    return;
+  }
+  if (process.platform !== "linux") return;
   const gwDir = fs.realpathSync(GATEWAY_DIR);
   const mine = (pid) => { // processus = NOTRE Gateway (même dossier, server.py)
     try { return fs.realpathSync(`/proc/${pid}/cwd`) === gwDir && fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("server.py"); } catch { return false; }

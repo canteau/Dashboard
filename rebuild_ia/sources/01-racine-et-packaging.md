@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=ad5adcac95aff5c3ad7deea82369f78901765729dbc12933056cad1483e27f39 -->
+<!-- FILE: VERSION sha256=6fe6f0c68d9a83ebbdb529c1782664c4934fb9f5a63215ab5ad29250d72fe5ed -->
 ```
-0.3.8
+0.3.9
 
 ```
 
