@@ -2,7 +2,7 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
-<!-- FILE: frontend/electron/i18n-main.cjs sha256=34b8caf0d8cf5a24553915789ab6177c0bef410d2e1297109f618f8b887fca63 -->
+<!-- FILE: frontend/electron/i18n-main.cjs sha256=da16ef739e3f55e15187f0d5b643eef3c0c33755f6f9902fece5653b9e8c14af -->
 ```javascript
 // i18n du processus principal (menus, boîtes de dialogue). Même principe que src/i18n.jsx : la CLÉ est le texte français.
 // Langue par défaut : celle du système (français si elle commence par « fr », sinon anglais) ; setLang() la change à chaud
@@ -15,6 +15,7 @@ const EN = {
   "Alignement": "Align tiles",
   "Thème": "Theme",
   "Sauvegarde": "Backup",
+  "Enregistrer le rapport de débogage": "Save the debug report",
   "Fond": "Background",
   "LLM": "LLM",
   "Aide": "Help",
@@ -100,7 +101,7 @@ module.exports = { t, setLang, getLang };
 
 ```
 
-<!-- FILE: frontend/electron/main.cjs sha256=3ad7039677477269ff0fd39e7f197c45928a91d80ba92043924917f64b914769 -->
+<!-- FILE: frontend/electron/main.cjs sha256=0c89ff558828ba2428d29d04d622f75a3de9bb6baac6940d6bbbe254d148f999 -->
 ```javascript
 // Processus principal : démarre la Gateway Python, attend qu'elle réponde, ouvre la fenêtre.
 const { app, BrowserWindow, Menu, screen, session, ipcMain, shell, dialog, Notification } = require("electron");
@@ -174,12 +175,21 @@ function startGateway() {
     // DASHBOARD_PARENT_PID : la Gateway s'arrête seule si Electron disparaît (plantage, kill -9) ; detached = groupe de processus
     // propre, pour arrêter d'un coup la Gateway ET ses MCP enfants.
     env: { ...process.env, DASHBOARD_TOKEN: TOKEN, DASHBOARD_PARENT_PID: String(process.pid), MAIL_PROVIDER: process.env.MAIL_PROVIDER || "outlook" },
-    stdio: "inherit",
+    stdio: ["ignore", "pipe", "pipe"], // relayés vers la console ET gardés en mémoire pour le rapport de débogage
     detached: process.platform !== "win32",
     windowsHide: true, // Windows : pas de fenêtre console pour la Gateway
   });
+  gateway.stdout.on("data", (d) => { process.stdout.write(d); keepLog(d); });
+  gateway.stderr.on("data", (d) => { process.stderr.write(d); keepLog(d); });
   gateway.on("exit", (code) => console.error(`[electron] Gateway arrêtée (code ${code})`));
 }
+
+// Dernières sorties de la Gateway (≈ 300 Ko) : jointes au rapport du mode débogage.
+let gatewayLog = "";
+function keepLog(chunk) { gatewayLog += chunk.toString("utf8"); if (gatewayLog.length > 300000) gatewayLog = gatewayLog.slice(-300000); }
+const maskSecrets = (x) => String(x).replace(/(bearer\s+)[\w.~+/=-]{8,}/gi, "$1[masqué]")
+  .replace(/((?:token|password|passwd|secret|api[_-]?key|authorization|cookie)["']?\s*[:=]\s*["']?)[^\s"',;&}]{3,}/gi, "$1[masqué]")
+  .split(TOKEN).join("[jeton]");
 
 // Arrête la Gateway et TOUT son groupe (MCP enfants compris) : SIGTERM, puis SIGKILL après 2,5 s (un calcul LLM ignore SIGTERM).
 function signalGateway(sig) {
@@ -246,8 +256,11 @@ const USER_DIRS = [
   { prefix: "mcps", dir: path.join(PROJECT_DIR, "mcp-one4all", "Add-on-Mcp-Rag"), mark: ".dashboard-added.json" },
   { prefix: "skills", dir: path.join(GATEWAY_DIR, "skills"), mark: ".generated" },
 ];
+const EXCEL_DIR = path.join(GATEWAY_DIR, "data", "excel"); // dossier Excel du Dashboard : classeurs à plat, sauvegardés sous excel/
 const SOUNDS_DIR = path.join(GATEWAY_DIR, "data", "sounds"); // sons d'alerte ajoutés : fichiers à plat, sauvegardés sous sounds/
 const KNOWLEDGE_DIR = path.join(GATEWAY_DIR, "data", "knowledge"); // bases de connaissances : <base>/index.json + <base>/files/<doc>, sauvegardées sous knowledge/
+const REPORTS_DIR = path.join(GATEWAY_DIR, "data", "reports"); // définitions de la tuile Rapport (sans secrets), sauvegardées sous reports/
+const SHEETS_DIR = path.join(GATEWAY_DIR, "data", "sheets"); // classeurs de la tuile Tableur : <id>.json, sauvegardés sous sheets/
 const SKIP_DIRS = new Set([".git", ".venv", "venv", "node_modules", "__pycache__"]);
 const SKIP_FILES = new Set([".deps-installed"]);
 function collectUserDirs() {
@@ -285,6 +298,15 @@ function restoreSounds(entries) { // sounds/<fichier> : nom à plat, extension a
     fs.writeFileSync(path.join(SOUNDS_DIR, m[1]), Buffer.from(data), { mode: 0o600 });
   }
 }
+function restoreExcel(entries) { // excel/<fichier> : nom à plat, extension de tableur seulement ; les fichiers présents mais absents de la sauvegarde sont gardés
+  const fs = require("node:fs");
+  for (const [name, data] of Object.entries(entries)) {
+    const m = /^excel\/([^/\\]+\.(xlsx|xltx|ods|ots|csv))$/i.exec(name);
+    if (!m || m[1].startsWith(".")) continue;
+    fs.mkdirSync(EXCEL_DIR, { recursive: true });
+    fs.writeFileSync(path.join(EXCEL_DIR, m[1]), Buffer.from(data), { mode: 0o600 });
+  }
+}
 function restoreKnowledge(entries) { // knowledge/<base>/index.json | files/<nom> ; remplace les bases actuelles seulement si la sauvegarde en contient
   const fs = require("node:fs");
   const items = Object.entries(entries).filter(([n]) => /^knowledge\/[^/\\.][^/\\]*\/(index\.json|files\/[^/\\]+)$/.test(n));
@@ -295,6 +317,17 @@ function restoreKnowledge(entries) { // knowledge/<base>/index.json | files/<nom
     if (!dest.startsWith(KNOWLEDGE_DIR + path.sep)) continue;
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, Buffer.from(data), { mode: 0o600 });
+  }
+}
+function restoreSheets(entries) { // sheets/<id>.json et reports/<id>.json ; remplace le dossier seulement si la sauvegarde en contient
+  const fs = require("node:fs");
+  for (const [prefix, dir] of [["sheets", SHEETS_DIR], ["reports", REPORTS_DIR]]) {
+    const re = new RegExp(`^${prefix}/[A-Za-z0-9_-]{1,64}\\.json$`);
+    const items = Object.entries(entries).filter(([n]) => re.test(n));
+    if (!items.length) continue;
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    for (const [name, data] of items) fs.writeFileSync(path.join(dir, name.slice(prefix.length + 1)), Buffer.from(data), { mode: 0o600 });
   }
 }
 function restoreUserDirs(entries) { // écrit mcps/<nom>/… et skills/<nom>/… ; chemins validés (pas de .. ni de chemin absolu)
@@ -332,6 +365,9 @@ function zipData() {
   Object.assign(files, collectUserDirs());
   for (const f of MCP_CFG_FILES) { const p = path.join(ADD_ON_DIR, f); if (fs.existsSync(p)) files[`mcpcfg/${f}`] = new Uint8Array(fs.readFileSync(p)); }
   if (fs.existsSync(SOUNDS_DIR)) for (const f of fs.readdirSync(SOUNDS_DIR)) { const p = path.join(SOUNDS_DIR, f); if (fs.statSync(p).isFile()) files[`sounds/${f}`] = new Uint8Array(fs.readFileSync(p)); }
+  if (fs.existsSync(EXCEL_DIR)) for (const f of fs.readdirSync(EXCEL_DIR)) { const p = path.join(EXCEL_DIR, f); if (/\.(xlsx|xltx|ods|ots|csv)$/i.test(f) && !f.startsWith(".") && fs.statSync(p).isFile()) files[`excel/${f}`] = new Uint8Array(fs.readFileSync(p)); }
+  if (fs.existsSync(SHEETS_DIR)) for (const f of fs.readdirSync(SHEETS_DIR)) { if (/^[A-Za-z0-9_-]{1,64}\.json$/.test(f)) files[`sheets/${f}`] = new Uint8Array(fs.readFileSync(path.join(SHEETS_DIR, f))); }
+  if (fs.existsSync(REPORTS_DIR)) for (const f of fs.readdirSync(REPORTS_DIR)) { if (/^[A-Za-z0-9_-]{1,64}\.json$/.test(f)) files[`reports/${f}`] = new Uint8Array(fs.readFileSync(path.join(REPORTS_DIR, f))); }
   if (fs.existsSync(KNOWLEDGE_DIR)) {
     const walkK = (abs, rel) => { for (const e of fs.readdirSync(abs, { withFileTypes: true })) { const p = path.join(abs, e.name); if (e.isDirectory()) walkK(p, `${rel}/${e.name}`); else if (e.isFile()) files[`${rel}/${e.name}`] = new Uint8Array(fs.readFileSync(p)); } };
     walkK(KNOWLEDGE_DIR, "knowledge");
@@ -358,7 +394,7 @@ async function restoreConfig(win) {
   try {
     entries = require("fflate").unzipSync(new Uint8Array(fs.readFileSync(r.filePaths[0])));
   } catch (e) { return dialog.showErrorBox(t("Restauration impossible"), t("Archive illisible : {message}", { message: e.message })); }
-  const names = [...BACKUP_FILES.filter((f) => entries[f]), ...new Set(Object.keys(entries).filter((n) => /^(mcps|skills|sounds|mcpcfg|knowledge)\//.test(n)).map((n) => n.split("/").slice(0, 2).join("/")))];
+  const names = [...BACKUP_FILES.filter((f) => entries[f]), ...new Set(Object.keys(entries).filter((n) => /^(mcps|skills|sounds|excel|mcpcfg|knowledge|sheets|reports)\//.test(n)).map((n) => n.split("/").slice(0, 2).join("/")))];
   if (!entries["backup-info.json"] || !names.length) return dialog.showErrorBox(t("Restauration impossible"), t("Ce zip n'est pas une sauvegarde du Dashboard."));
   const ok = await dialog.showMessageBox(win, { type: "warning", buttons: [t("Restaurer"), t("Annuler")], defaultId: 1, cancelId: 1, message: t("Restaurer cette sauvegarde ?"),
     detail: t("Les tuiles et la configuration actuelles seront remplacées par celles de la sauvegarde ({names}). L'état actuel est d'abord archivé dans gateway/data/backups/.", { names: names.join(", ") }) });
@@ -377,7 +413,9 @@ async function restoreConfig(win) {
     }
     restoreUserDirs(entries);
     restoreSounds(entries);
+    restoreExcel(entries);
     restoreKnowledge(entries);
+    restoreSheets(entries);
     restoreMcpCfg(entries);
     repairMcps();
     win.webContents.reloadIgnoringCache();
@@ -627,6 +665,20 @@ function setupFullscreen(win) {
 }
 
 ipcMain.on("app-quit", () => app.quit());
+// Mode débogage : informations de la machine hôte + journal de la Gateway (secrets masqués).
+ipcMain.handle("debug-collect", () => ({
+  app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node,
+  platform: `${process.platform} ${process.arch}`, os: require("node:os").release(), uptimeS: Math.round(process.uptime()),
+  memory: process.memoryUsage(), gpu: app.getGPUFeatureStatus(), gatewayPid: gateway?.pid ?? null, gatewayLog: maskSecrets(gatewayLog),
+}));
+ipcMain.handle("debug-save", async (e, text) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  const stampName = `dashboard-debug-${stamp()}.json`;
+  const r = await dialog.showSaveDialog(w, { title: t("Enregistrer le rapport de débogage"), defaultPath: path.join(app.getPath("documents"), stampName), filters: [{ name: "JSON", extensions: ["json"] }] });
+  if (r.canceled || !r.filePath) return null;
+  require("node:fs").writeFileSync(r.filePath, maskSecrets(String(text)), { mode: 0o600 });
+  return r.filePath;
+});
 ipcMain.on("backup-save", (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) backupConfig(w); });
 ipcMain.on("backup-restore", (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) restoreConfig(w); });
 
@@ -685,7 +737,7 @@ process.on("exit", () => signalGateway("SIGKILL")); // dernier filet, synchrone 
 
 ```
 
-<!-- FILE: frontend/electron/preload.cjs sha256=8ef779937693e373d3248670233ffd1f720cac2eee707bca5beb404120571bb4 -->
+<!-- FILE: frontend/electron/preload.cjs sha256=f148351d2540520347b69a3e537de39b70d312e0a6dcc9ec83b8deda934a543d -->
 ```javascript
 // Expose à la page principale : le jeton du coffre et les commandes du menu (pas aux <webview>, sans ce preload).
 const { contextBridge, ipcRenderer } = require("electron");
@@ -699,6 +751,7 @@ contextBridge.exposeInMainWorld("dashboard", {
   relaunch: () => ipcRenderer.send("app-relaunch"),
   restartGateway: () => ipcRenderer.invoke("gateway-restart"), // stop / start complet : Gateway + MCP + orphelins
   notify: (title, body) => ipcRenderer.send("notify", title, body), // notification de bureau
+  debug: { collect: () => ipcRenderer.invoke("debug-collect"), save: (text) => ipcRenderer.invoke("debug-save", text) }, // mode débogage
   backup: { save: () => ipcRenderer.send("backup-save"), restore: () => ipcRenderer.send("backup-restore") }, // sauvegarde / restauration (menu Sauvegarde, réglages du menu +)
   quit: () => ipcRenderer.send("app-quit"), // quitter l'application (bouton « éteindre » du menu en plein écran)
   fullscreen: { // plein écran (menu du haut caché, visible quand la souris touche le haut) ; choix mémorisé par le processus principal
@@ -742,7 +795,7 @@ contextBridge.exposeInMainWorld("dashboard", {
 
 ```
 
-<!-- FILE: frontend/package.json sha256=ad94b28199191713a4a56ce495500ec18a353644ef7fc996ee149e8561f99ac8 -->
+<!-- FILE: frontend/package.json sha256=7ccb32366c9a1431f3017764e6e07ceb4a860351bc88d219756d62177a8b6de1 -->
 ```json
 {
   "name": "dashboard-frontend",
@@ -753,7 +806,8 @@ contextBridge.exposeInMainWorld("dashboard", {
     "dev": "vite",
     "build": "vite build",
     "app": "vite build && electron .",
-    "app:dev": "VITE_DEV_URL=http://localhost:5173 electron ."
+    "app:dev": "VITE_DEV_URL=http://localhost:5173 electron .",
+    "test": "node --test tests/"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
@@ -788,18 +842,21 @@ export default defineConfig({
 
 ```
 
-<!-- FILE: frontend/scripts/mock-api.cjs sha256=3397f1a1a4054089ddf2e0549218984b68fa94aba389bbbe479100f4dc54aa89 -->
+<!-- FILE: frontend/scripts/mock-api.cjs sha256=f797869b8002c73a3a802ca45f7824a4eb7c3ea4188ae8ae977a671984d5470c -->
 ```javascript
 // API FACTICE pour les captures d'écran du didacticiel : données inventées, aucune donnée réelle, aucune écriture disque.
 // Usage : node scripts/mock-api.cjs [port]   (piloté par screenshots.cjs via /__set?theme=…&layout=…&accounts=0|1)
 const http = require("node:http");
 const PORT = Number(process.argv[2] || 8765);
+const SHEETS = {};
 const state = { theme: "glass", layout: "dash", accounts: 1, lang: "fr" };
 const EN = () => state.lang === "en";
 const day = (h, m = 0, add = 0) => { const d = new Date(); d.setDate(d.getDate() + add); d.setHours(h, m, 0, 0); return d.toISOString(); };
 
 const T = (id, type, title, x, y, w, h, z, extra = {}) => ({ id, type, title, x, y, w, h, z, ...extra });
 const LAYOUTS = {
+  report: [T("report-1", "report", "Rapport", 24, 24, 1100, 760, 1, {})],
+  sheet: [T("sheet-1", "sheet", "Tableur", 24, 24, 1100, 700, 1, {})],
   dash: [
     T("s-mail-prioritizer", "skill", "mail-prioritizer", 24, 24, 400, 470, 1, { skill: "mail-prioritizer", bg: "#e6f4f1", color: "#0c3b3d" }),
     T("note-1", "note", "Note", 444, 24, 250, 210, 2, { text: "À faire\n- Relire le contrat\n- Appeler Sophie\n- Sauvegarde du vendredi", bg: "#fff3a3", color: "#3a3320" }),
@@ -819,8 +876,32 @@ const LAYOUTS = {
     .map(([n, chart], i) => T(`m-jira-${i}`, "mcp", n, 20 + i * 420, 20, 400, 600, 1, { mcp: "jira", chart, prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } })),
   charttable: [T("m-jira-t", "mcp", "Tickets Jira", 40, 30, 1180, 720, 1, { mcp: "jira", prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 },
     chart: { type: "pie", x: "priority", y: "#", table: true, sort: { col: "points", dir: "desc" }, filters: [{ col: "status", op: "≠", val: "Terminé" }] } })],
+  kb: [T("kb-1", "knowledge", "Bases de connaissances", 60, 40, 560, 640, 1, { bg: "#e6f4f1", color: "#0c3b3d" })],
+  vault: [T("vault-1", "vault", "Coffre", 60, 40, 560, 640, 1, { bg: "#ece8fb", color: "#2a2360" })],
+  search: [
+    T("s-mail-prioritizer", "skill", "mail-prioritizer", 24, 24, 400, 470, 1, { skill: "mail-prioritizer", bg: "#e6f4f1", color: "#0c3b3d" }),
+    T("m-jira-0", "mcp", "Tickets Jira", 444, 24, 400, 470, 2, { mcp: "jira", prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } }),
+    T("sys", "system", "Système", 864, 24, 380, 380, 3, { interval: 5, bg: "#eef3d6", color: "#2e3a0e" })],
   mailform: [T("mail-2", "mail", "Client mail", 300, 40, 520, 720, 1, { bg: "#e3effc", color: "#10305c" })],
 };
+const LOOK = (name, c1, c2) => ({ name, waves: false, transp: { on: true, level: 25 }, bg: { c1, c2, angle: 150 } });
+const SCREEN2 = [["Tickets par statut", { type: "bar", x: "status", y: "#", table: false }], ["Répartition par priorité", { type: "pie", x: "priority", y: "#", table: false }]]
+  .map(([n, chart], i) => T(`m2-${i}`, "mcp", n, 40 + i * 600, 40, 560, 640, i + 1, { mcp: "jira", chart, prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } }));
+const SCREEN3 = [
+  T("m3-0", "mcp", "Répartition par priorité", 30, 40, 520, 460, 1, { mcp: "jira", chart: { type: "pie", x: "priority", y: "#", table: false }, prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } }),
+  T("m3-1", "mcp", "Points par jour", 570, 40, 520, 460, 2, { mcp: "jira", chart: { type: "line", x: "created", y: "points", agg: "sum", table: false }, prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } }),
+  T("w3-0", "weather", "Lyon", 1110, 40, 140, 190, 3, { weather: { city: { name: "Lyon", country: "", region: "", lat: 45.75, lon: 4.85 }, unit: "celsius" } })];
+const KB = { bases: [{ name: "contrats", docs: 3, chunks: 41, updated: Date.now() / 1000 }, { name: "procedures", docs: 5, chunks: 88, updated: Date.now() / 1000 }], capabilities: { ocr: true, pdf: true } };
+const KDOCS = { contrats: [["contrat-fournisseur-2026.pdf", 482113, 18], ["avenant-maintenance.docx", 91200, 9], ["scan-signature.png", 214800, 14]], procedures: [["sauvegarde-nocturne.md", 4100, 6], ["plan-reprise-activite.pdf", 640200, 31], ["astreinte.docx", 48200, 12]] };
+const KHITS = [
+  { id: "contrat-fournisseur-2026.pdf#7", file: "contrat-fournisseur-2026.pdf", chunk: 7, score: 6.412, snippet: "…la facture est payable à 30 jours fin de mois ; tout retard de paiement entraîne des pénalités égales à trois fois le taux d'intérêt légal…" },
+  { id: "avenant-maintenance.docx#2", file: "avenant-maintenance.docx", chunk: 2, score: 3.871, snippet: "…les factures de maintenance sont émises chaque trimestre, à terme échu, et adressées au service comptabilité…" },
+  { id: "scan-signature.png#0", file: "scan-signature.png", chunk: 0, score: 1.208, snippet: "…Lu et approuvé, bon pour accord. Facture n° 2026-0417…" }];
+const VAULT = [
+  { id: "v1", name: "Serveur VPN", url: "https://vpn.exemple.fr", username: "s.martin", category: "Réseau", system: false },
+  { id: "v2", name: "Console cloud", url: "https://console.exemple.fr", username: "admin-atlas", category: "Cloud", system: false },
+  { id: "v3", name: "Jira (jeton d'API)", url: "https://jira.exemple.fr", username: "s.martin", category: "MCP", system: false },
+  { id: "v4", name: "Compte mail Perso", url: "", username: "demo@exemple.fr", category: "Mail", system: true }];
 const ITEMS_EN = [
   { id: "id1", subject: "Production incident — database down", priority: "high", summary: "The billing service has been down since 8:40 am; intervention requested before noon." },
   { id: "id2", subject: "Q3 budget approval before Friday", priority: "high", summary: "Management expects your approval of the Q3 budget before Friday 5 pm." },
@@ -877,7 +958,14 @@ const route = (m, u, q) => {
   if (u === "/api/llm") return { provider: "local", active: "LLM local embarqué (Qwen 2.5 3B)", fallback: null, down: null, local_fallback: true, keys_set: {}, key_hints: {}, saved: {}, drafts: {}, local: { model: "3b", models: [], download: {}, gpu: { wanted: false, supported: false, active: false, needs_restart: false } } };
   if (u === "/api/mcps") return [{ name: "jira", status: "up", tools: [] }, { name: "confluence", status: "up", tools: [] }, { name: "outlook", status: "up", tools: [] }];
   if (u === "/api/mcps/catalog") return ["jira", "confluence", "outlook", "gitlab"];
-  if (u === "/api/vault/status") return { exists: true, unlocked: false };
+  if (u === "/api/vault/status") return { exists: true, unlocked: state.layout === "vault", locked_mcps: [] };
+  if (u === "/api/vault/entries") return VAULT;
+  if (u.startsWith("/api/vault/entry")) { const e = VAULT.find((x) => x.id === q.get("id")) || VAULT[0]; return { ...e, password: "Tr0ub4dor&3-demo", totp: "JBSWY3DPEHPK3PXP", note: "" }; }
+  if (u === "/api/screens") return m === "PUT" ? {} : state.screens === "1" ? { count: 3, active: 1, saved: { 2: SCREEN2, 3: SCREEN3 }, looks: { 1: LOOK("glass", "#f2f9f8", "#bfe2e0"), 2: LOOK("ember", "#3a1208", "#120604"), 3: LOOK("zenith", "#101a33", "#050a1a") } } : { count: 1, active: 1, saved: {}, looks: {} };
+  if (u === "/api/knowledge") return KB;
+  if (u === "/api/knowledge/docs") return (KDOCS[q.get("base")] || []).map(([file, size, chunks]) => ({ file, size, chunks }));
+  if (u === "/api/knowledge/search") return { query: q.get("q"), results: KHITS };
+  if (u === "/api/knowledge/chunk") return { text: "ARTICLE 7 — Conditions de paiement\n\nLa facture est payable à 30 jours fin de mois à compter de sa date d'émission. Tout retard de paiement entraîne de plein droit des pénalités égales à trois fois le taux d'intérêt légal, ainsi qu'une indemnité forfaitaire de 40 euros pour frais de recouvrement.\n\nLes factures sont adressées au service comptabilité de la société cliente." };
   if (u === "/api/llm/activity") return { active: [], running: 0, calls: [], totals: { calls: 0, ms: 0, errors: 0 } };
   if (u === "/api/system") return { cpu: { percent: 23, cores: [10, 30, 22, 31, 18, 25, 20, 28], load: [0.8, 0.7, 0.6] }, memory: { percent: 48, used: 7.6e9, total: 16e9, swap_total: 4e9, swap_percent: 6 }, process_count: 312,
     processes: [["firefox", 9.1, 1.4e9], ["electron", 6.5, 9e8], ["python", 4.2, 2.1e9], ["code", 3.3, 7e8], ["gnome-shell", 2.1, 4e8], ["Xorg", 1.2, 2e8]].map(([name, cpu, rss], i) => ({ pid: 1000 + i * 37, name, user: "demo", status: "running", threads: 12, cmdline: name, cpu, mem: rss / 16e9 * 100, rss })) };
@@ -907,15 +995,150 @@ const route = (m, u, q) => {
 
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
-  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Dashboard-Token", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS" };
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Dashboard-Token", "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS" };
   if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
   if (url.pathname === "/__set") { for (const [k, v] of url.searchParams) state[k] = k === "accounts" ? Number(v) : v; res.writeHead(200, cors); return res.end("ok"); }
+  if (url.pathname === "/api/reports/secrets") { req.resume(); res.writeHead(200, { ...cors, "Content-Type": "application/json" }); return res.end('{"names":[]}'); }
+  if (url.pathname.startsWith("/api/sheets/") || (url.pathname.startsWith("/api/reports/") && !url.pathname.endsWith("/fetch"))) { // classeurs du Tableur, gardés en mémoire
+    let buf = ""; req.on("data", (d) => (buf += d));
+    return req.on("end", () => {
+      const id = url.pathname.replace(/^\/api\/(sheets|reports)\//, (m) => m[5] === "r" ? "r:" : "");
+      if (req.method === "PUT") SHEETS[id] = buf;
+      res.writeHead(200, { ...cors, "Content-Type": "application/json" });
+      res.end(req.method === "PUT" ? '{"ok":true}' : SHEETS[id] || "null");
+    });
+  }
   req.resume();
   const body = route(req.method, url.pathname, url.searchParams);
   if (body === null) { res.writeHead(404, { ...cors, "Content-Type": "application/json" }); return res.end('{"error":"mock: route inconnue"}'); }
   res.writeHead(200, { ...cors, "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
 }).listen(PORT, "127.0.0.1", () => console.log("mock api sur", PORT));
+
+```
+
+<!-- FILE: frontend/scripts/record.cjs sha256=0b0bf70263f628cfee5ad6fbbf4f06f1088e645f8f3e189f8a19ca94454f858b -->
+```javascript
+// Enregistre des vidéos de démonstration du Dashboard : Electron HORS ÉCRAN sur l'API factice, curseur simulé visible.
+//   1) node scripts/mock-api.cjs &   2) node_modules/.bin/vite --config scripts/vite.shot.config.mjs &
+//   3) node_modules/.bin/electron --no-sandbox scripts/record.cjs [scénario…]   (sans argument : tous)
+// Sortie : $REC_OUT (défaut /tmp/dash-rec)/<scénario>.mp4 (1280x800, 20 i/s). Profil temporaire : rien de réel n'est touché.
+const { app, BrowserWindow } = require("electron");
+const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+const { spawn } = require("node:child_process");
+const OUT = process.env.REC_OUT || "/tmp/dash-rec";
+const FFMPEG = process.env.FFMPEG || "ffmpeg";
+const APP = "http://localhost:5199/", MOCK = "http://127.0.0.1:8765/__set";
+const FPS = 20, W = 1280, H = 800;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "dash-rec-")));
+app.disableHardwareAcceleration();
+
+const CURSOR = `(() => {
+  if (document.getElementById("rec-cur")) return;
+  const st = document.createElement("style");
+  st.textContent = "#rec-cur{position:fixed;left:0;top:0;width:26px;height:26px;z-index:2147483647;pointer-events:none;transition:transform .7s cubic-bezier(.45,0,.2,1);filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}" +
+    ".rec-rip{position:fixed;width:14px;height:14px;margin:-7px;border-radius:50%;border:3px solid #ff6b3d;z-index:2147483646;pointer-events:none;animation:rec-rip .6s ease-out forwards}@keyframes rec-rip{to{transform:scale(4.2);opacity:0}}";
+  document.head.appendChild(st);
+  const c = document.createElement("div"); c.id = "rec-cur";
+  c.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M3 2l7 19 3-8 8-3z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  c.style.transform = "translate(640px,820px)"; document.body.appendChild(c);
+  window.__cur = (x, y) => { c.style.transform = "translate(" + x + "px," + y + "px)"; };
+  window.__rip = (x, y) => { const r = document.createElement("div"); r.className = "rec-rip"; r.style.left = x + "px"; r.style.top = y + "px"; document.body.appendChild(r); setTimeout(() => r.remove(), 700); };
+})()`;
+
+async function main() {
+  const win = new BrowserWindow({ width: W, height: H, show: false, webPreferences: { offscreen: true, contextIsolation: true } });
+  win.webContents.setFrameRate(FPS);
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const set = (q) => fetch(`${MOCK}?${new URLSearchParams({ lang: "fr", screens: "0", ...q })}`);
+  const until = async (cond, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await js(cond).catch(() => false)) return true; await sleep(150); } throw new Error("délai dépassé : " + cond + " / " + await js("document.querySelectorAll(\".tile\").length+\" tuiles, boutons \"+document.querySelectorAll(\".tile-btn[aria-pressed]\").length").catch(() => "")); };
+  const load = async () => { await win.loadURL(APP); await js(`localStorage.setItem("dashboard-lang","fr");localStorage.setItem("dashboard-tour-done","1")`); await win.loadURL(APP); await until(`document.querySelectorAll(".tile").length>0`); await js(CURSOR); await sleep(600); };
+
+  // --- gestes ---
+  const rectOf = (sel, txt) => js(`(() => { const els=[...document.querySelectorAll(${JSON.stringify(sel)})]; const e=${txt ? `els.find((x)=>x.textContent.includes(${JSON.stringify(txt)}))` : "els[0]"}; if(!e) return null; const r=e.getBoundingClientRect(); return {x:r.left+Math.min(r.width/2,60),y:r.top+r.height/2}; })()`);
+  const go = async (sel, txt) => { await until(`!!(${JSON.stringify(sel)} && [...document.querySelectorAll(${JSON.stringify(sel)})].some((x)=>${txt ? `x.textContent.includes(${JSON.stringify(txt)})` : "true"}))`); const p = await rectOf(sel, txt); await js(`window.__cur(${p.x},${p.y})`); await sleep(850); return p; };
+  const click = async (sel, txt) => { const p = await go(sel, txt); await js(`window.__rip(${p.x},${p.y})`); await js(`(() => { const els=[...document.querySelectorAll(${JSON.stringify(sel)})]; const e=${txt ? `els.find((x)=>x.textContent.includes(${JSON.stringify(txt)}))` : "els[0]"}; e&&e.click(); })()`); await sleep(500); };
+  const hover = async (sel, txt) => { const p = await go(sel, txt); await js(`(() => { const els=[...document.querySelectorAll(${JSON.stringify(sel)})]; const e=${txt ? `els.find((x)=>x.textContent.includes(${JSON.stringify(txt)}))` : "els[0]"}; if(e){for(const t of ["mouseover","mouseenter","pointerover"]) e.dispatchEvent(new MouseEvent(t,{bubbles:true}));} })()`); await sleep(500); };
+  const type = async (sel, text) => { await click(sel); for (const ch of text) { await js(`(() => { const el=document.querySelector(${JSON.stringify(sel)}); const v=el.value+${JSON.stringify(ch)}; Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value").set.call(el,v); el.dispatchEvent(new Event("input",{bubbles:true})); })()`); await sleep(110); } await sleep(300); };
+  const key = async (k, mods = {}) => { await js(`(() => { const o={key:${JSON.stringify(k)},bubbles:true,...${JSON.stringify(mods)}}; document.dispatchEvent(new KeyboardEvent("keydown",o)); })()`); await sleep(400); };
+
+  const SCENES = {
+    // Plusieurs écrans : F1..F4, chacun avec sa disposition et son thème
+    ecrans: async () => {
+      await set({ theme: "glass", layout: "dash", screens: "1" }); await load(); await sleep(1800);
+      const charts = async (n) => { await until(`document.querySelectorAll(".tile-chartbtn:not(.nodata)").length>=${n}`, 30000); for (let i = 0; i < n; i++) { await js(`document.querySelectorAll(".tile-chartbtn:not(.nodata)")[${i}].click()`); await sleep(500); } };
+      await click(".scr-box:not(.scr-add):not(.scr-overview)", "2"); await charts(2); await sleep(1800);
+      await key("F3"); await charts(2); await sleep(1800);
+      await key("F1"); await sleep(1800);
+    },
+    // Bases de connaissances : recherche BM25 puis ouverture du passage
+    bases: async () => {
+      await set({ theme: "glass", layout: "kb" }); await load(); await until(`document.querySelectorAll(".kb-doc").length>0`); await sleep(1800);
+      await hover(".kb-doc button"); await sleep(1000);
+      await type(".kb-row input[placeholder^='Rechercher']", "factures retard paiement");
+      await click(".kb-row:has(input[placeholder^=Rechercher]) button"); await until(`document.querySelectorAll(".kb-hit").length>0`); await sleep(2200);
+      await click(".kb-hit"); await until(`!!document.querySelector(".kb-text")`); await sleep(3000);
+    },
+    // Coffre : liste, secret, code TOTP qui se renouvelle
+    coffre: async () => {
+      await set({ theme: "glass", layout: "vault" }); await load(); await until(`document.querySelectorAll(".vault-bar").length>0`); await sleep(1800);
+      await click(".cols .item", "Serveur VPN"); await until(`!!document.querySelector(".totp-code")`); await sleep(3500);
+      await click(".tile button", "Voir"); await sleep(1500);
+      await js(`document.querySelector(".totp-row").scrollIntoView({ behavior: "smooth", block: "center" })`); await sleep(1500);
+      await click(".totp-row button"); await sleep(5000);
+    },
+    // Graphiques sur la réponse d'un MCP : barres, anneau, courbe
+    graphiques: async () => {
+      await set({ theme: "ember", layout: "chart" }); await load();
+      await until(`document.querySelectorAll(".tile-chartbtn:not(.nodata)").length===3`, 30000); await sleep(1500);
+      for (let i = 0; i < 3; i++) { const p = await rectOf(".tile-chartbtn", ""); void p; await js(`window.__cur(...(()=>{const r=document.querySelectorAll(".tile-chartbtn:not(.nodata)")[${i}].getBoundingClientRect();return [r.left+8,r.top+8]})())`); await sleep(900); await js(`document.querySelectorAll(".tile-chartbtn:not(.nodata)")[${i}].click()`); await sleep(1200); }
+      await sleep(3500);
+    },
+    // Tuile Rapport : exemple complet, défilement des blocs, puis édition d'un bloc
+    rapport: async () => {
+      await set({ theme: "zenith", layout: "report" }); await load(); await sleep(1500);
+      if (await js(`!!document.querySelector(".rp-welcome")`)) await click(".rp-welcome .rp-btn", "xemple"); await until(`document.querySelectorAll(".rp-card").length>=6`); await sleep(2800);
+      const scroll = (y) => js(`document.querySelector(".rp-scroll").scrollTo({ top: ${y}, behavior: "smooth" })`);
+      await scroll(380); await sleep(2800); await scroll(760); await sleep(2800); await scroll(2000); await sleep(2800); await scroll(0); await sleep(1800);
+      await click(".rp-bar .rp-btn", "Configurer"); await sleep(1200);
+      await click(".rp-card.t-combo"); await sleep(3200);
+      await scroll(900); await click(".rp-card.t-funnel"); await sleep(3200);
+      await click(".rp-bar .rp-btn", "Terminer"); await sleep(1500);
+    },
+    // Recherche globale Ctrl+K
+    recherche: async () => {
+      await set({ theme: "mint", layout: "search" }); await load(); await sleep(1500);
+      await key("k", { ctrlKey: true }); await until(`!!document.querySelector(".pal input, input[placeholder^='Rechercher une tuile']")`); await sleep(800);
+      await type("input[placeholder^='Rechercher une tuile']", "jira"); await sleep(1800);
+      await key("ArrowDown"); await sleep(1200); await key("Enter"); await sleep(2500);
+    },
+    // Menu « + » en capsule
+    menu: async () => {
+      await set({ theme: "zenith", layout: "dash" }); await load(); await sleep(1500);
+      await click(".sb-bubble"); await until(`!!document.querySelector(".sidebar.open")`); await sleep(1200);
+      await js(`(()=>{const s=document.createElement("style");s.id="rec-hover";s.textContent=".sidebar.open{width:272px!important}.sidebar.open .sb-label,.sidebar.open .sb-sec span{opacity:1!important}";document.head.appendChild(s)})()`);
+      await sleep(2800); await key("k", { ctrlKey: true }); await sleep(2000);
+    },
+  };
+
+  fs.mkdirSync(OUT, { recursive: true });
+  const wanted = process.argv.slice(2).filter((a) => SCENES[a]);
+  for (const name of wanted.length ? wanted : Object.keys(SCENES)) {
+    console.log("scénario", name);
+    const frames = []; let stop = false; const t0 = Date.now();
+    const loop = (async () => { while (!stop) { const t = Date.now(); const img = await win.webContents.capturePage(); frames.push([t - t0, img.toJPEG(88)]); await sleep(Math.max(0, 1000 / FPS - (Date.now() - t))); } })();
+    try { await SCENES[name](); } finally { stop = true; await loop; }
+    const file = path.join(OUT, `${name}.mp4`);
+    const ff = spawn(FFMPEG, ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", "-vf", `scale=${W}:${H}`, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", file], { stdio: ["pipe", "inherit", "inherit"] });
+    const total = frames.at(-1)[0]; let j = 0;
+    for (let k = 0; k * 1000 / FPS <= total; k++) { while (j + 1 < frames.length && frames[j + 1][0] <= k * 1000 / FPS) j++; if (!ff.stdin.write(frames[j][1])) await new Promise((r) => ff.stdin.once("drain", r)); }
+    ff.stdin.end(); await new Promise((r) => ff.on("close", r));
+    console.log("ok", file, (total / 1000).toFixed(1) + " s,", frames.length, "images");
+  }
+  app.quit();
+}
+app.whenReady().then(main).catch((e) => { console.error("ÉCHEC :", e.message); app.exit(1); });
 
 ```
 

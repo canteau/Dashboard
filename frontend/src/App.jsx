@@ -3,6 +3,7 @@ import Tile from "./Tile.jsx";
 import { initSleep, sleepEnabled, setSleepEnabled } from "./sleep.js";
 import { themeColors, colorize } from "./colors.js";
 import Sidebar from "./Sidebar.jsx";
+import DebugPanel from "./DebugPanel.jsx";
 import WaveBackground from "./WaveBackground.jsx";
 const LlmPanel = lazy(() => import("./LlmPanel.jsx"));
 const DemoTour = lazy(() => import("./DemoTour.jsx")); // didacticiel de démarrage
@@ -364,6 +365,9 @@ export default function App() {
   const openWeather = () => openTile(`wx-${Date.now().toString(36)}`, { type: "weather", title: "Météo", weather: null, w: 280, h: 380 });
   const openClock = () => openTile(`clk-${Date.now().toString(36)}`, { type: "clock", title: "Horloge", clock: null, w: 280, h: 400 });
   const openCalc = () => openTile(`calc-${Date.now().toString(36)}`, { type: "calc", title: "Calculatrice", w: 280, h: 400 });
+  const openReport = () => openTile(`report-${Date.now().toString(36)}`, { type: "report", title: "Rapport", w: 1000, h: 680 });
+  const openChat = () => openTile(`chat-${Date.now().toString(36)}`, { type: "chat", title: "Chat LLM", w: 460, h: 560 });
+  const openSheet = () => openTile(`sheet-${Date.now().toString(36)}`, { type: "sheet", title: "Tableur", w: 820, h: 560 });
   const openMail = () => openTile(`mail-${Date.now().toString(36)}`, { type: "mail", title: "Client mail", w: 760, h: 520 });
   const openMcpAdd = () => openTile("mcpadd", { type: "mcpadd", title: "Ajouter un MCP", w: 560, h: 680 });
   const openSkillGen = () => openTile("skillgen", { type: "skillgen", title: "Générateur de skill", w: 560, h: 640 });
@@ -387,7 +391,7 @@ export default function App() {
   }, []);
 
   const actions = { system: openSystem, llmActivity: openLlmActivity, health: openHealth, knowledge: openKnowledge, calendar: openCalendar, mail: openMail, terminal: openTerminal, weather: openWeather, clock: openClock, launcher: openLauncher,
-          note: openNote, calc: openCalc, vault: openVault, skillGen: openSkillGen, mcpAdd: openMcpAdd, mcp: openMcp, newMcpTile: (n) => openMcp(n, true), addMcp, removeMcp, addUrl, removeUrl, openUrl,
+          note: openNote, calc: openCalc, sheet: openSheet, chat: openChat, report: openReport, vault: openVault, skillGen: openSkillGen, mcpAdd: openMcpAdd, mcp: openMcp, newMcpTile: (n) => openMcp(n, true), addMcp, removeMcp, addUrl, removeUrl, openUrl,
           addSkill, removeSkill, info: () => setInfoPanel(true), saveSpace, switchSpace, deleteSpace };
 
   if (!tiles || !registry) return null;
@@ -417,6 +421,7 @@ export default function App() {
           onClose={(never) => { setDemo(false); try { localStorage.setItem("dashboard-demo", never ? "off" : "on"); } catch { /* sans stockage */ } window.dispatchEvent(new Event("demo-changed")); }} />}
         {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
       </Suspense>
+      <DebugPanel />
       {bgPanel && <BackgroundPanel theme={theme} bg={bg} onChange={(p) => setBg((b) => ({ ...b, ...p }))} onClose={() => setBgPanel(false)} />}
       <Sidebar fusion={fusion} display={{ theme, setTheme, waves, setWaves, eco, setEco, fusion, setFusion, transp, setTransp }} registry={registry} openIds={new Set(tiles.map((t) => t.id))} openTypes={new Set(tiles.map((t) => t.type))}
         openMcps={new Set(tiles.filter((t) => t.type === "mcp").map((t) => t.mcp))} workspaces={ws} screens={screens} screenActions={{ switchScreen, addScreen, removeScreen, max: MAX_SCREENS }}

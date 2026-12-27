@@ -2,12 +2,15 @@
 // Usage : node scripts/mock-api.cjs [port]   (piloté par screenshots.cjs via /__set?theme=…&layout=…&accounts=0|1)
 const http = require("node:http");
 const PORT = Number(process.argv[2] || 8765);
+const SHEETS = {};
 const state = { theme: "glass", layout: "dash", accounts: 1, lang: "fr" };
 const EN = () => state.lang === "en";
 const day = (h, m = 0, add = 0) => { const d = new Date(); d.setDate(d.getDate() + add); d.setHours(h, m, 0, 0); return d.toISOString(); };
 
 const T = (id, type, title, x, y, w, h, z, extra = {}) => ({ id, type, title, x, y, w, h, z, ...extra });
 const LAYOUTS = {
+  report: [T("report-1", "report", "Rapport", 24, 24, 1100, 760, 1, {})],
+  sheet: [T("sheet-1", "sheet", "Tableur", 24, 24, 1100, 700, 1, {})],
   dash: [
     T("s-mail-prioritizer", "skill", "mail-prioritizer", 24, 24, 400, 470, 1, { skill: "mail-prioritizer", bg: "#e6f4f1", color: "#0c3b3d" }),
     T("note-1", "note", "Note", 444, 24, 250, 210, 2, { text: "À faire\n- Relire le contrat\n- Appeler Sophie\n- Sauvegarde du vendredi", bg: "#fff3a3", color: "#3a3320" }),
@@ -27,8 +30,32 @@ const LAYOUTS = {
     .map(([n, chart], i) => T(`m-jira-${i}`, "mcp", n, 20 + i * 420, 20, 400, 600, 1, { mcp: "jira", chart, prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } })),
   charttable: [T("m-jira-t", "mcp", "Tickets Jira", 40, 30, 1180, 720, 1, { mcp: "jira", prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 },
     chart: { type: "pie", x: "priority", y: "#", table: true, sort: { col: "points", dir: "desc" }, filters: [{ col: "status", op: "≠", val: "Terminé" }] } })],
+  kb: [T("kb-1", "knowledge", "Bases de connaissances", 60, 40, 560, 640, 1, { bg: "#e6f4f1", color: "#0c3b3d" })],
+  vault: [T("vault-1", "vault", "Coffre", 60, 40, 560, 640, 1, { bg: "#ece8fb", color: "#2a2360" })],
+  search: [
+    T("s-mail-prioritizer", "skill", "mail-prioritizer", 24, 24, 400, 470, 1, { skill: "mail-prioritizer", bg: "#e6f4f1", color: "#0c3b3d" }),
+    T("m-jira-0", "mcp", "Tickets Jira", 444, 24, 400, 470, 2, { mcp: "jira", prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } }),
+    T("sys", "system", "Système", 864, 24, 380, 380, 3, { interval: 5, bg: "#eef3d6", color: "#2e3a0e" })],
   mailform: [T("mail-2", "mail", "Client mail", 300, 40, 520, 720, 1, { bg: "#e3effc", color: "#10305c" })],
 };
+const LOOK = (name, c1, c2) => ({ name, waves: false, transp: { on: true, level: 25 }, bg: { c1, c2, angle: 150 } });
+const SCREEN2 = [["Tickets par statut", { type: "bar", x: "status", y: "#", table: false }], ["Répartition par priorité", { type: "pie", x: "priority", y: "#", table: false }]]
+  .map(([n, chart], i) => T(`m2-${i}`, "mcp", n, 40 + i * 600, 40, 560, 640, i + 1, { mcp: "jira", chart, prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } }));
+const SCREEN3 = [
+  T("m3-0", "mcp", "Répartition par priorité", 30, 40, 520, 460, 1, { mcp: "jira", chart: { type: "pie", x: "priority", y: "#", table: false }, prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } }),
+  T("m3-1", "mcp", "Points par jour", 570, 40, 520, 460, 2, { mcp: "jira", chart: { type: "line", x: "created", y: "points", agg: "sum", table: false }, prompt: { rewritten: "Affiche mes tickets Jira ouverts.", limit: 50, allowWrite: false, refresh: 0 } }),
+  T("w3-0", "weather", "Lyon", 1110, 40, 140, 190, 3, { weather: { city: { name: "Lyon", country: "", region: "", lat: 45.75, lon: 4.85 }, unit: "celsius" } })];
+const KB = { bases: [{ name: "contrats", docs: 3, chunks: 41, updated: Date.now() / 1000 }, { name: "procedures", docs: 5, chunks: 88, updated: Date.now() / 1000 }], capabilities: { ocr: true, pdf: true } };
+const KDOCS = { contrats: [["contrat-fournisseur-2026.pdf", 482113, 18], ["avenant-maintenance.docx", 91200, 9], ["scan-signature.png", 214800, 14]], procedures: [["sauvegarde-nocturne.md", 4100, 6], ["plan-reprise-activite.pdf", 640200, 31], ["astreinte.docx", 48200, 12]] };
+const KHITS = [
+  { id: "contrat-fournisseur-2026.pdf#7", file: "contrat-fournisseur-2026.pdf", chunk: 7, score: 6.412, snippet: "…la facture est payable à 30 jours fin de mois ; tout retard de paiement entraîne des pénalités égales à trois fois le taux d'intérêt légal…" },
+  { id: "avenant-maintenance.docx#2", file: "avenant-maintenance.docx", chunk: 2, score: 3.871, snippet: "…les factures de maintenance sont émises chaque trimestre, à terme échu, et adressées au service comptabilité…" },
+  { id: "scan-signature.png#0", file: "scan-signature.png", chunk: 0, score: 1.208, snippet: "…Lu et approuvé, bon pour accord. Facture n° 2026-0417…" }];
+const VAULT = [
+  { id: "v1", name: "Serveur VPN", url: "https://vpn.exemple.fr", username: "s.martin", category: "Réseau", system: false },
+  { id: "v2", name: "Console cloud", url: "https://console.exemple.fr", username: "admin-atlas", category: "Cloud", system: false },
+  { id: "v3", name: "Jira (jeton d'API)", url: "https://jira.exemple.fr", username: "s.martin", category: "MCP", system: false },
+  { id: "v4", name: "Compte mail Perso", url: "", username: "demo@exemple.fr", category: "Mail", system: true }];
 const ITEMS_EN = [
   { id: "id1", subject: "Production incident — database down", priority: "high", summary: "The billing service has been down since 8:40 am; intervention requested before noon." },
   { id: "id2", subject: "Q3 budget approval before Friday", priority: "high", summary: "Management expects your approval of the Q3 budget before Friday 5 pm." },
@@ -85,7 +112,14 @@ const route = (m, u, q) => {
   if (u === "/api/llm") return { provider: "local", active: "LLM local embarqué (Qwen 2.5 3B)", fallback: null, down: null, local_fallback: true, keys_set: {}, key_hints: {}, saved: {}, drafts: {}, local: { model: "3b", models: [], download: {}, gpu: { wanted: false, supported: false, active: false, needs_restart: false } } };
   if (u === "/api/mcps") return [{ name: "jira", status: "up", tools: [] }, { name: "confluence", status: "up", tools: [] }, { name: "outlook", status: "up", tools: [] }];
   if (u === "/api/mcps/catalog") return ["jira", "confluence", "outlook", "gitlab"];
-  if (u === "/api/vault/status") return { exists: true, unlocked: false };
+  if (u === "/api/vault/status") return { exists: true, unlocked: state.layout === "vault", locked_mcps: [] };
+  if (u === "/api/vault/entries") return VAULT;
+  if (u.startsWith("/api/vault/entry")) { const e = VAULT.find((x) => x.id === q.get("id")) || VAULT[0]; return { ...e, password: "Tr0ub4dor&3-demo", totp: "JBSWY3DPEHPK3PXP", note: "" }; }
+  if (u === "/api/screens") return m === "PUT" ? {} : state.screens === "1" ? { count: 3, active: 1, saved: { 2: SCREEN2, 3: SCREEN3 }, looks: { 1: LOOK("glass", "#f2f9f8", "#bfe2e0"), 2: LOOK("ember", "#3a1208", "#120604"), 3: LOOK("zenith", "#101a33", "#050a1a") } } : { count: 1, active: 1, saved: {}, looks: {} };
+  if (u === "/api/knowledge") return KB;
+  if (u === "/api/knowledge/docs") return (KDOCS[q.get("base")] || []).map(([file, size, chunks]) => ({ file, size, chunks }));
+  if (u === "/api/knowledge/search") return { query: q.get("q"), results: KHITS };
+  if (u === "/api/knowledge/chunk") return { text: "ARTICLE 7 — Conditions de paiement\n\nLa facture est payable à 30 jours fin de mois à compter de sa date d'émission. Tout retard de paiement entraîne de plein droit des pénalités égales à trois fois le taux d'intérêt légal, ainsi qu'une indemnité forfaitaire de 40 euros pour frais de recouvrement.\n\nLes factures sont adressées au service comptabilité de la société cliente." };
   if (u === "/api/llm/activity") return { active: [], running: 0, calls: [], totals: { calls: 0, ms: 0, errors: 0 } };
   if (u === "/api/system") return { cpu: { percent: 23, cores: [10, 30, 22, 31, 18, 25, 20, 28], load: [0.8, 0.7, 0.6] }, memory: { percent: 48, used: 7.6e9, total: 16e9, swap_total: 4e9, swap_percent: 6 }, process_count: 312,
     processes: [["firefox", 9.1, 1.4e9], ["electron", 6.5, 9e8], ["python", 4.2, 2.1e9], ["code", 3.3, 7e8], ["gnome-shell", 2.1, 4e8], ["Xorg", 1.2, 2e8]].map(([name, cpu, rss], i) => ({ pid: 1000 + i * 37, name, user: "demo", status: "running", threads: 12, cmdline: name, cpu, mem: rss / 16e9 * 100, rss })) };
@@ -115,9 +149,19 @@ const route = (m, u, q) => {
 
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
-  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Dashboard-Token", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS" };
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Dashboard-Token", "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS" };
   if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
   if (url.pathname === "/__set") { for (const [k, v] of url.searchParams) state[k] = k === "accounts" ? Number(v) : v; res.writeHead(200, cors); return res.end("ok"); }
+  if (url.pathname === "/api/reports/secrets") { req.resume(); res.writeHead(200, { ...cors, "Content-Type": "application/json" }); return res.end('{"names":[]}'); }
+  if (url.pathname.startsWith("/api/sheets/") || (url.pathname.startsWith("/api/reports/") && !url.pathname.endsWith("/fetch"))) { // classeurs du Tableur, gardés en mémoire
+    let buf = ""; req.on("data", (d) => (buf += d));
+    return req.on("end", () => {
+      const id = url.pathname.replace(/^\/api\/(sheets|reports)\//, (m) => m[5] === "r" ? "r:" : "");
+      if (req.method === "PUT") SHEETS[id] = buf;
+      res.writeHead(200, { ...cors, "Content-Type": "application/json" });
+      res.end(req.method === "PUT" ? '{"ok":true}' : SHEETS[id] || "null");
+    });
+  }
   req.resume();
   const body = route(req.method, url.pathname, url.searchParams);
   if (body === null) { res.writeHead(404, { ...cors, "Content-Type": "application/json" }); return res.end('{"error":"mock: route inconnue"}'); }

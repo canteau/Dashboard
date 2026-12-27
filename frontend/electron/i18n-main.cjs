@@ -9,6 +9,7 @@ const EN = {
   "Alignement": "Align tiles",
   "Thème": "Theme",
   "Sauvegarde": "Backup",
+  "Enregistrer le rapport de débogage": "Save the debug report",
   "Fond": "Background",
   "LLM": "LLM",
   "Aide": "Help",

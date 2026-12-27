@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, lazy, memo, Suspense } from "react";
 import { RefreshPulse } from "./refreshPulse.js";
 import { useT } from "./i18n.jsx";
+import { printNode } from "./printHtml.js";
+const PRINTABLE = new Set(["skill", "mcp", "detail", "tool", "note", "mail", "calendar", "knowledge", "kdoc", "weather", "clock", "system", "health", "chat"]);
 import SkillTile from "./SkillTile.jsx";
 import DetailTile, { DetailView } from "./DetailTile.jsx";
 import McpTile from "./McpTile.jsx";
@@ -13,6 +15,10 @@ const LlmActivityTile = lazy(() => import("./LlmActivityTile.jsx"));
 import VaultTile from "./VaultTile.jsx";
 import SecretTile from "./SecretTile.jsx";
 import NoteTile from "./NoteTile.jsx";
+import SheetTile from "./SheetTile.jsx";
+import Boundary from "./Boundary.jsx";
+import ChatTile from "./ChatTile.jsx";
+import ReportTile from "./ReportTile.jsx";
 const CalcTile = lazy(() => import("./CalcTile.jsx"));
 import MailTile from "./MailTile.jsx";
 const KnowledgeTile = lazy(() => import("./KnowledgeTile.jsx"));
@@ -83,6 +89,7 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
 
   return (
     <section
+      data-tile-id={tile.id}
       className={`tile${tile.type === "weather" ? " tile-wx" : ""}${mini ? " tile-mini" : ""}${maxi ? " tile-max" : ""}`}
       style={{ ...(maxi ? {} : { left: tile.x, top: tile.y, width: tile.w, height: tile.h }), zIndex: maxi ? 9000 : tile.z, "--tile-fg": tile.color || undefined, "--tile-bg": tile.bg || undefined }}
       onPointerDownCapture={onFocus}
@@ -114,6 +121,15 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
             </svg>
           </button>
         )}
+        {PRINTABLE.has(tile.type) && (
+          <button className="tile-btn tile-printbtn" onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => printNode(e.currentTarget.closest(".tile").querySelector(".tile-body"), { title })}
+            title={t("Imprimer ou enregistrer en PDF")}>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3.5 5V1.5h7V5M3.5 10.5h-2v-5h11v5h-2M3.5 8.5h7v4h-7z" />
+            </svg>
+          </button>
+        )}
         {!mini && (
           <button className="tile-btn tile-maxbtn" onPointerDown={(e) => e.stopPropagation()} onClick={() => setMaxi((v) => !v)}
             title={maxi ? t("Reprendre la taille initiale") : t("Agrandir sur tout le dashboard")} aria-pressed={maxi}>
@@ -128,7 +144,7 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
       </header>
       {sun > 0 && <div className="tile-sun" key={sun} aria-hidden="true" />}
       <RefreshPulse.Provider value={pulse}>
-      <div className="tile-body"><Suspense fallback={null}>
+      <div className="tile-body"><Boundary id={tile.id} resetKey={tile.type} onClose={onClose}><Suspense fallback={null}>
         {tile.type === "url" && <WebTile url={tile.url} onZoom={setZoom} onFocus={onFocus} />}
         {tile.type === "skill" && <SkillTile onProblem={problem} skill={tile.skill} refresh={tile.refresh} onRefresh={(refresh) => onChange({ refresh })} onOpenDetail={onOpenDetail} />}
         {tile.type === "detail" && <DetailTile skill={tile.skill} itemId={tile.itemId} />}
@@ -146,6 +162,9 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
         {tile.type === "secret" && <SecretTile secretId={tile.secretId} onClose={onClose} />}
         {tile.type === "note" && <NoteTile text={tile.text} onText={(text) => onChange({ text })} />}
         {tile.type === "calc" && <CalcTile />}
+        {tile.type === "sheet" && <SheetTile sheetId={tile.id} />}
+        {tile.type === "chat" && <ChatTile chat={tile.chat} onChat={(chat) => onChange({ chat })} />}
+        {tile.type === "report" && <ReportTile reportId={tile.id} onOpenDetail={onOpenDetail} />}
         {tile.type === "skillgen" && <SkillGenTile />}
         {tile.type === "mcpadd" && <McpAddTile />}
         {tile.type === "mail" && <MailTile account={tile.account} onAccount={(account) => onChange({ account })} />}
@@ -159,7 +178,7 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
         {tile.type === "clock" && <ClockTile clock={tile.clock} onClock={(clock, opts) => onChange({ clock, ...(opts?.resize ? { w: 220, h: 240 } : {}), ...(clock.city.name !== tile.clock?.city?.name ? { title: clock.city.name } : {}) })}
           onEditing={(v) => { setLaunchEdit(v); if (v) onChange({ w: Math.max(ref.current.w, 280), h: Math.max(ref.current.h, 400) }); }} />}
         {tile.type === "tool" && <DetailView data={tile.data} />}
-      </Suspense></div>
+      </Suspense></Boundary></div>
       </RefreshPulse.Provider>
       {!maxi && <div className="tile-resize" onPointerDown={startResize} title={t("Redimensionner")} />}
     </section>

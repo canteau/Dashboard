@@ -58,13 +58,13 @@ html[data-theme="lightning"] .mail-row:hover { background: rgba(255, 255, 255, .
 html[data-theme="lightning"] .mail-panes, html[data-theme="lightning"] :is(.mail-folders, .mail-list) { border-color: var(--lt-line); }
 
 /* ---- menu « + », nuancier, panneaux : bleu nuit façon barre latérale, surbrillance cyan ---- */
-html[data-theme="lightning"] :is(.add-panel, .pal-pop, .bgp, .llmp) {
+html[data-theme="lightning"] :is(.add-panel, .pal-pop, .spal, .unlock-box, .bgp, .llmp) {
   background: linear-gradient(170deg, var(--lt-navy-2), var(--lt-navy)); color: #eaf6ff; border: 1px solid rgba(94, 234, 212, .25); border-radius: 30px;
   backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 24px 60px rgba(0, 10, 30, .55); animation: none;
 }
 html[data-theme="lightning"] .pal-bar { background: rgba(255, 255, 255, .06); color: var(--lt-cyan); border-radius: 30px 30px 0 0; }
 html[data-theme="lightning"] :is(.add-panel h3, .pal-label) { color: var(--lt-cyan); opacity: 1; }
-html[data-theme="lightning"] :is(.add-panel, .pal-pop, .bgp, .llmp) :is(.muted, small, p) { color: #a9c4dc; }
+html[data-theme="lightning"] :is(.add-panel, .pal-pop, .spal, .unlock-box, .bgp, .llmp) :is(.muted, small, p) { color: #a9c4dc; }
 html[data-theme="lightning"] :is(.add-item, .pal-reset, .row-name, .row-btn) { background: rgba(255, 255, 255, .07); color: #eaf6ff; border: 1px solid rgba(255, 255, 255, .10); }
 html[data-theme="lightning"] :is(.add-item, .row-name):hover { background: rgba(94, 234, 212, .18); border-color: rgba(94, 234, 212, .5); }
 html[data-theme="lightning"] .row-btn.plus:hover:not(:disabled) { background: rgba(94, 234, 212, .3); border-color: var(--lt-cyan); color: #fff; }
@@ -78,7 +78,7 @@ html[data-theme="lightning"] .llmp-choices label { background: rgba(255, 255, 25
 html[data-theme="lightning"] .llmp-choices label.on { background: rgba(94, 234, 212, .16); box-shadow: 0 0 0 2px var(--lt-cyan); }
 html[data-theme="lightning"] ::-webkit-scrollbar-thumb { background: rgba(14, 39, 72, .28); background-clip: padding-box; }
 html[data-theme="lightning"] ::-webkit-scrollbar-thumb:hover { background: rgba(14, 39, 72, .5); background-clip: padding-box; }
-html[data-eco="on"][data-theme="lightning"] :is(.bgp, .add-panel, .pal-pop, .llmp) { background: var(--lt-navy) !important; }
+html[data-eco="on"][data-theme="lightning"] :is(.bgp, .add-panel, .pal-pop, .spal, .unlock-box, .llmp) { background: var(--lt-navy) !important; }
 
 /* Palette des graphiques (DataChart) */
 html[data-theme="lightning"] { --dc-1: #00c2a8; --dc-2: #1e7bff; --dc-3: #e8591a; --dc-4: #0a2447; --dc-5: #5eead4; --dc-6: #12a67f; --dc-7: #7aa7ff; --dc-8: #e5484d; --dc-gap: var(--lt-card-1); }
@@ -89,3 +89,5 @@ html[data-theme="lightning"] { --sb-bg: linear-gradient(180deg, #0a2447, #0c3560
 /* ---- menu « + » en mode fusion : bleu nuit, contour cyan légèrement lumineux ---- */
 html[data-theme="lightning"] { --sbf-fill: #0b2d55; }
 html[data-theme="lightning"] .sbf { --sbf-lc: rgba(94, 234, 212, .55); --sbf-gc: rgba(94, 234, 212, .35); --sbf-gr: 6px; }
+
+html[data-theme="lightning"] :is(.spal, .unlock-box) { --tile-fg: #eaf6ff; }

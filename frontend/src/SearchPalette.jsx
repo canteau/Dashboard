@@ -5,7 +5,7 @@ import { useT } from "./i18n.jsx";
 // Recherche globale (Ctrl+K / Cmd+K) : tuiles ouvertes, nouvelles tuiles, MCP, pages web, Skills et secrets du coffre
 // (nom / URL / identifiant seulement, jamais de mot de passe). Entrée exécute le résultat, ↑ ↓ naviguent, Échap ferme.
 const NEW_TILES = [
-  ["note", "Note"], ["calc", "Calculatrice"], ["weather", "Météo"], ["clock", "Horloge"], ["launcher", "Lanceur"], ["mail", "Client mail"],
+  ["note", "Note"], ["calc", "Calculatrice"], ["sheet", "Tableur"], ["chat", "Chat LLM"], ["report", "Rapport"], ["weather", "Météo"], ["clock", "Horloge"], ["launcher", "Lanceur"], ["mail", "Client mail"],
   ["calendar", "Agenda Outlook"], ["terminal", "Terminal"], ["system", "Système"], ["health", "Santé"], ["knowledge", "Bases de connaissances"], ["vault", "Coffre de secrets"],
   ["skillGen", "Générateur de skill"], ["mcpAdd", "Ajouter un MCP"],
 ];

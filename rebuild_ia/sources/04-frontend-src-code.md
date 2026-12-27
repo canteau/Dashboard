@@ -120,13 +120,14 @@ export default function AlertButton({ tileId, kind, alert, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/App.jsx sha256=b0de259c4fac713d44d80acf5b717a2289e4bb1af1a26229c2ef02f64b42ee76 -->
+<!-- FILE: frontend/src/App.jsx sha256=557ba8c8eb883963659791ded80619855811024b21ca947019174fdd7543500c -->
 ```jsx
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Tile from "./Tile.jsx";
 import { initSleep, sleepEnabled, setSleepEnabled } from "./sleep.js";
 import { themeColors, colorize } from "./colors.js";
 import Sidebar from "./Sidebar.jsx";
+import DebugPanel from "./DebugPanel.jsx";
 import WaveBackground from "./WaveBackground.jsx";
 const LlmPanel = lazy(() => import("./LlmPanel.jsx"));
 const DemoTour = lazy(() => import("./DemoTour.jsx")); // didacticiel de démarrage
@@ -488,6 +489,9 @@ export default function App() {
   const openWeather = () => openTile(`wx-${Date.now().toString(36)}`, { type: "weather", title: "Météo", weather: null, w: 280, h: 380 });
   const openClock = () => openTile(`clk-${Date.now().toString(36)}`, { type: "clock", title: "Horloge", clock: null, w: 280, h: 400 });
   const openCalc = () => openTile(`calc-${Date.now().toString(36)}`, { type: "calc", title: "Calculatrice", w: 280, h: 400 });
+  const openReport = () => openTile(`report-${Date.now().toString(36)}`, { type: "report", title: "Rapport", w: 1000, h: 680 });
+  const openChat = () => openTile(`chat-${Date.now().toString(36)}`, { type: "chat", title: "Chat LLM", w: 460, h: 560 });
+  const openSheet = () => openTile(`sheet-${Date.now().toString(36)}`, { type: "sheet", title: "Tableur", w: 820, h: 560 });
   const openMail = () => openTile(`mail-${Date.now().toString(36)}`, { type: "mail", title: "Client mail", w: 760, h: 520 });
   const openMcpAdd = () => openTile("mcpadd", { type: "mcpadd", title: "Ajouter un MCP", w: 560, h: 680 });
   const openSkillGen = () => openTile("skillgen", { type: "skillgen", title: "Générateur de skill", w: 560, h: 640 });
@@ -511,7 +515,7 @@ export default function App() {
   }, []);
 
   const actions = { system: openSystem, llmActivity: openLlmActivity, health: openHealth, knowledge: openKnowledge, calendar: openCalendar, mail: openMail, terminal: openTerminal, weather: openWeather, clock: openClock, launcher: openLauncher,
-          note: openNote, calc: openCalc, vault: openVault, skillGen: openSkillGen, mcpAdd: openMcpAdd, mcp: openMcp, newMcpTile: (n) => openMcp(n, true), addMcp, removeMcp, addUrl, removeUrl, openUrl,
+          note: openNote, calc: openCalc, sheet: openSheet, chat: openChat, report: openReport, vault: openVault, skillGen: openSkillGen, mcpAdd: openMcpAdd, mcp: openMcp, newMcpTile: (n) => openMcp(n, true), addMcp, removeMcp, addUrl, removeUrl, openUrl,
           addSkill, removeSkill, info: () => setInfoPanel(true), saveSpace, switchSpace, deleteSpace };
 
   if (!tiles || !registry) return null;
@@ -541,6 +545,7 @@ export default function App() {
           onClose={(never) => { setDemo(false); try { localStorage.setItem("dashboard-demo", never ? "off" : "on"); } catch { /* sans stockage */ } window.dispatchEvent(new Event("demo-changed")); }} />}
         {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
       </Suspense>
+      <DebugPanel />
       {bgPanel && <BackgroundPanel theme={theme} bg={bg} onChange={(p) => setBg((b) => ({ ...b, ...p }))} onClose={() => setBgPanel(false)} />}
       <Sidebar fusion={fusion} display={{ theme, setTheme, waves, setWaves, eco, setEco, fusion, setFusion, transp, setTransp }} registry={registry} openIds={new Set(tiles.map((t) => t.id))} openTypes={new Set(tiles.map((t) => t.type))}
         openMcps={new Set(tiles.filter((t) => t.type === "mcp").map((t) => t.mcp))} workspaces={ws} screens={screens} screenActions={{ switchScreen, addScreen, removeScreen, max: MAX_SCREENS }}
@@ -627,6 +632,53 @@ export default function BackgroundPanel({ theme, bg, onChange, onClose }) {
       <button className="pal-reset" onClick={() => onChange(DEFAULT_BG)}>{t("Réinitialiser")}</button>
     </div>
   );
+}
+
+```
+
+<!-- FILE: frontend/src/Boundary.jsx sha256=5da794e848297c9a243124e9b2e894ee601cca5a7f5d73345ecd64d38524bcdb -->
+```jsx
+import { Component } from "react";
+import { push } from "./debug.js";
+import { useI18n } from "./i18n.jsx";
+
+// Filet de sécurité : une erreur de rendu dans une tuile n'emporte jamais le Dashboard.
+// Le message est consigné (mode débogage) ; l'utilisateur peut réessayer ou fermer la tuile.
+function Fallback({ error, onRetry, onClose, app }) {
+  const { t } = useI18n();
+  return (
+    <div className="boundary" role="alert">
+      <strong>{app ? t("Le Dashboard a rencontré une erreur") : t("Cette tuile a rencontré une erreur")}</strong>
+      <p className="muted">{String(error?.message || error).slice(0, 300)}</p>
+      <div className="boundary-actions">
+        <button type="button" className="primary" onClick={onRetry}>{app ? t("Recharger") : t("Réessayer")}</button>
+        {onClose && <button type="button" onClick={onClose}>{t("Fermer la tuile")}</button>}
+      </div>
+    </div>
+  );
+}
+
+export default class Boundary extends Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error, info) {
+    push("error", { source: this.props.app ? "app" : `tile:${this.props.id || ""}`, msg: `${error?.name}: ${error?.message}`, stack: String(error?.stack || "").slice(0, 1500), component: String(info?.componentStack || "").slice(0, 800) });
+    console.error("[boundary]", error);
+  }
+  componentDidUpdate(prev) { if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null }); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return <Fallback error={this.state.error} app={this.props.app} onClose={this.props.onClose}
+      onRetry={() => (this.props.app ? location.reload() : this.setState({ error: null }))} />;
+  }
+}
+
+// Élément secondaire (graphique importé…) : en cas d'erreur, un simple repli discret, le reste de la tuile continue.
+export class Soft extends Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error) { push("error", { source: `soft:${this.props.label || ""}`, msg: `${error?.name}: ${error?.message}`, stack: String(error?.stack || "").slice(0, 800) }); }
+  render() { return this.state.error ? <div className="soft-err" title={String(this.state.error?.message || "")}>⚠ {this.props.label || ""}</div> : this.props.children; }
 }
 
 ```
@@ -923,6 +975,77 @@ function WeekGrid({ days, now, isToday, live, open, setTip, locale }) {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+```
+
+<!-- FILE: frontend/src/ChatTile.jsx sha256=3c2aa8db461b92f3ca80c14bada995c9d5c7fa4bf08f61a14ddf799b235b6b03 -->
+```jsx
+import { useEffect, useRef, useState } from "react";
+import { chatApi } from "./api.js";
+import { useI18n } from "./i18n.jsx";
+
+const KEEP = 40; // messages conservés dans la tuile (layout.json)
+
+// Tuile Chat : discussion avec le LLM actif. Un MCP (lecture seule) peut être choisi pour répondre à partir de ses données.
+// Aucune logique métier ici : tout passe par POST /api/chat (Gateway).
+export default function ChatTile({ chat, onChat }) {
+  const { t } = useI18n();
+  const messages = chat?.messages || [];
+  const mcp = chat?.mcp || "";
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [mcps, setMcps] = useState([]);
+  const end = useRef(null);
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  useEffect(() => { chatApi.mcps().then((l) => setMcps(Array.isArray(l) ? l : [])); }, []);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages.length, busy]);
+
+  const send = async () => {
+    const q = text.trim();
+    if (!q || busy) return;
+    const next = [...messages, { role: "user", content: q }].slice(-KEEP);
+    onChat({ ...chat, messages: next });
+    setText(""); setErr(""); setBusy(true);
+    try {
+      const r = await chatApi.send(next, mcp);
+      if (live.current) onChat({ ...chat, messages: [...next, { role: "assistant", content: r.answer || t("(réponse vide)"), mcp: r.mcp || undefined }].slice(-KEEP) });
+    } catch (e) { if (live.current) setErr(e.message || String(e)); }
+    finally { if (live.current) setBusy(false); }
+  };
+
+  return (
+    <div className="chat">
+      <div className="chat-bar">
+        <label>{t("Source")}
+          <select value={mcp} onChange={(e) => onChat({ ...chat, messages, mcp: e.target.value })}>
+            <option value="">{t("LLM seul")}</option>
+            {mcps.map((m) => <option key={m} value={m}>{t("MCP (lecture seule) :")} {m}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={!messages.length || busy} onClick={() => { setErr(""); onChat({ ...chat, messages: [] }); }}>{t("Nouvelle conversation")}</button>
+      </div>
+      <div className="chat-log">
+        {!messages.length && <p className="muted">{t("Pose une question. Avec un MCP choisi, la réponse vient de ses données (lecture seule).")}</p>}
+        {messages.map((m, i) => (
+          <div key={i} className={`chat-msg ${m.role}`}>
+            <span className="chat-who">{m.role === "user" ? t("Moi") : `${t("LLM")}${m.mcp ? ` · ${m.mcp}` : ""}`}</span>
+            <div className="chat-txt">{m.content}</div>
+          </div>
+        ))}
+        {busy && <div className="chat-msg" aria-label={t("Le modèle réfléchit…")} title={t("Le modèle réfléchit…")}><span className="chat-dots"><i /><i /><i /></span></div>}
+        {err && <p className="err">{err}</p>}
+        <div ref={end} />
+      </div>
+      <form className="chat-in" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <textarea value={text} rows={2} placeholder={t("Votre message (Entrée = envoyer, Maj+Entrée = ligne)")} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
+        <button type="submit" className="primary" disabled={busy || !text.trim()}>{t("Envoyer")}</button>
+      </form>
     </div>
   );
 }
@@ -1341,6 +1464,52 @@ export default function DataChart({ data: source, config, onConfig }) {
         </div>
       </details>
     </section>
+  );
+}
+
+```
+
+<!-- FILE: frontend/src/DebugPanel.jsx sha256=79af5c5e75c0fa297239803f2631b33e30a2fbbbe77e0cfe997ef61b4a64f35c -->
+```jsx
+import { useState } from "react";
+import { useI18n } from "./i18n.jsx";
+import { useDebug, dismissReport, reportText } from "./debug.js";
+
+// Fenêtre affichée à la désactivation du mode débogage : enregistrer le rapport complet (JSON, secrets masqués) ou l'ignorer.
+export default function DebugPanel() {
+  const { t } = useI18n();
+  const { report } = useDebug();
+  const [msg, setMsg] = useState("");
+  if (!report) return null;
+  const text = reportText(report);
+  const save = async () => {
+    try {
+      if (window.dashboard?.debug?.save) {
+        const file = await window.dashboard.debug.save(text);
+        if (!file) return;
+        setMsg(t("Rapport enregistré : {file}", { file }));
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+        a.download = `dashboard-debug-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click(); URL.revokeObjectURL(a.href);
+      }
+    } catch (e) { setMsg(String(e.message || e)); }
+  };
+  const { counts } = report;
+  return (
+    <div className="unlock-gate" role="dialog" aria-modal="true">
+      <div className="unlock-box">
+        <button type="button" className="win-x" onClick={dismissReport} title={t("Fermer")} aria-label={t("Fermer")}>×</button>
+        <strong>🐞 {t("Mode débogage terminé")}</strong>
+        <p className="muted">{t("{n} événements, dont {e} erreur(s) et {r} appel(s) réseau, sur {s} s. Enregistre le rapport pour le joindre à un signalement : les mots de passe, jetons et corps de requêtes en sont exclus.", { n: counts.events, e: counts.errors, r: counts.net, s: report.durationS })}</p>
+        {msg && <p className="muted">{msg}</p>}
+        <div className="unlock-actions">
+          <button type="button" className="primary" onClick={save}>{t("Enregistrer le rapport…")}</button>
+          <button type="button" onClick={dismissReport}>{t("Ignorer")}</button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -3155,7 +3324,298 @@ export default function PalettePicker({ color, bg, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/SearchPalette.jsx sha256=b605cc3e6736328b70e63e17d8f0a7909bcc379534927d4ff64f275132f69cb8 -->
+<!-- FILE: frontend/src/ReportTile.jsx sha256=1636bb4e894e7605de83c3a4908bcdbfc667891fbef5a96e44744bda6d32145e -->
+```jsx
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { API, securePost } from "./api.js";
+import { useI18n } from "./i18n.jsx";
+import { printNode } from "./printHtml.js";
+import { RENDERERS } from "./report/blocks.jsx";
+import { AGGS, BLOCK_TYPES, FORMATS, SOURCE_KINDS, SPANS, demoReport, fieldsOf, listPaths, loadSource, rowsOf, uid } from "./report/model.js";
+
+// Tuile Rapport : un tableau de bord de données à blocs (KPI, courbes + colonnes, classements, répartitions, tableaux, entonnoir)
+// alimenté par une API HTTP (JSON/CSV), un outil MCP en lecture seule, une feuille du Tableur ou un JSON/CSV collé.
+// La définition est enregistrée par la Gateway (data/reports/<id>.json) ; les jetons d'API vont dans le coffre (rpt:<id>:<en-tête>).
+
+const EMPTY = () => ({ version: 1, title: "", subtitle: "", style: "themed", refresh: 0, accent: ["#c0143c", "#0d9488", "#b45309", "#15803d"], sources: [], blocks: [] });
+const DEFAULT_CFG = {
+  kpi: { rows: "", value: "", agg: "last", delta: "none", fmt: "auto" },
+  combo: { rows: "", x: "", series: [{ path: "", kind: "line", axis: 0 }] },
+  rank: { rows: "", label: "", value: "", grade: "", max: "", hot: "", fmt: "auto" },
+  mix: { rows: "", label: "", value: "", detail: "", mode: "stack" },
+  table: { rows: "", cols: [{ path: "" }], limit: 20 },
+  funnel: { rows: "", label: "", value: "", fmt: "compact" },
+};
+const TYPE_LABEL = { kpi: "Indicateur (KPI)", combo: "Courbes / colonnes", rank: "Classement", mix: "Répartition", table: "Tableau", funnel: "Entonnoir" };
+const LBL = {
+  fmt: { auto: "Auto", int: "Entier", dec1: "1 décimale", dec2: "2 décimales", compact: "Compact (1,5 M)", percent: "Pourcentage" },
+  agg: { last: "Dernière valeur", first: "Première valeur", sum: "Somme", avg: "Moyenne", min: "Minimum", max: "Maximum", count: "Nombre de lignes" },
+  delta: { none: "Aucune", field: "Vs un champ", prev: "Vs ligne précédente" },
+  mode: { stack: "Barre empilée", donut: "Anneau" },
+  src: { http: "API HTTP (JSON / CSV)", mcp: "Outil MCP", sheet: "Feuille du Tableur", paste: "JSON / CSV collé" },
+};
+const SPAN_LABEL = { 3: "¼", 4: "⅓", 6: "½", 8: "⅔", 12: "1/1" };
+
+function Field({ label, children, wide }) { return <label className={`rp-f${wide ? " wide" : ""}`}><span>{label}</span>{children}</label>; }
+
+export default function ReportTile({ reportId, onOpenDetail }) {
+  const { t, locale } = useI18n();
+  const [rep, setRep] = useState(null);
+  const [loadErr, setLoadErr] = useState(false);
+  const [data, setData] = useState({}); // id source -> {data} | {error} | {loading}
+  const [edit, setEdit] = useState(false);
+  const [tab, setTab] = useState("blocks");
+  const [sel, setSel] = useState(null);
+  const [saved, setSaved] = useState("");
+  const [secrets, setSecrets] = useState([]);
+  const dirty = useRef(false), repRef = useRef(null), pageRef = useRef(null);
+  repRef.current = rep;
+
+  useEffect(() => {
+    let off = false, tries = 0;
+    const load = () => fetch(`${API}/api/reports/${encodeURIComponent(reportId)}`).then((r) => r.json()).then((j) => { if (!off) setRep(j && Array.isArray(j.blocks) ? j : EMPTY()); })
+      .catch(() => { if (off) return; if (++tries < 30) setTimeout(load, 2000); else setLoadErr(true); });
+    load();
+    return () => { off = true; };
+  }, [reportId]);
+
+  const flush = useCallback((keep) => {
+    if (!dirty.current || !repRef.current) return Promise.resolve();
+    return fetch(`${API}/api/reports/${encodeURIComponent(reportId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(repRef.current), keepalive: !!keep })
+      .then((r) => { if (!r.ok) throw new Error(); dirty.current = false; setSaved("ok"); }).catch(() => { setSaved("err"); setTimeout(() => flush(), 2000); });
+  }, [reportId]);
+  useEffect(() => { if (!rep || !dirty.current) return; setSaved("…"); const id = setTimeout(() => flush(), 700); return () => clearTimeout(id); }, [rep, flush]);
+  useEffect(() => { const f = () => flush(true); window.addEventListener("beforeunload", f); return () => { window.removeEventListener("beforeunload", f); f(); }; }, [flush]);
+
+  const update = (fn) => setRep((r) => { dirty.current = true; return fn(r); });
+  const patchBlock = (id, p) => update((r) => ({ ...r, blocks: r.blocks.map((b) => (b.id === id ? { ...b, ...p } : b)) }));
+  const patchCfg = (id, p) => update((r) => ({ ...r, blocks: r.blocks.map((b) => (b.id === id ? { ...b, cfg: { ...b.cfg, ...p } } : b)) }));
+  const patchSource = (id, p) => update((r) => ({ ...r, sources: r.sources.map((s) => (s.id === id ? { ...s, ...p } : s)) }));
+
+  const refresh = useCallback((only) => {
+    const r = repRef.current; if (!r) return;
+    for (const s of r.sources) {
+      if (only && s.id !== only) continue;
+      setData((d) => ({ ...d, [s.id]: { ...d[s.id], loading: true } }));
+      loadSource(s, reportId).then((x) => setData((d) => ({ ...d, [s.id]: { data: x, at: Date.now() } })))
+        .catch((e) => setData((d) => ({ ...d, [s.id]: { error: e.status === 423 ? t("Coffre verrouillé : déverrouillez-le pour lire les jetons de ce rapport.") : e.message || String(e), data: d[s.id]?.data } })));
+    }
+  }, [reportId, t]);
+  const srcKey = rep ? JSON.stringify(rep.sources.map((s) => [s.id, s.kind, s.url, s.method, s.headers, s.secret_headers, s.body, s.tool, s.args, s.sheetId, s.sheetName, s.text])) : "";
+  useEffect(() => { if (rep) refresh(); }, [srcKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!rep?.refresh) return undefined;
+    const id = setInterval(() => refresh(), rep.refresh * 60000);
+    return () => clearInterval(id);
+  }, [rep?.refresh, refresh]);
+  useEffect(() => { if (rep && edit) securePost("/api/reports/secrets", { id: reportId }).then((r) => setSecrets(r.names || [])).catch(() => {}); }, [rep, edit, reportId]);
+
+  const style = useMemo(() => (rep ? Object.fromEntries(rep.accent.map((c, i) => [`--rp-${i + 1}`, c])) : {}), [rep]);
+  if (loadErr) return <div className="rp-empty">{t("Impossible de lire le rapport (Gateway indisponible).")}</div>;
+  if (!rep) return <div className="rp-empty">{t("Chargement…")}</div>;
+
+  const blockRows = (b) => rowsOf(data[b.src]?.data, b.cfg.rows);
+  const selected = rep.blocks.find((b) => b.id === sel);
+  const move = (id, d) => update((r) => { const i = r.blocks.findIndex((b) => b.id === id), j = i + d; if (j < 0 || j >= r.blocks.length) return r; const bs = r.blocks.slice(); [bs[i], bs[j]] = [bs[j], bs[i]]; return { ...r, blocks: bs }; });
+  const remove = (id) => { update((r) => ({ ...r, blocks: r.blocks.filter((b) => b.id !== id) })); if (sel === id) setSel(null); };
+  const addBlock = (type) => {
+    const b = { id: uid(), type, span: type === "kpi" ? 3 : type === "combo" ? 12 : 6, title: t(TYPE_LABEL[type]), sub: "", src: rep.sources[0]?.id || "", cfg: structuredClone(DEFAULT_CFG[type]) };
+    update((r) => ({ ...r, blocks: [...r.blocks, b] })); setSel(b.id); setTab("blocks");
+  };
+  const addSource = (kind) => {
+    const s = { id: uid(), name: `${t("Source")} ${rep.sources.length + 1}`, kind, ...(kind === "http" ? { url: "", method: "GET", headers: {}, secret_headers: [] } : kind === "mcp" ? { tool: "", args: {} } : kind === "sheet" ? { sheetId: "", sheetName: "" } : { text: "" }) };
+    update((r) => ({ ...r, sources: [...r.sources, s] }));
+  };
+  const loadDemo = () => { update(() => demoReport(locale)); setEdit(false); };
+  const openBlock = (b) => {
+    const rows = blockRows(b);
+    onOpenDetail?.({
+      key: `rpt:${reportId}:${b.id}`, type: "tool", title: b.title || t(TYPE_LABEL[b.type]),
+      data: { source: rep.sources.find((s) => s.id === b.src)?.name || "—", [t("lignes")]: String(rows.length), ...Object.fromEntries(rows.slice(0, 30).map((r, i) => [`#${i + 1}`, Object.entries(r).slice(0, 12).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · ")])) },
+    });
+  };
+  const doPrint = () => {
+    if (!pageRef.current) return;
+    printNode(pageRef.current, { title: rep.title || t("Rapport"), landscape: rep.blocks.some((b) => b.span >= 8), extraCss: ".rp { color: #1b2333 !important; background: #fff !important; } .rp-x { display: none !important; }" });
+  };
+  const setSecret = (name, value) => securePost("/api/reports/secret", { id: reportId, name, value }).then(() => securePost("/api/reports/secrets", { id: reportId })).then((r) => { setSecrets(r.names || []); refresh(); }).catch((e) => alert(e.status === 423 ? t("Déverrouillez le coffre d'abord.") : e.message));
+
+  const listId = (b) => `rp-f-${b.id}`;
+
+  const blockEditor = (b) => {
+    const c = b.cfg, set = (p) => patchCfg(b.id, p);
+    const F = (label, key, props = {}) => <Field label={label}><input list={listId(b)} value={c[key] ?? ""} onChange={(e) => set({ [key]: e.target.value })} {...props} /></Field>;
+    const Sel = (label, key, opts, fmtLabel = (x) => x) => <Field label={label}><select value={c[key] ?? ""} onChange={(e) => set({ [key]: e.target.value })}>{opts.map((o) => <option key={o} value={o}>{fmtLabel(o)}</option>)}</select></Field>;
+    const Fmt = () => <>{Sel(t("Format"), "fmt", FORMATS, (x) => t(LBL.fmt[x]))}{F(t("Préfixe"), "prefix", { placeholder: "$" })}{F(t("Suffixe"), "suffix", { placeholder: "%" })}</>;
+    const ser = (i, p) => set({ series: c.series.map((x, k) => (k === i ? { ...x, ...p } : x)) });
+    const col = (i, p) => set({ cols: c.cols.map((x, k) => (k === i ? { ...x, ...p } : x)) });
+    return (<div className="rp-ed" key={b.id}>
+      <datalist id={listId(b)}>{fieldsOf(blockRows(b)).map((f) => <option key={f} value={f} />)}</datalist>
+      <datalist id={`${listId(b)}-l`}>{listPaths(data[b.src]?.data).map((f) => <option key={f} value={f} />)}</datalist>
+      <Field label={t("Titre")} wide><input value={b.title || ""} onChange={(e) => patchBlock(b.id, { title: e.target.value })} /></Field>
+      <Field label={t("Sous-titre")} wide><input value={b.sub || ""} onChange={(e) => patchBlock(b.id, { sub: e.target.value })} /></Field>
+      <Field label={t("Source")}><select value={b.src} onChange={(e) => patchBlock(b.id, { src: e.target.value })}><option value="" />{rep.sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+      <Field label={t("Largeur")}><select value={b.span} onChange={(e) => patchBlock(b.id, { span: +e.target.value })}>{SPANS.map((s) => <option key={s} value={s}>{SPAN_LABEL[s]}</option>)}</select></Field>
+      <Field label={t("Liste de lignes (chemin, vide = auto)")} wide><input list={`${listId(b)}-l`} value={c.rows ?? ""} onChange={(e) => set({ rows: e.target.value })} placeholder="data.items" /></Field>
+      {b.type === "kpi" && <>
+        {F(t("Champ valeur"), "value")}{Sel(t("Calcul"), "agg", AGGS, (x) => t(LBL.agg[x]))}
+        <Field label={t("Ligne n° (vide = toutes)")}><input type="number" min="0" value={c.row ?? ""} onChange={(e) => set({ row: e.target.value })} /></Field>
+        {Sel(t("Variation"), "delta", ["none", "field", "prev"], (x) => t(LBL.delta[x]))}{c.delta === "field" && F(t("Champ de comparaison"), "deltaPath")}
+        <label className="rp-chk"><input type="checkbox" checked={!!c.invert} onChange={(e) => set({ invert: e.target.checked })} />{t("Une baisse est positive")}</label>
+        <Fmt />
+      </>}
+      {b.type === "combo" && <>
+        {F(t("Champ axe X"), "x")}
+        {(c.series || []).map((s, i) => (<div key={i} className="rp-sub-ed">
+          <Field label={`${t("Série")} ${i + 1}`}><input list={listId(b)} value={s.path || ""} onChange={(e) => ser(i, { path: e.target.value })} /></Field>
+          <Field label={t("Libellé")}><input value={s.label || ""} onChange={(e) => ser(i, { label: e.target.value })} /></Field>
+          <Field label={t("Tracé")}><select value={s.kind} onChange={(e) => ser(i, { kind: e.target.value })}><option value="line">{t("Courbe")}</option><option value="area">{t("Aire")}</option><option value="bar">{t("Colonnes")}</option></select></Field>
+          <Field label={t("Axe")}><select value={s.axis || 0} onChange={(e) => ser(i, { axis: +e.target.value })}><option value={0}>{t("Gauche")}</option><option value={1}>{t("Droite")}</option></select></Field>
+          <Field label={t("Préfixe")}><input value={s.prefix || ""} onChange={(e) => ser(i, { prefix: e.target.value })} /></Field>
+          <button className="rp-mini" title={t("Retirer")} onClick={() => set({ series: c.series.filter((_, k) => k !== i) })}>×</button>
+        </div>))}
+        <button className="rp-btn" onClick={() => set({ series: [...(c.series || []), { path: "", kind: "line", axis: 0 }] })}>＋ {t("Série")}</button>
+      </>}
+      {b.type === "rank" && <>{F(t("Champ libellé"), "label")}{F(t("Champ valeur"), "value")}{F(t("Champ note (optionnel)"), "grade")}{F(t("Maximum (vide = auto)"), "max")}{F(t("Mettre en évidence à partir de"), "hot")}<Fmt /></>}
+      {b.type === "mix" && <>{F(t("Champ libellé"), "label")}{F(t("Champ valeur"), "value")}{F(t("Champ détail (optionnel)"), "detail")}{F(t("Préfixe du détail"), "detailPrefix")}{Sel(t("Forme"), "mode", ["stack", "donut"], (x) => t(LBL.mode[x]))}</>}
+      {b.type === "funnel" && <>{F(t("Champ libellé"), "label")}{F(t("Champ valeur"), "value")}<Fmt /></>}
+      {b.type === "table" && <>
+        <Field label={t("Lignes max")}><input type="number" min="1" value={c.limit ?? 20} onChange={(e) => set({ limit: e.target.value })} /></Field>
+        {(c.cols || []).map((cl, i) => (<div key={i} className="rp-sub-ed">
+          <Field label={`${t("Colonne")} ${i + 1}`}><input list={listId(b)} value={cl.path || ""} onChange={(e) => col(i, { path: e.target.value })} /></Field>
+          <Field label={t("Titre")}><input value={cl.label || ""} onChange={(e) => col(i, { label: e.target.value })} /></Field>
+          <Field label={t("Format")}><select value={cl.fmt || ""} onChange={(e) => col(i, { fmt: e.target.value })}><option value="">{t("texte / auto")}</option>{FORMATS.map((f) => <option key={f} value={f}>{t(LBL.fmt[f])}</option>)}</select></Field>
+          <Field label={t("Suffixe")}><input value={cl.suffix || ""} onChange={(e) => col(i, { suffix: e.target.value })} /></Field>
+          <label className="rp-chk"><input type="checkbox" checked={!!cl.trend} onChange={(e) => col(i, { trend: e.target.checked })} />{t("Tendance (vert / rouge)")}</label>
+          <button className="rp-mini" title={t("Retirer")} onClick={() => set({ cols: c.cols.filter((_, k) => k !== i) })}>×</button>
+        </div>))}
+        <button className="rp-btn" onClick={() => set({ cols: [...(c.cols || []), { path: "" }] })}>＋ {t("Colonne")}</button>
+      </>}
+    </div>);
+  };
+
+  const sourceEditor = (s) => {
+    const st = data[s.id], p = (o) => patchSource(s.id, o);
+    return (<div className="rp-src" key={s.id}>
+      <div className="rp-src-h">
+        <input className="rp-src-n" value={s.name} onChange={(e) => p({ name: e.target.value })} />
+        <select value={s.kind} onChange={(e) => p({ kind: e.target.value })}>{SOURCE_KINDS.map((k) => <option key={k} value={k}>{t(LBL.src[k])}</option>)}</select>
+        <button className="rp-mini" title={t("Retirer cette source")} onClick={() => update((r) => ({ ...r, sources: r.sources.filter((x) => x.id !== s.id), blocks: r.blocks.map((b) => (b.src === s.id ? { ...b, src: "" } : b)) }))}>×</button>
+      </div>
+      {s.kind === "http" && <div className="rp-ed">
+        <Field label={t("Adresse (http / https)")} wide><input value={s.url || ""} onChange={(e) => p({ url: e.target.value })} placeholder="https://api.example.com/v1/stats" /></Field>
+        <Field label={t("Méthode")}><select value={s.method || "GET"} onChange={(e) => p({ method: e.target.value })}><option>GET</option><option>POST</option></select></Field>
+        {s.method === "POST" && <Field label={t("Corps de la requête")} wide><textarea rows="2" value={s.body || ""} onChange={(e) => p({ body: e.target.value })} /></Field>}
+        {Object.entries(s.headers || {}).map(([k, v]) => (<div key={k} className="rp-sub-ed">
+          <Field label={t("En-tête")}><input value={k} readOnly /></Field>
+          <Field label={t("Valeur")}><input value={v} onChange={(e) => p({ headers: { ...s.headers, [k]: e.target.value } })} /></Field>
+          <button className="rp-mini" onClick={() => { const h = { ...s.headers }; delete h[k]; p({ headers: h }); }}>×</button>
+        </div>))}
+        {(s.secret_headers || []).map((k) => (<div key={k} className="rp-sub-ed">
+          <Field label={`${t("En-tête secret")} 🔒`}><input value={k} readOnly /></Field>
+          <Field label={secrets.includes(k) ? t("Enregistré dans le coffre — saisir pour remplacer") : t("Valeur (stockée dans le coffre)")}>
+            <input type="password" placeholder={secrets.includes(k) ? "••••••••" : ""} onKeyDown={(e) => { if (e.key === "Enter" && e.target.value) { setSecret(k, e.target.value); e.target.value = ""; } }}
+              onBlur={(e) => { if (e.target.value) { setSecret(k, e.target.value); e.target.value = ""; } }} /></Field>
+          <button className="rp-mini" onClick={() => { setSecret(k, ""); p({ secret_headers: s.secret_headers.filter((x) => x !== k) }); }}>×</button>
+        </div>))}
+        <AddHeader t={t} onAdd={(name, secret) => (secret ? p({ secret_headers: [...new Set([...(s.secret_headers || []), name])] }) : p({ headers: { ...s.headers, [name]: "" } }))} />
+        <div className="rp-hint">{t("Les jetons et clés sont chiffrés dans le coffre, jamais dans le fichier du rapport.")}</div>
+      </div>}
+      {s.kind === "mcp" && <div className="rp-ed">
+        <Field label={t("Outil MCP (lecture seule)")} wide><input value={s.tool || ""} onChange={(e) => p({ tool: e.target.value })} placeholder="prometheus_query" /></Field>
+        <Field label={t("Arguments (JSON)")} wide><textarea rows="3" value={s.argsText ?? JSON.stringify(s.args || {}, null, 1)}
+          onChange={(e) => { let a = null; try { a = JSON.parse(e.target.value || "{}"); } catch { /* en cours de saisie */ } p({ argsText: e.target.value, ...(a && typeof a === "object" ? { args: a } : {}) }); }} /></Field>
+      </div>}
+      {s.kind === "sheet" && <div className="rp-ed">
+        <Field label={t("Identifiant de la tuile Tableur")} wide><input value={s.sheetId || ""} onChange={(e) => p({ sheetId: e.target.value })} placeholder="sheet-xxxx" /></Field>
+        <Field label={t("Nom de la feuille")} wide><input value={s.sheetName || ""} onChange={(e) => p({ sheetName: e.target.value })} /></Field>
+        <div className="rp-hint">{t("La 1re ligne de la feuille donne les noms de colonnes.")}</div>
+      </div>}
+      {s.kind === "paste" && <div className="rp-ed"><Field label={t("JSON ou CSV")} wide><textarea rows="6" value={s.text || ""} onChange={(e) => p({ text: e.target.value })} spellCheck="false" /></Field></div>}
+      <div className="rp-src-s">
+        <button className="rp-btn" onClick={() => refresh(s.id)}>⟳ {t("Tester / actualiser")}</button>
+        {st?.loading && <span className="rp-mut">{t("Chargement…")}</span>}
+        {st?.error && <span className="rp-err">{st.error}</span>}
+        {st?.data != null && !st.error && <span className="rp-ok">✓ {t("{n} ligne(s) détectée(s)", { n: rowsOf(st.data, "").length })}</span>}
+      </div>
+    </div>);
+  };
+
+  return (
+    <div className={`rp-root${edit ? " editing" : ""}`}>
+      <div className="rp-bar">
+        <button className={`rp-btn${edit ? " on" : ""}`} onClick={() => setEdit(!edit)}>{edit ? `✓ ${t("Terminer")}` : `✎ ${t("Configurer")}`}</button>
+        <button className="rp-btn" onClick={() => refresh()} title={t("Recharger toutes les sources")}>⟳ {t("Actualiser")}</button>
+        <button className="rp-btn" onClick={doPrint} title={t("Imprimer ou enregistrer en PDF")}>🖨 {t("Imprimer")}</button>
+        {edit && <>
+          <select className="rp-btn" value="" onChange={(e) => { if (e.target.value) addBlock(e.target.value); }}><option value="">＋ {t("Bloc")}</option>{BLOCK_TYPES.map((b) => <option key={b} value={b}>{t(TYPE_LABEL[b])}</option>)}</select>
+          <button className="rp-btn" onClick={loadDemo} title={t("Remplace le rapport par un exemple complet")}>{t("Exemple")}</button>
+        </>}
+        <span className="rp-grow" />
+        <span className="rp-mut">{saved === "…" ? t("enregistrement…") : saved === "err" ? t("échec d'enregistrement") : saved === "ok" ? "✓" : ""}</span>
+      </div>
+      <div className="rp-main">
+        <div className="rp-scroll">
+          <div ref={pageRef} className={`rp ${rep.style === "paper" ? "paper" : "themed"}`} style={style}>
+            {(rep.title || edit) && <header className="rp-head">
+              {edit ? <><input className="rp-title-in" value={rep.title} placeholder={t("Titre du rapport")} onChange={(e) => update((r) => ({ ...r, title: e.target.value }))} />
+                <input className="rp-sub-in" value={rep.subtitle} placeholder={t("Sous-titre")} onChange={(e) => update((r) => ({ ...r, subtitle: e.target.value }))} /></>
+                : <><h2>{rep.title}</h2>{rep.subtitle && <p>{rep.subtitle}</p>}</>}
+            </header>}
+            {!rep.blocks.length && <div className="rp-empty rp-welcome"><p>{t("Ce rapport est vide. Ajoutez des sources de données (API, MCP, feuille, JSON) puis des blocs.")}</p>
+              <button className="rp-btn" onClick={() => { setEdit(true); setTab("sources"); }}>{t("Configurer")}</button> <button className="rp-btn" onClick={loadDemo}>{t("Charger l'exemple")}</button></div>}
+            <div className="rp-grid">
+              {rep.blocks.map((b, i) => {
+                const R = RENDERERS[b.type], st = data[b.src];
+                return (<section key={b.id} className={`rp-card t-${b.type}${sel === b.id && edit ? " sel" : ""}`} style={{ gridColumn: `span ${b.span || 6}` }}
+                  onClick={() => (edit ? (setSel(b.id), setTab("blocks")) : openBlock(b))} title={edit ? t("Cliquer pour configurer") : t("Cliquer pour voir les données")}>
+                  {b.title && <h3 className="rp-ct">{b.title}</h3>}
+                  {b.type !== "kpi" && b.sub && <div className="rp-sub">{b.sub}</div>}
+                  {st?.error && !st.data ? <div className="rp-err">{st.error}</div>
+                    : !b.src ? <div className="rp-empty">{t("Choisissez une source.")}</div>
+                      : st?.data == null ? <div className="rp-empty">{t("Chargement…")}</div>
+                        : <R block={b} rows={blockRows(b)} loc={locale} t={t} />}
+                  {edit && <div className="rp-x" onClick={(e) => e.stopPropagation()}>
+                    <button disabled={!i} onClick={() => move(b.id, -1)} title={t("Monter")}>▲</button>
+                    <button disabled={i === rep.blocks.length - 1} onClick={() => move(b.id, 1)} title={t("Descendre")}>▼</button>
+                    <button onClick={() => remove(b.id)} title={t("Supprimer ce bloc")}>×</button>
+                  </div>}
+                </section>);
+              })}
+            </div>
+          </div>
+        </div>
+        {edit && <aside className="rp-side">
+          <div className="rp-tabs"><button className={tab === "blocks" ? "on" : ""} onClick={() => setTab("blocks")}>{t("Bloc")}</button><button className={tab === "sources" ? "on" : ""} onClick={() => setTab("sources")}>{t("Sources")} ({rep.sources.length})</button><button className={tab === "opts" ? "on" : ""} onClick={() => setTab("opts")}>{t("Options")}</button></div>
+          <div className="rp-side-b">
+            {tab === "blocks" && (selected ? blockEditor(selected) : <div className="rp-hint">{t("Cliquez sur un bloc du rapport pour le configurer, ou ajoutez-en un avec « ＋ Bloc ».")}</div>)}
+            {tab === "sources" && <>{rep.sources.map(sourceEditor)}<div className="rp-add">{SOURCE_KINDS.map((k) => <button key={k} className="rp-btn" onClick={() => addSource(k)}>＋ {t(LBL.src[k])}</button>)}</div></>}
+            {tab === "opts" && <div className="rp-ed">
+              <Field label={t("Style")}><select value={rep.style} onChange={(e) => update((r) => ({ ...r, style: e.target.value }))}><option value="themed">{t("Thème du Dashboard")}</option><option value="paper">{t("Papier clair")}</option></select></Field>
+              <Field label={t("Actualisation auto (minutes, 0 = manuelle)")}><input type="number" min="0" value={rep.refresh} onChange={(e) => update((r) => ({ ...r, refresh: Math.max(0, +e.target.value || 0) }))} /></Field>
+              <div className="rp-colors">{rep.accent.map((c, i) => <label key={i} title={`${t("Couleur")} ${i + 1}`}><input type="color" value={c} onChange={(e) => update((r) => ({ ...r, accent: r.accent.map((x, k) => (k === i ? e.target.value : x)) }))} /></label>)}</div>
+              <div className="rp-hint">{t("L'impression utilise toujours le fond clair.")}</div>
+            </div>}
+          </div>
+        </aside>}
+      </div>
+    </div>
+  );
+}
+
+function AddHeader({ t, onAdd }) {
+  const [name, setName] = useState(""), [secret, setSecret] = useState(true);
+  const ok = /^[A-Za-z0-9-]{1,64}$/.test(name);
+  return (<div className="rp-sub-ed">
+    <Field label={t("Nouvel en-tête")}><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Authorization" /></Field>
+    <label className="rp-chk"><input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />{t("secret")}</label>
+    <button className="rp-btn" disabled={!ok} onClick={() => { onAdd(name, secret); setName(""); }}>＋</button>
+  </div>);
+}
+
+```
+
+<!-- FILE: frontend/src/SearchPalette.jsx sha256=21b83f764fbd13b45306048ddab6a691653f0e1846f547e139f29133e23e63d9 -->
 ```jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSkills, vault } from "./api.js";
@@ -3164,7 +3624,7 @@ import { useT } from "./i18n.jsx";
 // Recherche globale (Ctrl+K / Cmd+K) : tuiles ouvertes, nouvelles tuiles, MCP, pages web, Skills et secrets du coffre
 // (nom / URL / identifiant seulement, jamais de mot de passe). Entrée exécute le résultat, ↑ ↓ naviguent, Échap ferme.
 const NEW_TILES = [
-  ["note", "Note"], ["calc", "Calculatrice"], ["weather", "Météo"], ["clock", "Horloge"], ["launcher", "Lanceur"], ["mail", "Client mail"],
+  ["note", "Note"], ["calc", "Calculatrice"], ["sheet", "Tableur"], ["chat", "Chat LLM"], ["report", "Rapport"], ["weather", "Météo"], ["clock", "Horloge"], ["launcher", "Lanceur"], ["mail", "Client mail"],
   ["calendar", "Agenda Outlook"], ["terminal", "Terminal"], ["system", "Système"], ["health", "Santé"], ["knowledge", "Bases de connaissances"], ["vault", "Coffre de secrets"],
   ["skillGen", "Générateur de skill"], ["mcpAdd", "Ajouter un MCP"],
 ];
@@ -3340,7 +3800,521 @@ export default function SecretTile({ secretId, onClose }) {
 
 ```
 
-<!-- FILE: frontend/src/Sidebar.jsx sha256=85f96ca23f20dbf78987b0e1e2f7782c7d7f9179f7da1b8bca707592485f1ec6 -->
+<!-- FILE: frontend/src/SheetTile.jsx sha256=c3e468a4d732c4e93b4e5a35d8b4528170059a9e987a5946994d1b86b81d42ba -->
+```jsx
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { API, excelApi } from "./api.js";
+import { useI18n } from "./i18n.jsx";
+import DataChart from "./DataChart.jsx";
+import XChart from "./XChart.jsx";
+import { Soft } from "./Boundary.jsx";
+import {
+  addr, colName, parseAddr, makeEvaluator, setTextLocale, display, emptySheet, emptyWorkbook, usedBounds, currentRegion, shiftFormula, adjustFormula,
+  renameSheetInFormula, isErr, NUMBER_FORMATS, FUNCTIONS, MAX_ROWS, MAX_COLS, parseLiteral, parseCsv, toCsv,
+} from "./sheet/engine.js";
+import { importFile, exportXlsxBytes, exportCsv, exportJson } from "./sheet/files.js";
+
+// Tableur : formules (≈ 90 fonctions, noms français ou anglais), formats, graphiques (DataChart), import / export Excel, LibreOffice, CSV.
+// Le classeur est enregistré par la Gateway (gateway/data/sheets/<id>.json), jamais dans le DOM ni envoyé ailleurs.
+
+const ROW_H = 24, HEAD_W = 46, COL_W = 96, BUFFER = 3;
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const norm = (a, b) => ({ r1: Math.min(a.r, b.r), r2: Math.max(a.r, b.r), c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c) });
+
+export default function SheetTile({ sheetId }) {
+  const { t, locale } = useI18n();
+  const [wb, setWb] = useState(null);
+  const [loadErr, setLoadErr] = useState(null);
+  const [saved, setSaved] = useState("");
+  const [anchor, setAnchor] = useState({ r: 0, c: 0 });
+  const [focus, setFocus] = useState({ r: 0, c: 0 });
+  const [edit, setEdit] = useState(null); // {text, from: "cell" | "bar"}
+  const [view, setView] = useState({ top: 0, left: 0, w: 600, h: 300 });
+  const [msg, setMsg] = useState("");
+  const [showCharts, setShowCharts] = useState(false);
+  const [menu, setMenu] = useState(null); // "export" | "fn"
+  const undo = useRef([]), redo = useRef([]), clip = useRef(null), gridRef = useRef(null), fileRef = useRef(null), dirty = useRef(false), wbRef = useRef(null), editRef = useRef(null);
+
+  // Chargement : on ne sauvegarde jamais avant d'avoir lu (sinon on écraserait le classeur).
+  useEffect(() => {
+    let off = false, tries = 0;
+    const load = () => fetch(`${API}/api/sheets/${encodeURIComponent(sheetId)}`).then((r) => r.json()).then((j) => { if (!off) setWb(j && Array.isArray(j.sheets) && j.sheets.length ? j : emptyWorkbook()); })
+      .catch(() => { if (off) return; if (++tries < 30) setTimeout(load, 2000); else setLoadErr(true); });
+    load();
+    return () => { off = true; };
+  }, [sheetId]);
+  wbRef.current = wb;
+  editRef.current = edit;
+
+  const flush = useCallback((keep) => {
+    if (!dirty.current || !wbRef.current) return Promise.resolve();
+    return fetch(`${API}/api/sheets/${encodeURIComponent(sheetId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(wbRef.current), keepalive: !!keep })
+      .then((r) => { if (!r.ok) throw new Error(); dirty.current = false; setSaved("ok"); }).catch(() => { setSaved("err"); setTimeout(() => flush(), 2000); });
+  }, [sheetId]);
+  useEffect(() => { if (!wb || !dirty.current) return; setSaved("…"); const id = setTimeout(() => flush(), 700); return () => clearTimeout(id); }, [wb, flush]);
+  useEffect(() => { const f = () => flush(true); window.addEventListener("beforeunload", f); return () => { window.removeEventListener("beforeunload", f); f(); }; }, [flush]);
+
+  const si = wb ? Math.min(wb.active || 0, wb.sheets.length - 1) : 0;
+  const sh = wb?.sheets[si];
+  const ev = useMemo(() => { setTextLocale(locale); return wb ? makeEvaluator(wb) : null; }, [wb, locale]);
+
+  // Modification du classeur : l'ancien état part dans la pile d'annulation (les objets cellule ne sont jamais modifiés sur place).
+  const commit = useCallback((fn, opts = {}) => {
+    const cur = wbRef.current; if (!cur) return;
+    const next = { ...cur, sheets: cur.sheets.slice() };
+    const i = Math.min(cur.active || 0, cur.sheets.length - 1);
+    next.sheets[i] = { ...cur.sheets[i], cells: { ...cur.sheets[i].cells } };
+    const r = fn(next, next.sheets[i], i); if (r === false) return;
+    undo.current.push(cur); if (undo.current.length > 60) undo.current.shift(); redo.current = [];
+    dirty.current = true; setWb(next);
+    void opts;
+  }, []);
+  const doUndo = () => { const p = undo.current.pop(); if (!p) return; redo.current.push(wbRef.current); dirty.current = true; setWb(p); };
+  const doRedo = () => { const p = redo.current.pop(); if (!p) return; undo.current.push(wbRef.current); dirty.current = true; setWb(p); };
+
+  const colW = (c) => sh?.colW?.[colName(c)] || COL_W;
+  const sel = norm(anchor, focus);
+  const cellAt = (r, c) => sh?.cells[addr(r, c)];
+  const setRaw = (s, r, c, v) => { const k = addr(r, c), old = s.cells[k]; if ((v === "" || v == null) && !(old && old.s)) delete s.cells[k]; else s.cells[k] = { ...old, v: v ?? "" }; };
+  const patchStyle = (s, r, c, p) => { const k = addr(r, c), old = s.cells[k] || { v: "" }; const st = { ...old.s, ...p }; for (const x of Object.keys(st)) if (st[x] == null || st[x] === "" || st[x] === 0) delete st[x]; s.cells[k] = { ...old, s: Object.keys(st).length ? st : undefined }; if (!s.cells[k].s) { delete s.cells[k].s; if (s.cells[k].v === "") delete s.cells[k]; } };
+  const eachSel = (fn) => { for (let r = sel.r1; r <= sel.r2; r++) for (let c = sel.c1; c <= sel.c2; c++) fn(r, c); };
+
+  // ---- géométrie / fenêtrage ----
+  const offsets = useMemo(() => { const o = [0]; for (let c = 0; c < MAX_COLS; c++) o.push(o[c] + (sh?.colW?.[colName(c)] || COL_W)); return o; }, [sh?.colW]);
+  const nRows = Math.min(MAX_ROWS, Math.max(100, usedBounds(sh || { cells: {} }).rows + 40));
+  const c1 = Math.max(0, offsets.findIndex((x) => x > view.left) - 1 - BUFFER), c2 = Math.min(MAX_COLS - 1, (offsets.findIndex((x) => x > view.left + view.w) + BUFFER) || MAX_COLS - 1);
+  const rowOff = useMemo(() => { const o = [0]; for (let r = 0; r < nRows; r++) o.push(o[r] + (sh?.rowH?.[r] || ROW_H)); return o; }, [sh?.rowH, nRows]);
+  const rowAt = (y) => { let lo = 0, hi = nRows; while (lo < hi) { const m = (lo + hi) >> 1; if (rowOff[m + 1] <= y) lo = m + 1; else hi = m; } return lo; };
+  const r1 = Math.max(0, rowAt(view.top) - BUFFER), r2 = Math.min(nRows - 1, rowAt(view.top + view.h) + BUFFER);
+  const rowH = (r) => rowOff[r + 1] - rowOff[r];
+  const rect = (rg) => { const [a, b] = rg.split(":"), p = parseAddr(a), q = parseAddr(b || a); return p && q ? norm(p, q) : null; };
+  // Cellules fusionnées : ancre -> étendue ; cellules couvertes ignorées.
+  const mergeInfo = useMemo(() => { const anchors = new Map(), covered = new Set(); for (const m of sh?.merges || []) { const R = rect(m); if (!R) continue; anchors.set(addr(R.r1, R.c1), R); for (let r = R.r1; r <= Math.min(R.r2, R.r1 + 300); r++) for (let c = R.c1; c <= Math.min(R.c2, R.c1 + 300); c++) if (r !== R.r1 || c !== R.c1) covered.add(addr(r, c)); } return { anchors, covered }; }, [sh?.merges]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cfRules = useMemo(() => (sh?.cf || []).map((x) => ({ ...x, rects: x.ranges.map(rect).filter(Boolean) })).filter((x) => x.rects.length), [sh?.cf]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dvRules = useMemo(() => (sh?.dv || []).map((x) => ({ ...x, rects: x.ranges.map(rect).filter(Boolean) })), [sh?.dv]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const el = gridRef.current; if (!el) return; const f = () => setView({ top: el.scrollTop, left: el.scrollLeft, w: el.clientWidth, h: el.clientHeight }); f(); const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect(); }, [wb === null]);
+  const reveal = (r, c) => {
+    const el = gridRef.current; if (!el) return;
+    const top = rowOff[r], left = offsets[c], bot = rowOff[r + 1], right = left + colW(c);
+    if (top < el.scrollTop) el.scrollTop = top; else if (bot > el.scrollTop + el.clientHeight - ROW_H) el.scrollTop = bot - el.clientHeight + ROW_H;
+    if (left < el.scrollLeft) el.scrollLeft = left; else if (right > el.scrollLeft + el.clientWidth - HEAD_W) el.scrollLeft = right - el.clientWidth + HEAD_W;
+  };
+  const moveTo = (r, c, extend) => {
+    r = Math.max(0, Math.min(MAX_ROWS - 1, r)); c = Math.max(0, Math.min(MAX_COLS - 1, c));
+    setFocus({ r, c }); if (!extend) setAnchor({ r, c }); reveal(r, c);
+  };
+
+  // ---- édition ----
+  const rawOf = (r, c) => { const v = cellAt(r, c)?.v; return v == null ? "" : String(v); };
+  const startEdit = (text, from = "cell") => setEdit({ text: text ?? rawOf(focus.r, focus.c), from });
+  const finishEdit = (apply, dr = 0, dc = 0) => {
+    const e = editRef.current; editRef.current = null;
+    if (e && apply) {
+      const { r, c } = focus, text = e.text;
+      commit((_, s) => { setRaw(s, r, c, text); });
+    }
+    setEdit(null);
+    if (dr || dc) moveTo(focus.r + dr, focus.c + dc, false);
+    setTimeout(() => gridRef.current?.focus(), 0);
+  };
+  const formulaMode = edit && edit.text.startsWith("=") && /[=(,;+\-*/^&<>:]$/.test(edit.text);
+  const insertRef = (text) => setEdit((e) => ({ ...e, text: e.text + text }));
+
+  // ---- presse-papiers ----
+  const selTsv = () => { const rows = []; for (let r = sel.r1; r <= sel.r2; r++) { const row = []; for (let c = sel.c1; c <= sel.c2; c++) { const v = ev.value(si, r, c); row.push(v == null ? "" : isErr(v) ? v.code : display(v, cellAt(r, c)?.s, locale)); } rows.push(row.join("\t")); } return rows.join("\n"); };
+  const doCopy = (e, cut) => {
+    if (edit) return;
+    e.preventDefault();
+    const cells = []; for (let r = sel.r1; r <= sel.r2; r++) { const row = []; for (let c = sel.c1; c <= sel.c2; c++) row.push(cellAt(r, c) || null); cells.push(row); }
+    const tsv = selTsv(); clip.current = { cells, r: sel.r1, c: sel.c1, tsv };
+    e.clipboardData.setData("text/plain", tsv);
+    if (cut) commit((_, s) => eachSel((r, c) => { const o = s.cells[addr(r, c)]; if (o) { if (o.s) s.cells[addr(r, c)] = { ...o, v: "" }; else delete s.cells[addr(r, c)]; } }));
+  };
+  const doPaste = (e) => {
+    if (edit) return;
+    e.preventDefault();
+    const txt = e.clipboardData.getData("text/plain");
+    const own = clip.current && clip.current.tsv === txt;
+    const { r, c } = { r: sel.r1, c: sel.c1 };
+    commit((_, s) => {
+      if (own) {
+        clip.current.cells.forEach((row, i) => row.forEach((cell, j) => {
+          const k = addr(r + i, c + j);
+          if (!cell) { delete s.cells[k]; return; }
+          const v = typeof cell.v === "string" && cell.v[0] === "=" ? shiftFormula(cell.v, r - clip.current.r, c - clip.current.c) : cell.v;
+          s.cells[k] = { ...cell, v };
+        }));
+      } else {
+        const rows = txt.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => l.split("\t"));
+        rows.forEach((row, i) => row.forEach((v, j) => setRaw(s, r + i, c + j, v)));
+      }
+    });
+  };
+  const fill = (dr, dc) => commit((_, s) => {
+    if (dr) for (let c = sel.c1; c <= sel.c2; c++) { const src = s.cells[addr(sel.r1, c)]; for (let r = sel.r1 + 1; r <= sel.r2; r++) { if (src) s.cells[addr(r, c)] = { ...src, v: typeof src.v === "string" && src.v[0] === "=" ? shiftFormula(src.v, r - sel.r1, 0) : src.v }; else delete s.cells[addr(r, c)]; } }
+    if (dc) for (let r = sel.r1; r <= sel.r2; r++) { const src = s.cells[addr(r, sel.c1)]; for (let c = sel.c1 + 1; c <= sel.c2; c++) { if (src) s.cells[addr(r, c)] = { ...src, v: typeof src.v === "string" && src.v[0] === "=" ? shiftFormula(src.v, 0, c - sel.c1) : src.v }; else delete s.cells[addr(r, c)]; } }
+  });
+
+  const style = (p) => commit((_, s) => eachSel((r, c) => patchStyle(s, r, c, p)));
+  const toggle = (k) => style({ [k]: cellAt(focus.r, focus.c)?.s?.[k] ? 0 : 1 });
+
+  // ---- structure : lignes / colonnes ----
+  const adjustAll = (n0, axis, at, n) => {
+    const name = wbRef.current.sheets[si].name;
+    n0.sheets.forEach((s, i) => { if (i === si) return; s.cells = { ...s.cells }; for (const [k, cell] of Object.entries(s.cells)) if (typeof cell.v === "string" && cell.v[0] === "=") s.cells[k] = { ...cell, v: adjustFormula(cell.v, axis, at, n, s.name, name) }; });
+  };
+  const shiftCells = (axis, at, n) => commit((nb, s) => {
+    const out = {};
+    for (const [k, cell] of Object.entries(s.cells)) {
+      const p = parseAddr(k); const v = axis === "r" ? p.r : p.c;
+      let nv = v; if (v >= at) { if (n < 0 && v < at - n) continue; nv = v + n; }
+      let cc = cell; if (typeof cell.v === "string" && cell.v[0] === "=") cc = { ...cell, v: adjustFormula(cell.v, axis, at, n, s.name, s.name) };
+      out[axis === "r" ? addr(nv, p.c) : addr(p.r, nv)] = cc;
+    }
+    s.cells = out; adjustAll(nb, axis, at, n);
+  });
+  const insRow = () => shiftCells("r", sel.r1, sel.r2 - sel.r1 + 1), delRow = () => shiftCells("r", sel.r1, -(sel.r2 - sel.r1 + 1));
+  const insCol = () => shiftCells("c", sel.c1, sel.c2 - sel.c1 + 1), delCol = () => shiftCells("c", sel.c1, -(sel.c2 - sel.c1 + 1));
+
+  const sortSel = (dir) => commit((_, s) => {
+    let reg = sel.r1 === sel.r2 ? currentRegion(s, focus.r, focus.c) : sel; if (!reg) return false;
+    reg = reg.r1 != null ? reg : sel;
+    const col = focus.c, num = (v) => (typeof v === "number" ? v : null);
+    const valOf = (r) => ev.value(si, r, col);
+    const first = valOf(reg.r1), second = reg.r2 > reg.r1 ? valOf(reg.r1 + 1) : null;
+    const header = typeof first === "string" && num(second) != null;
+    const rows = []; for (let r = reg.r1 + (header ? 1 : 0); r <= reg.r2; r++) rows.push(r);
+    const sorted = [...rows].sort((a, b) => { const x = valOf(a), y = valOf(b); const ex = x == null || x === "", ey = y == null || y === ""; if (ex || ey) return ex - ey; const d = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), locale, { numeric: true }); return dir * d; });
+    const old = rows.map((r) => { const o = {}; for (let c = reg.c1; c <= reg.c2; c++) o[c] = s.cells[addr(r, c)]; return o; });
+    sorted.forEach((src, i) => { for (let c = reg.c1; c <= reg.c2; c++) { const cell = old[rows.indexOf(src)][c], k = addr(rows[i], c); if (cell) s.cells[k] = cell; else delete s.cells[k]; } });
+  });
+
+  // ---- feuilles ----
+  const setActive = (i) => { setWb((w) => ({ ...w, active: i })); dirty.current = true; setAnchor({ r: 0, c: 0 }); setFocus({ r: 0, c: 0 }); setEdit(null); };
+  const addSheet = () => commit((nb) => { let n = nb.sheets.length + 1; while (nb.sheets.some((s) => s.name === `Feuille ${n}`)) n++; nb.sheets.push(emptySheet(`Feuille ${n}`)); nb.active = nb.sheets.length - 1; });
+  const renameSheet = (i) => {
+    const old = wb.sheets[i].name, name = (window.prompt(t("Nom de la feuille"), old) || "").trim().slice(0, 31);
+    if (!name || name === old || wb.sheets.some((s, j) => j !== i && s.name.toLowerCase() === name.toLowerCase()) || /[[\]:*?/\\]/.test(name)) return;
+    commit((nb) => { nb.sheets[i] = { ...nb.sheets[i], name }; nb.sheets.forEach((s, j) => { s.cells = { ...s.cells }; for (const [k, cell] of Object.entries(s.cells)) if (typeof cell.v === "string" && cell.v[0] === "=") s.cells[k] = { ...cell, v: renameSheetInFormula(cell.v, old, name) }; void j; }); });
+  };
+  const delSheet = (i) => { if (wb.sheets.length < 2 || !window.confirm(t("Supprimer la feuille « {name} » ?", { name: wb.sheets[i].name }))) return; commit((nb) => { nb.sheets.splice(i, 1); nb.active = Math.min(nb.active || 0, nb.sheets.length - 1); }); };
+
+  // ---- graphiques ----
+  const rangeRows = (rg) => {
+    const m = /^\s*(?:'?([^'!]+)'?!)?\$?([A-Za-z]+\$?\d+)(?::\$?([A-Za-z]+\$?\d+))?\s*$/.exec(rg || ""); if (!m) return [];
+    const a = parseAddr(m[2]), b = parseAddr(m[3] || m[2]); if (!a || !b) return [];
+    const si = m[1] ? ev.sheetIdx(m[1]) : wb.active || 0; if (si < 0) return [];
+    const R = norm(a, b), head = [];
+    for (let c = R.c1; c <= R.c2; c++) { const v = ev.value(si, R.r1, c); head.push(v == null || v === "" ? colName(c) : String(isErr(v) ? v.code : v)); }
+    const rows = [];
+    for (let r = R.r1 + 1; r <= R.r2 && rows.length < 500; r++) { const o = {}; head.forEach((h, j) => { const v = ev.value(si, r, R.c1 + j); if (v != null && v !== "") o[h] = isErr(v) ? v.code : String(v); }); if (Object.keys(o).length) rows.push(o); }
+    return rows;
+  };
+  const addChart = () => {
+    const reg = sel.r1 === sel.r2 && sel.c1 === sel.c2 ? currentRegion(sh, focus.r, focus.c) : sel;
+    const rg = reg ? `${addr(reg.r1, reg.c1)}:${addr(reg.r2, reg.c2)}` : "A1:B10";
+    commit((_, s) => { s.charts = [...(s.charts || []), { id: Date.now().toString(36), range: rg, cfg: {} }]; }); setShowCharts(true);
+  };
+  const patchChart = (id, p) => commit((_, s) => { s.charts = s.charts.map((x) => (x.id === id ? { ...x, ...p } : x)); });
+
+  // ---- fichiers ----
+  // Impression : tableau de la feuille active (fusions, bordures, couleurs) + graphiques ouverts, dans un cadre masqué.
+  const doPrint = () => {
+    const B = usedBounds(sh); if (!B.rows) return note(t("Feuille vide : rien à imprimer"));
+    const merged = new Map(); for (const m of sh.merges || []) { const R = rect(m); if (R) merged.set(addr(R.r1, R.c1), R); }
+    const covered = new Set(); for (const R of merged.values()) for (let r = R.r1; r <= R.r2; r++) for (let c = R.c1; c <= R.c2; c++) if (r !== R.r1 || c !== R.c1) covered.add(addr(r, c));
+    const esc = (x) => String(x).replace(/[<>&]/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[ch]));
+    let html = "<table>" + "<colgroup>" + Array.from({ length: B.cols }, (_, c) => `<col style="width:${colW(c)}px">`).join("") + "</colgroup>";
+    for (let r = 0; r < B.rows; r++) {
+      html += `<tr style="height:${sh.rowH?.[r] || ROW_H}px">`;
+      for (let c = 0; c < B.cols; c++) {
+        const k = addr(r, c); if (covered.has(k)) continue;
+        const cell = cellAt(r, c), v = cell || ev.hasSpill(si, r, c) ? ev.value(si, r, c) : null, M = merged.get(k), s = { ...cell?.s, ...cfStyle(r, c, v) }, bd = s.bd || {};
+        const al = s.al === "l" ? "left" : s.al === "c" ? "center" : s.al === "r" ? "right" : typeof v === "number" ? "right" : "left";
+        const st = `text-align:${al};vertical-align:${s.va === "t" ? "top" : s.va === "m" ? "middle" : "bottom"};${s.b ? "font-weight:700;" : ""}${s.i ? "font-style:italic;" : ""}${s.sz ? `font-size:${s.sz}px;` : ""}${s.bg ? `background:${s.bg};` : ""}${s.fg ? `color:${s.fg};` : ""}${bd.t ? `border-top:1px solid ${bd.t};` : ""}${bd.r ? `border-right:1px solid ${bd.r};` : ""}${bd.b ? `border-bottom:1px solid ${bd.b};` : ""}${bd.l ? `border-left:1px solid ${bd.l};` : ""}${s.w ? "white-space:pre-wrap;" : "white-space:nowrap;"}`;
+        html += `<td${M ? ` colspan="${M.c2 - M.c1 + 1}" rowspan="${M.r2 - M.r1 + 1}"` : ""} style="${st}">${v == null ? "" : esc(display(v, s, locale))}</td>`;
+      }
+      html += "</tr>";
+    }
+    html += "</table>";
+    const charts = showCharts ? [...document.querySelectorAll(".sh-chart")].map((n) => `<div class="pc">${n.querySelector(".dc")?.outerHTML || ""}</div>`).join("") : "";
+    const css = [...document.styleSheets].map((ss) => { try { return [...ss.cssRules].map((x) => x.cssText).join("\n"); } catch { return ""; } }).join("\n");
+    const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;left:-9999px;width:1100px;height:800px;border:0";
+    document.body.appendChild(fr);
+    const d = fr.contentDocument; d.open();
+    d.write(`<!doctype html><html data-theme="${document.documentElement.dataset.theme || ""}"><head><meta charset="utf-8"><title>${esc(sh.name)}</title><style>${css}</style><style>
+      @page{size:landscape;margin:10mm} html,body{background:#fff!important;color:#111!important;margin:0;font:12px sans-serif;overflow:visible!important;height:auto!important}
+      table{border-collapse:collapse;table-layout:fixed} td{border:1px solid #d6d6d6;padding:0 5px;overflow:hidden;height:inherit} .pc{margin:14px 0;page-break-inside:avoid;max-width:900px}</style></head><body>${html}${charts}</body></html>`);
+    d.close();
+    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 4000); }, 400);
+  };
+  const note = (m) => { setMsg(m); setTimeout(() => setMsg(""), 4000); };
+  const empty = !wb || wb.sheets.every((s) => !Object.keys(s.cells).length);
+  const doImport = async (file) => {
+    if (!file) return;
+    try {
+      if (!empty && !window.confirm(t("Remplacer le classeur actuel par « {name} » ? (annulable avec Ctrl+Z)", { name: file.name }))) return;
+      const nb = await importFile(file); nb.fileName = file.name;
+      nb.sheets = nb.sheets.map((s) => ({ ...emptySheet(s.name), ...s })); if (!nb.sheets.length) throw new Error(t("classeur vide"));
+      undo.current.push(wbRef.current); redo.current = []; dirty.current = true; setWb({ ...nb, active: 0 }); setAnchor({ r: 0, c: 0 }); setFocus({ r: 0, c: 0 });
+      note(t("Importé : {n} feuille(s)", { n: nb.sheets.length }));
+    } catch (e) { note(t("Import impossible : {m}", { m: e.message })); }
+  };
+  // ---- dossier Excel du Dashboard (gateway/data/excel, sauvegardé et restauré avec les réglages) ----
+  const [xlFiles, setXlFiles] = useState(null), [xlName, setXlName] = useState("");
+  const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const fromB64 = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
+  const xlRefresh = () => excelApi.list().then(setXlFiles).catch((e) => { setXlFiles([]); note(t("Dossier Excel indisponible : {m}", { m: e.message })); });
+  const openXl = (e) => { e.stopPropagation(); const o = menu === "xl" ? null : "xl"; setMenu(o); if (o) { setXlName((n) => n || (wb?.fileName || sh?.name || "classeur").replace(/\.[A-Za-z]+$/, "")); xlRefresh(); } };
+  const xlSave = async () => {
+    const base = (xlName || "classeur").replace(/\.(xlsx|xltx|ods|ots|csv)$/i, "");
+    try { await excelApi.save(`${base}.xlsx`, b64(exportXlsxBytes(wb))); note(t("Enregistré dans le dossier Excel : {n}", { n: `${base}.xlsx` })); xlRefresh(); }
+    catch (e) { note(t("Enregistrement impossible : {m}", { m: e.message })); }
+  };
+  const xlFile = async (name) => { const r = await excelApi.get(name); return new File([fromB64(r.data)], name); };
+  const xlOpen = async (name) => { setMenu(null); try { await doImport(await xlFile(name)); } catch (e) { note(t("Import impossible : {m}", { m: e.message })); } };
+  const xlDownload = async (name) => { try { const f = await xlFile(name); download(f, name, f.type || "application/octet-stream"); } catch (e) { note(t("Téléchargement impossible : {m}", { m: e.message })); } };
+  const xlRemove = async (name) => { if (!window.confirm(t("Supprimer « {name} » du dossier Excel ?", { name }))) return; try { await excelApi.remove(name); xlRefresh(); } catch (e) { note(t("Suppression impossible : {m}", { m: e.message })); } };
+  const download = (data, name, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  const doExport = (kind) => {
+    setMenu(null); const base = (sh.name || "tableur").replace(/[^\w-]+/g, "_");
+    try {
+      if (kind === "xlsx") download(exportXlsxBytes(wb), `${base}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      else if (kind === "csv") download(exportCsv(wb, si), `${base}.csv`, "text/csv;charset=utf-8");
+      else download(exportJson(wb), `${base}.json`, "application/json");
+    } catch (e) { note(t("Export impossible : {m}", { m: e.message })); }
+  };
+
+  // ---- clavier ----
+  const onKey = (e) => {
+    if (edit) return;
+    const k = e.key, mod = e.ctrlKey || e.metaKey;
+    if (mod && k.toLowerCase() === "k") return; // palette de recherche globale
+    const nav = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k];
+    if (nav) { e.preventDefault(); if (mod) { const R = currentRegion(sh, focus.r, focus.c); if (R) return moveTo(nav[0] < 0 ? R.r1 : nav[0] > 0 ? R.r2 : focus.r, nav[1] < 0 ? R.c1 : nav[1] > 0 ? R.c2 : focus.c, e.shiftKey); } return moveTo(focus.r + nav[0], focus.c + nav[1], e.shiftKey); }
+    if (mod) {
+      const x = k.toLowerCase();
+      if (x === "z") { e.preventDefault(); return e.shiftKey ? doRedo() : doUndo(); }
+      if (x === "y") { e.preventDefault(); return doRedo(); }
+      if (x === "b") { e.preventDefault(); return toggle("b"); }
+      if (x === "i") { e.preventDefault(); return toggle("i"); }
+      if (x === "d") { e.preventDefault(); return fill(1, 0); }
+      if (x === "r") { e.preventDefault(); return fill(0, 1); }
+      if (x === "a") { e.preventDefault(); setAnchor({ r: 0, c: 0 }); const b = usedBounds(sh); return setFocus({ r: Math.max(0, b.rows - 1), c: Math.max(0, b.cols - 1) }); }
+      return;
+    }
+    if (k === "Enter") { e.preventDefault(); return e.shiftKey ? moveTo(focus.r - 1, focus.c) : (startEdit(), undefined); }
+    if (k === "F2") { e.preventDefault(); return startEdit(); }
+    if (k === "Tab") { e.preventDefault(); return moveTo(focus.r, focus.c + (e.shiftKey ? -1 : 1)); }
+    if (k === "Delete" || k === "Backspace") { e.preventDefault(); return commit((_, s) => eachSel((r, c) => { const o = s.cells[addr(r, c)]; if (o) { if (o.s) s.cells[addr(r, c)] = { ...o, v: "" }; else delete s.cells[addr(r, c)]; } })); }
+    if (k === "Home") { e.preventDefault(); return moveTo(e.ctrlKey ? 0 : focus.r, 0, e.shiftKey); }
+    if (k === "PageDown") { e.preventDefault(); return moveTo(focus.r + 15, focus.c, e.shiftKey); }
+    if (k === "PageUp") { e.preventDefault(); return moveTo(focus.r - 15, focus.c, e.shiftKey); }
+    if (k.length === 1 && !e.altKey) { e.preventDefault(); startEdit(k); }
+  };
+  const onEditKey = (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); finishEdit(true, e.shiftKey ? -1 : 1, 0); }
+    else if (e.key === "Tab") { e.preventDefault(); finishEdit(true, 0, e.shiftKey ? -1 : 1); }
+    else if (e.key === "Escape") { e.preventDefault(); finishEdit(false); }
+  };
+
+  // ---- souris ----
+  const drag = useRef(false);
+  const cellDown = (e, r, c) => {
+    if (e.button !== 0) return;
+    if (formulaMode) { e.preventDefault(); insertRef(addr(r, c)); return; }
+    if (edit) finishEdit(true);
+    drag.current = true; moveTo(r, c, e.shiftKey);
+    const up = () => { drag.current = false; window.removeEventListener("pointerup", up); }; window.addEventListener("pointerup", up);
+    setTimeout(() => gridRef.current?.focus({ preventScroll: true }), 0);
+  };
+  const cellEnter = (r, c) => { if (drag.current) { setFocus({ r, c }); } };
+  const resizeCol = (e, c) => {
+    e.stopPropagation(); e.preventDefault();
+    const x0 = e.clientX, w0 = colW(c);
+    const mv = (ev2) => { const w = Math.max(30, Math.min(600, w0 + ev2.clientX - x0)); setWb((cur) => ({ ...cur, sheets: cur.sheets.map((s, i) => (i === si ? { ...s, colW: { ...s.colW, [colName(c)]: w } } : s)) })); dirty.current = true; };
+    const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
+  };
+
+  // ---- statistiques de la sélection ----
+  const stats = useMemo(() => {
+    if (!ev || (sel.r1 === sel.r2 && sel.c1 === sel.c2)) return null;
+    let n = 0, sum = 0, cnt = 0, min = Infinity, max = -Infinity;
+    for (let r = sel.r1; r <= Math.min(sel.r2, sel.r1 + 5000); r++) for (let c = sel.c1; c <= sel.c2; c++) { const v = ev.value(si, r, c); if (v != null && v !== "") cnt++; if (typeof v === "number") { n++; sum += v; min = Math.min(min, v); max = Math.max(max, v); } }
+    return { n, sum, cnt, avg: n ? sum / n : 0, min, max };
+  }, [ev, sel.r1, sel.r2, sel.c1, sel.c2, si]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (loadErr) return <p className="muted">{t("Impossible de lire le classeur (Gateway injoignable).")}</p>;
+  if (!wb) return <p className="muted">{t("Chargement…")}</p>;
+
+  const cur = cellAt(focus.r, focus.c);
+  const barText = edit ? edit.text : rawOf(focus.r, focus.c);
+  const fmt = (n) => (Number.isFinite(n) ? display(n, { nf: "th" }, locale) : "");
+  const cfStyle = (r, c, v) => {
+    let out = null;
+    for (const x of cfRules) {
+      const R = x.rects.find((q) => r >= q.r1 && r <= q.r2 && c >= q.c1 && c <= q.c2); if (!R) continue;
+      const top = x.rects.reduce((m, q) => ({ r: Math.min(m.r, q.r1), c: Math.min(m.c, q.c1) }), { r: 1e9, c: 1e9 });
+      let ok = false;
+      if (x.type === "cellIs") { const w = ev.evalExpr(si, shiftFormula("=" + (x.f[0] || "0"), r - top.r, c - top.c), r, c); const d = typeof v === "number" && typeof w === "number" ? v - w : String(v ?? "").localeCompare(String(w ?? "")); ok = { equal: d === 0, notEqual: d !== 0, greaterThan: d > 0, lessThan: d < 0, greaterThanOrEqual: d >= 0, lessThanOrEqual: d <= 0 }[x.op] ?? false; }
+      else if (x.f[0]) { const w = ev.evalExpr(si, shiftFormula("=" + x.f[0], r - top.r, c - top.c), r, c); ok = w === true || (typeof w === "number" && w !== 0); if (x.type === "containsBlanks") ok = ok || (v == null || v === ""); }
+      else ok = x.type === "containsBlanks" ? v == null || v === "" : v != null && v !== "";
+      if (ok) out = { ...x.dxf, ...out };
+    }
+    return out;
+  };
+  const dvOptions = (r, c) => {
+    const x = dvRules.find((q) => q.rects.some((R) => r >= R.r1 && r <= R.r2 && c >= R.c1 && c <= R.c2)); if (!x) return null;
+    if (x.list) return x.list;
+    const m = /^(?:('?)([^'!]+)\1!)?\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(x.ref || ""); if (!m) return null;
+    const i = m[2] ? ev.sheetIdx(m[2]) : si, a = parseAddr(m[3] + m[4]), b = parseAddr((m[5] || m[3]) + (m[6] || m[4])); if (i < 0 || !a || !b) return null;
+    const out = []; for (let rr = a.r; rr <= b.r && out.length < 200; rr++) for (let cc = a.c; cc <= b.c; cc++) { const w = ev.value(i, rr, cc); if (w != null && w !== "") out.push(String(w)); } return out;
+  };
+  const drawCell = (r, c) => {
+    const k = addr(r, c), cell = cellAt(r, c), editing = edit?.from === "cell" && focus.r === r && focus.c === c, M = mergeInfo.anchors.get(k);
+    const inSel = r >= sel.r1 && r <= sel.r2 && c >= sel.c1 && c <= sel.c2, act = focus.r === r && focus.c === c;
+    const w = M ? offsets[M.c2 + 1] - offsets[c] : colW(c), h = M ? rowOff[M.r2 + 1] - rowOff[r] : rowH(r);
+    const base = { top: rowOff[r], left: offsets[c], width: w, height: h };
+    if (!cell && !inSel && !editing && !M && !cfRules.length) return <div key={k} className="sh-c" style={{ ...base, lineHeight: `${h - 1}px` }} onPointerDown={(e) => cellDown(e, r, c)} onPointerEnter={() => cellEnter(r, c)} />;
+    const v = cell || ev.hasSpill(si, r, c) ? ev.value(si, r, c) : null, s = { ...cell?.s, ...cfStyle(r, c, v) };
+    const isNum = typeof v === "number", al = s.al === "l" ? "left" : s.al === "c" ? "center" : s.al === "r" ? "right" : isNum || isErr(v) ? "right" : "left";
+    const bd = s.bd || {}, line = (x) => (x ? `1px solid ${x}` : undefined);
+    const opts = act && !editing ? dvOptions(r, c) : null;
+    // Comme Excel : un texte à gauche déborde sur les cellules voisines vides de la même ligne
+    let spill = 0;
+    if (!editing && !M && !s.w && typeof v === "string" && v !== "" && al === "left") {
+      let e = c + 1;
+      while (e < MAX_COLS && e < c + 40 && !mergeInfo.covered.has(addr(r, e)) && !mergeInfo.anchors.has(addr(r, e)) && ((cellAt(r, e)?.v ?? "") === "")) e++;
+      if (e > c + 1) spill = offsets[e] - offsets[c] - 10;
+    }
+    return (
+      <div key={k} className={`sh-c${inSel ? " sel" : ""}${act ? " act" : ""}${isErr(v) ? " err" : ""}${s.w ? " wrap" : ""}${spill ? " spill" : ""}`}
+        style={{ ...base, lineHeight: s.w ? undefined : `${h - 1}px`, alignItems: s.va === "m" ? "center" : s.va === "t" ? "flex-start" : undefined, justifyContent: al === "center" ? "center" : al === "right" ? "flex-end" : undefined, textAlign: al,
+          fontWeight: s.b ? 700 : undefined, fontStyle: s.i ? "italic" : undefined, fontSize: s.sz || undefined, background: s.bg || undefined, color: s.fg || undefined,
+          borderTop: line(bd.t), borderRight: line(bd.r), borderBottom: line(bd.b), borderLeft: line(bd.l) }}
+        onPointerDown={(e) => cellDown(e, r, c)} onPointerEnter={() => cellEnter(r, c)} onDoubleClick={() => startEdit()}>
+        {editing ? <input className="sh-in" autoFocus value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} onKeyDown={onEditKey} onBlur={() => { if (!formulaMode) finishEdit(true); }} />
+          : <span className="sh-t" style={spill ? { maxWidth: spill } : undefined}>{v == null ? "" : display(v, s, locale)}</span>}
+        {opts && <select className="sh-dv" value="" title={t("Liste de choix")} onPointerDown={(e) => e.stopPropagation()} onChange={(e) => { const x = e.target.value; commit((_, sh2) => { setRaw(sh2, r, c, x); }); }}>
+          <option value="" disabled />{opts.map((o) => <option key={o} value={o}>{o}</option>)}</select>}
+      </div>);
+  };
+  const cells = [], seen = new Set();
+  for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) { const k = addr(r, c); if (mergeInfo.covered.has(k)) continue; seen.add(k); cells.push(drawCell(r, c)); }
+  const images = (sh.images || []).map((im, i) => {
+    if (!im.from) return null;
+    const left = offsets[im.from.c] + im.from.x, top = rowOff[Math.min(im.from.r, nRows)] + im.from.y;
+    const w = im.to ? offsets[im.to.c] + im.to.x - left : im.w, h = im.to ? rowOff[Math.min(im.to.r, nRows)] + im.to.y - top : im.h;
+    return w > 4 && h > 4 ? <img key={`im${i}`} className="sh-img" src={im.src} alt="" draggable={false} style={{ left, top, width: w, height: h }} /> : null;
+  });
+  const xcharts = (sh.xcharts || []).map((xc, i) => {
+    if (!xc.from) return null;
+    const left = offsets[xc.from.c] + xc.from.x, top = rowOff[Math.min(xc.from.r, nRows)] + xc.from.y;
+    const w = xc.to ? offsets[xc.to.c] + xc.to.x - left : xc.w, h = xc.to ? rowOff[Math.min(xc.to.r, nRows)] + xc.to.y - top : xc.h;
+    return w > 60 && h > 50 ? <div key={`xc${i}`} className="sh-xchart" style={{ left, top, width: w, height: h }}><Soft label={t("Graphique")}><XChart chart={xc} ev={ev} si={si} w={w} h={h} /></Soft></div> : null;
+  });
+  for (const [k, R] of mergeInfo.anchors) if (!seen.has(k) && R.r1 <= r2 && R.r2 >= r1 && R.c1 <= c2 && R.c2 >= c1) cells.push(drawCell(R.r1, R.c1));
+  const chartDock = showCharts && (
+    <div className="sh-charts">
+      {(sh.charts || []).map((ch) => (
+        <div className="sh-chart" key={ch.id}>
+          <div className="sh-chart-h"><span>{t("Plage")}</span><input value={ch.range} onChange={(e) => patchChart(ch.id, { range: e.target.value.toUpperCase() })} />
+            <button className="sh-b" title={t("Supprimer le graphique")} onClick={() => commit((_, s) => { s.charts = s.charts.filter((x) => x.id !== ch.id); })}>×</button></div>
+          <DataChart data={{ raw: rangeRows(ch.range), fromRaw: false }} config={ch.cfg} onConfig={(cfg) => patchChart(ch.id, { cfg })} />
+        </div>))}
+      {!(sh.charts || []).length && <p className="muted">{t("Sélectionne des cellules (la première ligne = les titres de colonnes) puis clique sur « Graphique ».")}</p>}
+    </div>);
+
+  return (
+    <div className="sheet" onPointerDown={(e) => e.stopPropagation()} onClick={() => menu && setMenu(null)}>
+      <div className="sh-tools">
+        <button className="sh-b" title={t("Annuler (Ctrl+Z)")} onClick={doUndo}>↶</button>
+        <button className="sh-b" title={t("Rétablir (Ctrl+Y)")} onClick={doRedo}>↷</button>
+        <span className="sh-sep" />
+        <button className={`sh-b${cur?.s?.b ? " on" : ""}`} title={t("Gras (Ctrl+B)")} onClick={() => toggle("b")}><b>G</b></button>
+        <button className={`sh-b${cur?.s?.i ? " on" : ""}`} title={t("Italique (Ctrl+I)")} onClick={() => toggle("i")}><i>I</i></button>
+        {["l", "c", "r"].map((a) => <button key={a} className={`sh-b${cur?.s?.al === a ? " on" : ""}`} title={t("Alignement")} onClick={() => style({ al: cur?.s?.al === a ? 0 : a })}>{a === "l" ? "⇤" : a === "c" ? "↔" : "⇥"}</button>)}
+        <label className="sh-col" title={t("Couleur de fond")}>▩<input type="color" onChange={(e) => style({ bg: e.target.value })} /></label>
+        <label className="sh-col" title={t("Couleur du texte")}>A<input type="color" onChange={(e) => style({ fg: e.target.value })} /></label>
+        <button className="sh-b" title={t("Retirer fond et couleur")} onClick={() => style({ bg: 0, fg: 0 })}>⌫</button>
+        <select className="sh-sel" value={cur?.s?.nf || "g"} title={t("Format des nombres")} onChange={(e) => style({ nf: e.target.value === "g" ? 0 : e.target.value })}>
+          {NUMBER_FORMATS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
+        </select>
+        <span className="sh-sep" />
+        <button className="sh-b" title={t("Trier A→Z (la colonne active)")} onClick={() => sortSel(1)}>A↓</button>
+        <button className="sh-b" title={t("Trier Z→A")} onClick={() => sortSel(-1)}>Z↓</button>
+        <button className="sh-b" title={t("Insérer une ligne")} onClick={insRow}>＋≡</button>
+        <button className="sh-b" title={t("Supprimer la ligne")} onClick={delRow}>−≡</button>
+        <button className="sh-b" title={t("Insérer une colonne")} onClick={insCol}>＋‖</button>
+        <button className="sh-b" title={t("Supprimer la colonne")} onClick={delCol}>−‖</button>
+        <span className="sh-sep" />
+        <button className={`sh-b${showCharts ? " on" : ""}`} title={t("Ajouter un graphique d'après la sélection")} onClick={addChart}>📊 {t("Graphique")}</button>
+        <button className={`sh-b${showCharts ? " on" : ""}`} title={t("Afficher / masquer les graphiques")} onClick={() => setShowCharts((v) => !v)}>▤</button>
+        <span className="sh-sep" />
+        <button className="sh-b" title={t("Importer Excel (.xlsx), LibreOffice (.ods), CSV ou JSON")} onClick={() => fileRef.current?.click()}>⤒ {t("Importer")}</button>
+        <span className="sh-menu"><button className="sh-b" onClick={(e) => { e.stopPropagation(); setMenu(menu === "export" ? null : "export"); }}>⤓ {t("Exporter")} ▾</button>
+          {menu === "export" && <div className="sh-pop">
+            <button onClick={() => doExport("xlsx")}>{t("Excel (.xlsx) — toutes les feuilles")}</button>
+            <button onClick={() => doExport("csv")}>{t("CSV — feuille active")}</button>
+            <button onClick={() => doExport("json")}>{t("JSON — classeur complet")}</button></div>}</span>
+        <span className="sh-menu"><button className="sh-b" title={t("Classeurs enregistrés dans le dossier Excel du Dashboard (sauvegardé et restauré)")} onClick={openXl}>🗂 {t("Dossier Excel")} ▾</button>
+          {menu === "xl" && <div className="sh-pop sh-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="sh-xl-save"><input value={xlName} onChange={(e) => setXlName(e.target.value)} placeholder={t("Nom du classeur")} onKeyDown={(e) => e.key === "Enter" && xlSave()} /><button onClick={xlSave}>{t("Enregistrer")}</button></div>
+            {xlFiles === null ? <div className="sh-xl-empty">…</div> : !xlFiles.length ? <div className="sh-xl-empty">{t("Aucun classeur dans le dossier Excel.")}</div>
+              : xlFiles.map((f) => <div key={f.name} className="sh-xl-row"><span className="sh-xl-n" title={f.name}>{f.name}</span><span className="sh-xl-s">{Math.max(1, Math.round(f.size / 1024))} Ko</span>
+                <button title={t("Ouvrir dans le tableur")} onClick={() => xlOpen(f.name)}>⤒</button><button title={t("Télécharger")} onClick={() => xlDownload(f.name)}>⤓</button><button title={t("Supprimer")} onClick={() => xlRemove(f.name)}>🗑</button></div>)}</div>}</span>
+        <button className="sh-b" title={t("Imprimer la feuille active (et les graphiques affichés)")} onClick={doPrint}>🖨 {t("Imprimer")}</button>
+        <input ref={fileRef} type="file" hidden accept=".xlsx,.xlsm,.xltx,.ods,.ots,.xls,.csv,.tsv,.txt,.json" onChange={(e) => { doImport(e.target.files[0]); e.target.value = ""; }} />
+      </div>
+      <div className="sh-bar">
+        <input className="sh-name" value={`${colName(focus.c)}${focus.r + 1}`} readOnly title={t("Cellule active")} />
+        <span className="sh-fx" title={`${t("Fonctions")} : ${FUNCTIONS.slice(0, 40).join(", ")}…`}>ƒx</span>
+        <input className="sh-formula" value={barText} placeholder={t("Valeur ou formule, ex. =SOMME(A1:A10)")}
+          onFocus={() => { if (!edit) startEdit(undefined, "bar"); }} onChange={(e) => setEdit({ text: e.target.value, from: "bar" })} onKeyDown={onEditKey} onBlur={() => { if (!formulaMode) finishEdit(true); }} />
+      </div>
+      <div className="sh-body">
+        <div className="sh-grid" ref={gridRef} tabIndex={0} onKeyDown={onKey} onCopy={(e) => doCopy(e, false)} onCut={(e) => doCopy(e, true)} onPaste={doPaste}
+          onScroll={(e) => setView((v) => ({ ...v, top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft }))}>
+          <div className="sh-canvas" style={{ width: HEAD_W + offsets[MAX_COLS] }}>
+            <div className="sh-top" style={{ height: ROW_H }}>
+              <div className="sh-corner" style={{ width: HEAD_W, height: ROW_H }} onClick={() => { setAnchor({ r: 0, c: 0 }); const b = usedBounds(sh); setFocus({ r: Math.max(0, b.rows - 1), c: Math.max(0, b.cols - 1) }); }} />
+              <div className="sh-colh" style={{ width: offsets[MAX_COLS], height: ROW_H }}>
+                {Array.from({ length: c2 - c1 + 1 }, (_, i) => c1 + i).map((c) => (
+                  <div key={c} className={`sh-h${c >= sel.c1 && c <= sel.c2 ? " on" : ""}`} style={{ left: offsets[c], width: colW(c), height: ROW_H }} onClick={() => { setAnchor({ r: 0, c }); setFocus({ r: Math.max(0, usedBounds(sh).rows - 1), c }); }}>
+                    {colName(c)}<i className="sh-rz" onPointerDown={(e) => resizeCol(e, c)} />
+                  </div>))}
+              </div>
+            </div>
+            <div className="sh-main">
+              <div className="sh-rowh" style={{ width: HEAD_W, height: rowOff[nRows] }}>
+                {Array.from({ length: r2 - r1 + 1 }, (_, i) => r1 + i).map((r) => <div key={r} className={`sh-h${r >= sel.r1 && r <= sel.r2 ? " on" : ""}`} style={{ top: rowOff[r], height: rowH(r), width: HEAD_W }}
+                  onClick={() => { setAnchor({ r, c: 0 }); setFocus({ r, c: Math.max(0, usedBounds(sh).cols - 1) }); }}>{r + 1}</div>)}
+              </div>
+              <div className="sh-cells" style={{ width: offsets[MAX_COLS], height: rowOff[nRows] }}>{cells}{images}{xcharts}</div>
+            </div>
+          </div>
+        </div>
+        {chartDock}
+      </div>
+      <div className="sh-foot">
+        <div className="sh-tabs">
+          {wb.sheets.map((s, i) => <button key={i} className={`sh-tab${i === si ? " on" : ""}`} onClick={() => setActive(i)} onDoubleClick={() => renameSheet(i)} onContextMenu={(e) => { e.preventDefault(); delSheet(i); }}
+            title={t("Double-clic : renommer · clic droit : supprimer")}>{s.name}</button>)}
+          <button className="sh-tab add" title={t("Nouvelle feuille")} onClick={addSheet}>＋</button>
+        </div>
+        <span className="sh-stat">{msg || (stats ? `${t("Somme")} ${fmt(stats.sum)} · ${t("Moyenne")} ${fmt(stats.avg)} · ${t("Nb")} ${stats.cnt}${stats.n ? ` · min ${fmt(stats.min)} · max ${fmt(stats.max)}` : ""}` : "")}</span>
+        <span className={`sh-save ${saved}`} title={saved === "err" ? t("Échec de l'enregistrement, nouvel essai…") : t("Enregistré dans le projet")}>{saved === "ok" ? "✓" : saved === "err" ? "⚠" : saved}</span>
+      </div>
+    </div>
+  );
+}
+void cmp; void parseLiteral; void parseCsv; void toCsv;
+
+```
+
+<!-- FILE: frontend/src/Sidebar.jsx sha256=ab46d9b7308c3098a8f7f6ffb72153b4d1f3e6b41d8bfabc79e5265dcdf4f467 -->
 ```jsx
 import Flag from "./Flag.jsx";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -3348,6 +4322,7 @@ import { getMcps, getSkills, skillGen, vault } from "./api.js";
 import useLlm from "./useLlm.js";
 import { sleepEnabled, setSleepEnabled } from "./sleep.js";
 import { useI18n } from "./i18n.jsx";
+import { useDebug, start as startDebug, stop as stopDebug } from "./debug.js";
 import { setNotifyPrefs, useNotifyPrefs } from "./notify.js";
 
 // Menu unique, en capsule à droite. Réduit : pastille « + ». Clic : la capsule grandit (haut et bas) et montre une colonne d'icônes.
@@ -3366,6 +4341,9 @@ const P = { // icônes : tracés SVG 20x20, trait seul (couleur = thème)
   term: "M3 5h14v10H3zM6 8.5l2.5 2L6 12.5M10 13h4", mail: "M3 5h14v10H3zM3 6l7 5 7-5", note: "M5 3h10v14H5zM8 7h4M8 10h4M8 13h2",
   calc: "M5 3h10v14H5zM7.5 6h5M8 9.5h.01M10 9.5h.01M12 9.5h.01M8 12.5h.01M10 12.5h.01M12 12.5h.01", wx: "M6 14a3 3 0 010-6 4 4 0 017.5-1A3.5 3.5 0 0114 14z",
   app: "M4 4h5v5H4zM11 4h5v5h-5zM4 11h5v5H4zM11 11h5v5h-5z", health: "M3 10h3l2-5 3 10 2-5h4", vault: "M5 9V7a5 5 0 0110 0v2M4 9h12v8H4z",
+  sheet: "M3 4h14v12H3zM3 8h14M3 12h14M8 4v12M13 4v12",
+  chat: "M4 4h12v9H9l-4 3v-3H4z",
+  report: "M3 17h14M5 17V10M9 17V5M13 17V8M17 17V12",
   doc: "M5 3h7l3 3v11H5zM12 3v3h3M8 10h4M8 13h4",
   skill: "M10 3v4M10 13v4M3 10h4M13 10h4M6 6l2 2M12 12l2 2M14 6l-2 2M8 12l-2 2", help: "M10 17a7 7 0 100-14 7 7 0 000 14zM8 8a2 2 0 114 0c0 1.5-2 1.5-2 3M10 14h.01",
   bell: "M6 14V9a4 4 0 118 0v5l1.5 2h-11zM8.5 17.5a1.5 1.5 0 003 0", clock: "M10 17a7 7 0 100-14 7 7 0 000 14zM10 6v4l3 2", ticket: "M3 6h14v3a1.5 1.5 0 000 3v3H3v-3a1.5 1.5 0 000-3zM11 6v9",
@@ -3386,6 +4364,7 @@ const OVERVIEW = {
 export default function Sidebar(p) {
   const { registry, openIds, workspaces, actions: a, display: dsp, screens, screenActions: sa } = p;
   const { t, pref, lang, setPref } = useI18n();
+  const dbg = useDebug();
   const llm = useLlm();
   const np = useNotifyPrefs();
   const [open, setOpen] = useState(false); // toujours réduit en « + » au démarrage
@@ -3543,6 +4522,8 @@ export default function Sidebar(p) {
           {row("bk-save", "save", t("Sauvegarder la configuration…"), () => window.dashboard.backup.save(), false, { title: t("Zip : tuiles, registre, thème, coffre chiffré, MCP ajoutés, skills générés") })}
           {row("bk-restore", "save", t("Restaurer une sauvegarde…"), () => window.dashboard.backup.restore(), false, { title: t("L'état actuel est d'abord archivé") })}
         </>}
+        {sec(t("Diagnostic"))}
+        {row("dbg", "gear", t("Mode débogage"), () => (dbg.on ? stopDebug() : startDebug()), dbg.on, { toggle: true, sw: true, title: t("Enregistre console, erreurs et appels réseau ; à la désactivation, une fenêtre propose d'enregistrer le rapport complet") })}
         {sec("LLM")}
         {row("cfg-llm", "llm", t("Moteur LLM…"), () => { window.dispatchEvent(new Event("open-llm-panel")); close(); }, false, { title: t("Moteur, modèle local, accélération GPU, threads, actualisation") })}
         {sec("Language")}
@@ -3595,6 +4576,9 @@ export default function Sidebar(p) {
         {row("vault", "vault", vaultExists ? t("Coffre de secrets") : t("Créer le coffre de secrets"), () => { a.vault(); close(); }, openIds.has("vault"), { title: t("Mots de passe et secrets chiffrés") })}
         {row("note", "note", t("Note post-it"), () => { a.note(); close(); }, false, { title: t("Post-it (une nouvelle note à chaque clic)") })}
         {row("calc", "calc", t("Calculatrice"), () => { a.calc(); close(); }, false, { title: t("Calculatrice (clavier géré)") })}
+        {row("sheet", "sheet", t("Tableur"), () => { a.sheet(); close(); }, false, { title: t("Tableur : formules, graphiques, import / export Excel et LibreOffice (une nouvelle tuile à chaque clic)") })}
+        {row("chat", "chat", t("Chat LLM"), () => { a.chat(); close(); }, false, { title: t("Chat LLM : discuter avec le modèle actif, avec ou sans MCP en lecture seule (une nouvelle tuile à chaque clic)") })}
+        {row("report", "report", t("Rapport"), () => { a.report(); close(); }, false, { title: t("Rapport : indicateurs et graphiques alimentés par une API, un MCP, une feuille ou du JSON (une nouvelle tuile à chaque clic)") })}
         {row("mail", "mail", t("Client mail"), () => { a.mail(); close(); }, false, { title: t("Client mail IMAP/POP3 + SMTP : lire, écrire, supprimer, déplacer… (une nouvelle tuile à chaque clic)") })}
         {row("wx", "wx", t("Météo"), () => { a.weather(); close(); }, false, { title: t("Météo : image, ville et température (°C / °F) d'après le MCP météo, une nouvelle tuile à chaque clic") })}
         {row("clock", "clock", t("Horloge"), () => { a.clock(); close(); }, false, { title: t("Horloge : l'heure d'une ville au choix, en numérique ou sur cadran (une nouvelle tuile à chaque clic)") })}
@@ -4099,11 +5083,13 @@ export default function TerminalTile({ tileId, theme, onFocus }) {
 
 ```
 
-<!-- FILE: frontend/src/Tile.jsx sha256=f72beb2e93910310da95f0148f2ae944ccd36443d6ea746d8240fe857cc513ef -->
+<!-- FILE: frontend/src/Tile.jsx sha256=6245e52e2e94e35158749edba848b95f796d6296e1c33d279b536b6d2b152ca2 -->
 ```jsx
 import { useCallback, useEffect, useRef, useState, lazy, memo, Suspense } from "react";
 import { RefreshPulse } from "./refreshPulse.js";
 import { useT } from "./i18n.jsx";
+import { printNode } from "./printHtml.js";
+const PRINTABLE = new Set(["skill", "mcp", "detail", "tool", "note", "mail", "calendar", "knowledge", "kdoc", "weather", "clock", "system", "health", "chat"]);
 import SkillTile from "./SkillTile.jsx";
 import DetailTile, { DetailView } from "./DetailTile.jsx";
 import McpTile from "./McpTile.jsx";
@@ -4116,6 +5102,10 @@ const LlmActivityTile = lazy(() => import("./LlmActivityTile.jsx"));
 import VaultTile from "./VaultTile.jsx";
 import SecretTile from "./SecretTile.jsx";
 import NoteTile from "./NoteTile.jsx";
+import SheetTile from "./SheetTile.jsx";
+import Boundary from "./Boundary.jsx";
+import ChatTile from "./ChatTile.jsx";
+import ReportTile from "./ReportTile.jsx";
 const CalcTile = lazy(() => import("./CalcTile.jsx"));
 import MailTile from "./MailTile.jsx";
 const KnowledgeTile = lazy(() => import("./KnowledgeTile.jsx"));
@@ -4186,6 +5176,7 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
 
   return (
     <section
+      data-tile-id={tile.id}
       className={`tile${tile.type === "weather" ? " tile-wx" : ""}${mini ? " tile-mini" : ""}${maxi ? " tile-max" : ""}`}
       style={{ ...(maxi ? {} : { left: tile.x, top: tile.y, width: tile.w, height: tile.h }), zIndex: maxi ? 9000 : tile.z, "--tile-fg": tile.color || undefined, "--tile-bg": tile.bg || undefined }}
       onPointerDownCapture={onFocus}
@@ -4217,6 +5208,15 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
             </svg>
           </button>
         )}
+        {PRINTABLE.has(tile.type) && (
+          <button className="tile-btn tile-printbtn" onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => printNode(e.currentTarget.closest(".tile").querySelector(".tile-body"), { title })}
+            title={t("Imprimer ou enregistrer en PDF")}>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3.5 5V1.5h7V5M3.5 10.5h-2v-5h11v5h-2M3.5 8.5h7v4h-7z" />
+            </svg>
+          </button>
+        )}
         {!mini && (
           <button className="tile-btn tile-maxbtn" onPointerDown={(e) => e.stopPropagation()} onClick={() => setMaxi((v) => !v)}
             title={maxi ? t("Reprendre la taille initiale") : t("Agrandir sur tout le dashboard")} aria-pressed={maxi}>
@@ -4231,7 +5231,7 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
       </header>
       {sun > 0 && <div className="tile-sun" key={sun} aria-hidden="true" />}
       <RefreshPulse.Provider value={pulse}>
-      <div className="tile-body"><Suspense fallback={null}>
+      <div className="tile-body"><Boundary id={tile.id} resetKey={tile.type} onClose={onClose}><Suspense fallback={null}>
         {tile.type === "url" && <WebTile url={tile.url} onZoom={setZoom} onFocus={onFocus} />}
         {tile.type === "skill" && <SkillTile onProblem={problem} skill={tile.skill} refresh={tile.refresh} onRefresh={(refresh) => onChange({ refresh })} onOpenDetail={onOpenDetail} />}
         {tile.type === "detail" && <DetailTile skill={tile.skill} itemId={tile.itemId} />}
@@ -4249,6 +5249,9 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
         {tile.type === "secret" && <SecretTile secretId={tile.secretId} onClose={onClose} />}
         {tile.type === "note" && <NoteTile text={tile.text} onText={(text) => onChange({ text })} />}
         {tile.type === "calc" && <CalcTile />}
+        {tile.type === "sheet" && <SheetTile sheetId={tile.id} />}
+        {tile.type === "chat" && <ChatTile chat={tile.chat} onChat={(chat) => onChange({ chat })} />}
+        {tile.type === "report" && <ReportTile reportId={tile.id} onOpenDetail={onOpenDetail} />}
         {tile.type === "skillgen" && <SkillGenTile />}
         {tile.type === "mcpadd" && <McpAddTile />}
         {tile.type === "mail" && <MailTile account={tile.account} onAccount={(account) => onChange({ account })} />}
@@ -4262,7 +5265,7 @@ function Tile({ tile, onChange, onClose, onFocus, onOpenDetail }) {
         {tile.type === "clock" && <ClockTile clock={tile.clock} onClock={(clock, opts) => onChange({ clock, ...(opts?.resize ? { w: 220, h: 240 } : {}), ...(clock.city.name !== tile.clock?.city?.name ? { title: clock.city.name } : {}) })}
           onEditing={(v) => { setLaunchEdit(v); if (v) onChange({ w: Math.max(ref.current.w, 280), h: Math.max(ref.current.h, 400) }); }} />}
         {tile.type === "tool" && <DetailView data={tile.data} />}
-      </Suspense></div>
+      </Suspense></Boundary></div>
       </RefreshPulse.Provider>
       {!maxi && <div className="tile-resize" onPointerDown={startResize} title={t("Redimensionner")} />}
     </section>
@@ -4761,6 +5764,110 @@ export default function WebTile({ url, onZoom, onFocus }) {
 
 ```
 
+<!-- FILE: frontend/src/XChart.jsx sha256=a23d23cd71466e618e28231015efc2dacb70df31a708cdb9a2db8ee34a754e9f -->
+```jsx
+import { useMemo } from "react";
+import { parseRef, isErr } from "./sheet/engine.js";
+
+// Graphique importé d'Excel (barres/colonnes, courbes, aires, secteurs, anneau, nuage de points), en SVG.
+// Les données sont relues à chaque calcul du classeur : le graphique suit donc les cellules (formules, import de données).
+const MAXPTS = 400;
+const readRef = (ev, own, ref) => {
+  const a = ref && parseRef(ref.replace(/^=/, "")); if (!a) return null;
+  const si = a.sheet != null ? ev.sheetIdx(a.sheet) : own; if (si < 0) return null;
+  const g = ev.rangeOf(si, a.r, a.c, a.to ? a.to.r : a.r, a.to ? a.to.c : a.c); if (!g || isErr(g) || !g.rows) return null;
+  return g.rows.flat();
+};
+const num = (v) => (typeof v === "number" && isFinite(v) ? v : typeof v === "boolean" ? +v : parseFloat(String(v).replace(",", ".")));
+const nice = (max) => { if (!(max > 0)) return 1; const p = 10 ** Math.floor(Math.log10(max)), m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+const fmt = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "M" : Math.abs(v) >= 1e4 ? (v / 1e3).toFixed(0) + "k" : String(Math.round(v * 100) / 100));
+
+export default function XChart({ chart, ev, si, w, h }) {
+  const data = useMemo(() => {
+    const series = chart.series.map((s, i) => {
+      let ys = (readRef(ev, si, s.val) || s.valLit || []).map(num), cats = readRef(ev, si, s.cat) || s.catLit || [];
+      const nm = s.nameRef ? readRef(ev, si, s.nameRef)?.[0] : s.name;
+      if (ys.length > MAXPTS) { const k = Math.ceil(ys.length / MAXPTS); ys = ys.filter((_, j) => j % k === 0); cats = cats.filter((_, j) => j % k === 0); }
+      return { name: nm == null || nm === "" ? "" : String(nm), ys, cats, color: s.color || `var(--dc-${(i % 8) + 1})`, pts: s.pts || {} };
+    });
+    return series;
+  }, [chart, ev, si]);
+  if (w < 60 || h < 50) return null;
+  const type = chart.type, pie = type === "pie" || type === "doughnut";
+  const title = chart.title ? 18 : 0, legend = data.length > 1 || pie ? 16 : 0;
+  const padL = pie ? 6 : type === "bar" && chart.dir === "bar" ? 74 : 40, padB = pie ? 6 : 22, padT = 8 + title, padR = 8;
+  const px = padL, py = padT, pw = Math.max(10, w - padL - padR), ph = Math.max(10, h - padT - padB - legend);
+  const n = Math.max(0, ...data.map((s) => s.ys.length));
+  const Frame = ({ children }) => (
+    <svg className="xchart-svg" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title || "chart"}>
+      <rect width={w} height={h} className="xc-bg" rx="4" />
+      {chart.title && <text x={w / 2} y={14} textAnchor="middle" className="xc-title">{chart.title}</text>}
+      {children}
+      {legend > 0 && !pie && <g>{data.map((s, i) => { const x = 8 + i * Math.min(110, (w - 16) / data.length); return <g key={i}><rect x={x} y={h - 12} width="8" height="8" fill={s.color} /><text x={x + 11} y={h - 4} className="xc-lbl">{s.name.slice(0, 14)}</text></g>; })}</g>}
+    </svg>);
+  if (!n) return <Frame><text x={w / 2} y={h / 2} textAnchor="middle" className="xc-lbl">—</text></Frame>;
+
+  if (pie) {
+    const s = data[0], vals = s.ys.map((v) => (isFinite(v) && v > 0 ? v : 0)), tot = vals.reduce((a, b) => a + b, 0) || 1;
+    const R = Math.min(pw, ph) / 2 - 4, cx = w / 2, cy = padT + ph / 2, r0 = type === "doughnut" ? R * 0.55 : 0;
+    let a0 = -Math.PI / 2;
+    return (<Frame>{vals.map((v, i) => {
+      const a1 = a0 + (v / tot) * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0, p = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+      const [x0, y0] = p(R, a0), [x1, y1] = p(R, Math.min(a1, a0 + Math.PI * 2 - 1e-4)), [xi, yi] = p(r0, a1), [xj, yj] = p(r0, a0);
+      const d = v / tot >= 0.9999 && !r0 ? `M${cx - R},${cy}a${R},${R} 0 1,0 ${2 * R},0a${R},${R} 0 1,0 ${-2 * R},0` : `M${x0},${y0}A${R},${R} 0 ${big} 1 ${x1},${y1}${r0 ? `L${xi},${yi}A${r0},${r0} 0 ${big} 0 ${xj},${yj}Z` : `L${cx},${cy}Z`}`;
+      const mid = (a0 + a1) / 2; a0 = a1;
+      return <g key={i}><path d={d} fill={s.pts[i] || `var(--dc-${(i % 8) + 1})`} className="xc-slice"><title>{`${s.cats[i] ?? i + 1}: ${fmt(v)}`}</title></path>
+        {v / tot > 0.06 && <text x={cx + (R + r0) / 2 * Math.cos(mid)} y={cy + (R + r0) / 2 * Math.sin(mid) + 3} textAnchor="middle" className="xc-val">{Math.round((v / tot) * 100)}%</text>}</g>;
+    })}
+      {data[0].cats.length > 0 && <g>{vals.slice(0, 6).map((_, i) => <g key={i}><rect x={8 + i * Math.min(100, (w - 16) / Math.min(6, vals.length))} y={h - 12} width="8" height="8" fill={s.pts[i] || `var(--dc-${(i % 8) + 1})`} /><text x={19 + i * Math.min(100, (w - 16) / Math.min(6, vals.length))} y={h - 4} className="xc-lbl">{String(s.cats[i] ?? "").slice(0, 12)}</text></g>)}</g>}
+    </Frame>);
+  }
+
+  const horiz = type === "bar" && chart.dir === "bar", stacked = chart.grouping === "stacked" || chart.grouping === "percentStacked", pct = chart.grouping === "percentStacked";
+  const scatter = type === "scatter";
+  const xs = scatter ? data[0].cats.map(num) : null;
+  let lo = 0, hi = 0;
+  if (stacked && (type === "bar" || type === "area")) {
+    for (let i = 0; i < n; i++) { let pos = 0, neg = 0; for (const s of data) { const v = isFinite(s.ys[i]) ? s.ys[i] : 0; v >= 0 ? (pos += v) : (neg += v); } hi = Math.max(hi, pct ? 100 : pos); lo = Math.min(lo, neg); }
+  } else for (const s of data) for (const v of s.ys) if (isFinite(v)) { hi = Math.max(hi, v); lo = Math.min(lo, v); }
+  if (scatter) { const all = data.flatMap((s) => s.ys.filter(isFinite)); lo = Math.min(0, ...all); }
+  const step = nice((hi - lo) / 4 || 1), top = Math.ceil(hi / step) * step || step, bot = lo < 0 ? Math.floor(lo / step) * step : 0, span = top - bot || 1;
+  const ticks = []; for (let k = 0; k <= 12 && bot + k * step <= top + 1e-9; k++) ticks.push(bot + k * step);
+  const vpos = (v) => (horiz ? px + ((v - bot) / span) * pw : py + ph - ((v - bot) / span) * ph);
+  const xmin = scatter ? Math.min(...xs.filter(isFinite)) : 0, xmax = scatter ? Math.max(...xs.filter(isFinite)) : 1, xspan = xmax - xmin || 1;
+  const cpos = (i) => (scatter ? px + (((xs[i] ?? i) - xmin) / xspan) * pw : horiz ? py + ((i + 0.5) / n) * ph : px + ((i + 0.5) / n) * pw);
+  const band = (horiz ? ph : pw) / n, skip = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((horiz ? ph / 12 : pw / 48)))));
+  const label = (i) => { const c = data[0].cats[i]; return c == null ? String(i + 1) : String(typeof c === "number" && c > 20000 && c < 80000 ? new Date((c - 25569) * 864e5).toLocaleDateString() : c); };
+  return (<Frame>
+    {ticks.map((v, i) => horiz
+      ? <g key={i}><line x1={vpos(v)} x2={vpos(v)} y1={py} y2={py + ph} className="xc-grid" /><text x={vpos(v)} y={py + ph + 12} textAnchor="middle" className="xc-lbl">{fmt(v)}</text></g>
+      : <g key={i}><line x1={px} x2={px + pw} y1={vpos(v)} y2={vpos(v)} className="xc-grid" /><text x={px - 4} y={vpos(v) + 3} textAnchor="end" className="xc-lbl">{fmt(v)}</text></g>)}
+    {!scatter && Array.from({ length: n }, (_, i) => i).filter((i) => i % skip === 0).map((i) => horiz
+      ? <text key={i} x={px - 4} y={cpos(i) + 3} textAnchor="end" className="xc-lbl">{label(i).slice(0, 8)}</text>
+      : <text key={i} x={cpos(i)} y={py + ph + 12} textAnchor="middle" className="xc-lbl">{label(i).slice(0, 8)}</text>)}
+    {type === "bar" && data.map((s, k) => s.ys.map((v, i) => {
+      if (!isFinite(v)) return null;
+      const col = s.pts[i] || s.color;
+      let a, b;
+      if (stacked) { let base = 0; for (let j = 0; j < k; j++) { const u = data[j].ys[i]; if (isFinite(u) && (u >= 0) === (v >= 0)) base += u; } const sc = pct ? 100 / (data.reduce((t, d) => t + (isFinite(d.ys[i]) ? Math.abs(d.ys[i]) : 0), 0) || 1) : 1; a = vpos(base * sc); b = vpos((base + v) * sc); }
+      else { a = vpos(0); b = vpos(v); }
+      const bw = stacked ? band * 0.7 : (band * 0.8) / data.length, off = stacked ? band * 0.15 : band * 0.1 + k * bw, c0 = (horiz ? py : px) + i * band + off;
+      return horiz ? <rect key={`${k}-${i}`} x={Math.min(a, b)} y={c0} width={Math.abs(b - a)} height={bw} fill={col}><title>{`${s.name} ${label(i)}: ${fmt(v)}`}</title></rect>
+        : <rect key={`${k}-${i}`} x={c0} y={Math.min(a, b)} width={bw} height={Math.abs(b - a)} fill={col}><title>{`${s.name} ${label(i)}: ${fmt(v)}`}</title></rect>;
+    }))}
+    {(type === "line" || type === "scatter" || type === "area") && data.map((s, k) => {
+      const base = stacked && type === "area" ? Array.from({ length: n }, (_, i) => data.slice(0, k).reduce((t, d) => t + (isFinite(d.ys[i]) ? d.ys[i] : 0), 0)) : null;
+      const pts = s.ys.map((v, i) => (isFinite(v) ? [cpos(i), vpos(v + (base ? base[i] : 0)), i] : null)).filter(Boolean); if (!pts.length) return null;
+      const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
+      return <g key={k}>{type === "area" && <path d={`${line}L${pts[pts.length - 1][0]},${vpos(0)}L${pts[0][0]},${vpos(0)}Z`} fill={s.color} opacity="0.55" />}
+        <path d={line} fill="none" stroke={s.color} strokeWidth="1.6" />{pts.length <= 40 && type !== "area" && pts.map((p) => <circle key={p[2]} cx={p[0]} cy={p[1]} r="2.2" fill={s.color} />)}</g>;
+    })}
+    <line x1={px} x2={px + pw} y1={horiz ? py + ph : vpos(0)} y2={horiz ? py + ph : vpos(0)} className="xc-axis" />
+  </Frame>);
+}
+
+```
+
 <!-- FILE: frontend/src/alertRules.js sha256=7dd51a1815944ec4ddcaf52e5bf9fb4b4eda7c6f10064acabaab7815bc068f57 -->
 ```javascript
 // Déclencheurs personnalisés d'une tuile MCP : tile.alert.rules = { down, keyword, min }.
@@ -4845,10 +5952,10 @@ export function alignTiles(tiles, areaW = window.innerWidth) {
 
 ```
 
-<!-- FILE: frontend/src/api.js sha256=21be227af8bada3e8696209d680398697d7ac53e7c24d9bdd18e411c164e32e1 -->
+<!-- FILE: frontend/src/api.js sha256=bee1097b2a1036eafdeeed2b9093275afb8e7b6ab82ef9aa7d0b6d6570d7a447 -->
 ```javascript
 // En dev, le proxy Vite sert /api ; en prod (file:// dans Electron) on vise la Gateway directement.
-export const API = import.meta.env.DEV ? "" : "http://127.0.0.1:8000";
+export const API = import.meta.env?.DEV ? "" : "http://127.0.0.1:8000";
 
 export const getSkills = () => fetch(`${API}/api/skills`).then((r) => r.json());
 export const getLayout = () => fetch(`${API}/api/layout`).then((r) => r.json());
@@ -4903,11 +6010,18 @@ async function secureCall(path, method = "GET", body) {
   return data;
 }
 export const secureGet = (path) => secureCall(path);
+export const securePost = (path, body) => secureCall(path, "POST", body);
 export const soundsApi = {
   list: () => secureCall("/api/sounds"),
   add: (name, data) => secureCall("/api/sounds/add", "POST", { name, data }),
   get: (name) => secureCall(`/api/sounds/get?name=${encodeURIComponent(name)}`),
   remove: (name) => secureCall("/api/sounds/remove", "POST", { name }),
+};
+export const excelApi = {
+  list: () => secureCall("/api/excel"),
+  save: (name, data) => secureCall("/api/excel/save", "POST", { name, data }),
+  get: (name) => secureCall(`/api/excel/get?name=${encodeURIComponent(name)}`),
+  remove: (name) => secureCall("/api/excel/remove", "POST", { name }),
 };
 const vaultCall = (path, method, body) => secureCall(`/api/vault/${path}`, method, body);
 const q = (id) => `?id=${encodeURIComponent(id)}`;
@@ -5016,6 +6130,12 @@ export const saveScreens = (s) => put("/api/screens", s);
 export const getWorkspaces = () => fetch(`${API}/api/workspaces`).then((r) => r.json());
 export const saveWorkspaces = (ws) => put("/api/workspaces", ws);
 
+// Tuile Chat : conversation avec le LLM actif (mcp = nom d'un MCP en lecture seule, ou vide)
+export const chatApi = {
+  send: (messages, mcp) => secureCall("/api/chat", "POST", { messages, mcp: mcp || "" }),
+  mcps: () => fetch(`${API}/api/mcps/catalog`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+};
+
 ```
 
 <!-- FILE: frontend/src/colors.js sha256=5864ad569131d8082c5bce77fb9f05a8c6a5f683311a810575baf8bb53a60821 -->
@@ -5058,6 +6178,144 @@ export function colorize(tiles, others = []) {
   const out = [];
   for (const t of tiles) out.push(t.bg && t.color ? t : { ...t, ...themeColors([...tiles, ...out, ...others], t.type) });
   return out;
+}
+
+```
+
+<!-- FILE: frontend/src/debug.js sha256=44c6162056b152d3035a11ddd2b714017a542dd1b0b77e40064114bdd24dfd15 -->
+```javascript
+// Mode débogage : désactivé par défaut. Une fois activé, il garde en mémoire (tampon circulaire) la console, les erreurs, les appels
+// réseau vers la Gateway (méthode, chemin, statut, durée : jamais les corps, en-têtes ni valeurs de requête) et un instantané des tuiles
+// (type, position, taille). À la désactivation, `stop()` renvoie le rapport à enregistrer ; rien ne quitte la machine.
+import { useSyncExternalStore } from "react";
+import { API } from "./api.js";
+
+const KEY = "dashboard-debug";
+const MAX = 3000;
+const LEVELS = ["log", "info", "warn", "error", "debug"];
+
+let on = false;
+let buf = [];
+let started = 0;
+let restore = null;
+let report = null; // rapport prêt à enregistrer (fenêtre de fin de session)
+const subs = new Set();
+const emit = () => subs.forEach((f) => f());
+
+export function redact(text) {
+  return String(text)
+    .replace(/(bearer\s+)[\w.~+/=-]{8,}/gi, "$1[masqué]")
+    .replace(/((?:token|password|passwd|secret|api[_-]?key|authorization|cookie)["']?\s*[:=]\s*["']?)[^\s"',;&}]{3,}/gi, "$1[masqué]")
+    .replace(/([?&](?:token|key|password|secret|auth)=)[^&\s"']+/gi, "$1[masqué]");
+}
+
+const clip = (s, n = 2000) => { const x = redact(s); return x.length > n ? x.slice(0, n) + "…[tronqué]" : x; };
+const fmt = (a) => { try { return typeof a === "string" ? a : a instanceof Error ? `${a.name}: ${a.message}\n${a.stack || ""}` : JSON.stringify(a); } catch { return String(a); } };
+
+export function push(kind, data) {
+  if (!on) return;
+  buf.push({ t: Date.now() - started, kind, ...data });
+  if (buf.length > MAX) buf.splice(0, buf.length - MAX);
+}
+
+// Chemin seul : les valeurs de la query string (jetons, filtres) ne sont jamais conservées.
+export function safeUrl(u) {
+  try {
+    const x = new URL(String(u), "http://local");
+    const keys = [...x.searchParams.keys()];
+    return x.pathname + (keys.length ? `?${keys.join("&")}` : "");
+  } catch { return String(u).slice(0, 80); }
+}
+
+function hook() {
+  const saved = { console: {}, fetch: window.fetch };
+  for (const lv of LEVELS) {
+    const orig = console[lv];
+    saved.console[lv] = orig;
+    console[lv] = (...a) => { push("console", { level: lv, msg: clip(a.map(fmt).join(" ")) }); orig.apply(console, a); };
+  }
+  const onErr = (e) => push("error", { msg: clip(e.message || String(e.error)), src: `${String(e.filename || "").split("/").pop()}:${e.lineno || 0}`, stack: clip(e.error?.stack || "", 3000) });
+  const onRej = (e) => push("error", { msg: clip(`Promesse rejetée : ${fmt(e.reason)}`), stack: clip(e.reason?.stack || "", 3000) });
+  window.addEventListener("error", onErr);
+  window.addEventListener("unhandledrejection", onRej);
+  window.fetch = async (input, init) => {
+    const url = safeUrl(typeof input === "string" ? input : input?.url), method = (init?.method || input?.method || "GET").toUpperCase(), t0 = performance.now();
+    try {
+      const r = await saved.fetch.call(window, input, init);
+      push("net", { method, url, status: r.status, ms: Math.round(performance.now() - t0) });
+      return r;
+    } catch (e) {
+      push("net", { method, url, error: clip(e.message), ms: Math.round(performance.now() - t0) });
+      throw e;
+    }
+  };
+  return () => {
+    for (const lv of LEVELS) console[lv] = saved.console[lv];
+    window.fetch = saved.fetch;
+    window.removeEventListener("error", onErr);
+    window.removeEventListener("unhandledrejection", onRej);
+  };
+}
+
+export function snapshot() {
+  const root = document.documentElement;
+  const tiles = [...document.querySelectorAll(".tile")].map((el) => ({
+    id: el.dataset.tileId || undefined, title: el.querySelector(".tile-title")?.textContent?.slice(0, 40),
+    x: Math.round(el.offsetLeft), y: Math.round(el.offsetTop), w: el.offsetWidth, h: el.offsetHeight,
+  }));
+  return {
+    theme: root.dataset.theme, eco: root.dataset.eco, lang: root.lang, tiles,
+    storageKeys: Object.keys(localStorage).filter((k) => k.startsWith("dashboard")),
+    userAgent: navigator.userAgent, screen: `${screen.width}x${screen.height}@${window.devicePixelRatio}`, window: `${innerWidth}x${innerHeight}`,
+    jsHeapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null,
+  };
+}
+
+export const isOn = () => on;
+
+export function start() {
+  if (on) return;
+  on = true; started = Date.now(); buf = []; report = null;
+  restore = hook();
+  localStorage.setItem(KEY, "1");
+  push("session", { msg: "Mode débogage activé" });
+  emit();
+}
+
+// Arrête la collecte et prépare le rapport (renvoyé aussi, et lisible par `pendingReport()` pour la fenêtre d'enregistrement).
+export async function stop() {
+  if (!on) return null;
+  push("session", { msg: "Mode débogage désactivé" });
+  const events = buf.slice();
+  const durationS = Math.round((Date.now() - started) / 1000);
+  const snap = snapshot();
+  let host = null;
+  try { host = await window.dashboard?.debug?.collect?.(); } catch { /* hors Electron */ }
+  let health = null;
+  try { const r = await fetch(`${API}/api/health`); if (r.ok) health = await r.json(); } catch { /* Gateway indisponible */ }
+  restore?.(); restore = null; on = false; buf = [];
+  localStorage.removeItem(KEY);
+  report = {
+    format: "dashboard-debug/1", generated: new Date().toISOString(), durationS,
+    counts: { events: events.length, errors: events.filter((e) => e.kind === "error" || e.level === "error").length, net: events.filter((e) => e.kind === "net").length },
+    interface: snap, host, health, events,
+  };
+  emit();
+  return report;
+}
+
+export const pendingReport = () => report;
+export const dismissReport = () => { report = null; emit(); };
+export const reportText = (r) => redact(JSON.stringify(r, null, 1));
+
+// Reprise après un rechargement de la fenêtre pendant une session de débogage.
+export function resume() { if (localStorage.getItem(KEY) === "1") start(); }
+
+const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
+export function useDebug() {
+  const o = useSyncExternalStore(subscribe, () => on);
+  const r = useSyncExternalStore(subscribe, () => report);
+  return { on: o, report: r };
 }
 
 ```
@@ -5118,7 +6376,7 @@ export const useT = () => useContext(Ctx).t;
 
 ```
 
-<!-- FILE: frontend/src/infoContent.js sha256=f3f483d586cb8127329c44528556596acaa173a2f66cb48601068aba647e1567 -->
+<!-- FILE: frontend/src/infoContent.js sha256=65a910fb26395fc4a5c84c7e56e0bc73d78c3bf0ac77f128273e45301ead9400 -->
 ```javascript
 // Contenu du didacticiel, FR et EN côte à côte (aucune clé de traduction à synchroniser).
 // imgs : noms de captures (src/assets/tutorial/<langue>-<nom>.jpg, générées par scripts/screenshots).
@@ -5300,6 +6558,9 @@ export const CHAPTERS = [
       "Le compte (serveurs, adresse, identifiant, mot de passe) n'existe que dans le coffre chiffré : aucun fichier du projet ne le contient.",
       "Lanceur d'application : mini-tuile (icône + nom) qui démarre l'application pointée, choisie avec « Parcourir… » (exécutable, raccourci .desktop, document) ou tapée (nom de commande du PATH). L'icône se choisit dans une liste livrée avec le dashboard (ou reprend celle de l'application) et prend les couleurs du thème ; elle réagit comme les tuiles : halo au survol, contour tournant et lever de soleil à chaque lancement en thème Braise. Le lancement est fait par Electron, sans shell, uniquement pour la cible enregistrée dans la tuile.",
       "Horloge : l'heure d'une ville au choix, en numérique (24 h ou AM/PM) ou sur cadran, dans une mini-tuile. La ville se choisit avec ⚙ (fuseau donné par la recherche) ; le bouton 🕐 bascule cadran / numérique. Un petit monument du pays à gauche du nom de la ville (cathédrale pour la France, Big Ben, Colisée, torii, pyramides…). Menu + > Apps > Horloge.",
+      "Rapport : tuile de tableau de bord de données configurable (indicateurs KPI, courbes/colonnes à double axe, classement, répartition, tableau, entonnoir). Les sources sont une API HTTP (JSON/CSV, jeton dans le coffre), un outil MCP en lecture seule, une feuille du Tableur ou du JSON collé. ⚙ Configurer pour ajouter des blocs, choisir les champs, l'actualisation automatique et le style (thème ou papier clair) ; Imprimer / PDF ; « Exemple » charge un rapport complet. Menu + > Apps > Rapport.",
+      "Tableur : formules Excel (~160 fonctions FR/EN, LET, LAMBDA, FILTER, SORT, XLOOKUP, références de tableaux, résultats qui se déversent), vérifiées contre les valeurs calculées par Excel sur des classeurs réels. L'import .xlsx/.xltx/.ods reprend les graphiques (barres, courbes, aires, secteurs, nuages), qui suivent les cellules. « 🗂 Dossier Excel » range les classeurs dans le dossier Excel du Dashboard (enregistrer, rouvrir, télécharger, supprimer) : il est sauvegardé et restauré avec le reste.",
+      "Chat : tuile de discussion avec le LLM local, des points animés signalent la réponse à venir. Mode débogage (menu + > Diagnostic) : journal des erreurs et des appels, secrets masqués, copiable pour un rapport. Résilience : une erreur dans une tuile (ou dans un graphique importé) affiche un repli avec « Réessayer » / « Fermer la tuile » et ne plante jamais le Dashboard.",
       "Météo : mini-tuile avec une image (soleil, nuage, pluie, neige, orage…), le nom de la ville et la température. Au survol seulement, l'image s'anime : nuage qui arrive, pluie ou neige qui tombe, soleil qui tourne et brille, éclair, brouillard qui glisse, lune qui luit (coupé en mode économique). Le ⚙ de la tuile permet de chercher une ville et de choisir l'unité (Celsius ou Fahrenheit) ; le bouton °C/°F la change d'un clic. Un clic sur la tuile ouvre le détail : ressenti, humidité, vent, précipitations et prévisions sur 5 jours. Données : Open-Meteo, gratuit, sans compte ni clé.",
       "Santé de l'application : charge machine, CPU/mémoire de la Gateway, moteur LLM, processus MCP et orphelins. « Nettoyer les orphelins » les arrête ; « Stop / Start » arrête tout (Gateway, MCP, LLM) puis relance proprement et recharge la fenêtre.",
       "Écrans (menu + > ⚙ Réglages > Écrans) : jusqu'à 4 écrans, chacun avec ses tuiles et son thème. Le « + » à côté du dessin d'écran en crée un, un clic sur une boîte (ou F1 à F4) bascule, le « × » supprime le dernier.",
@@ -5315,6 +6576,9 @@ export const CHAPTERS = [
       "The account (servers, address, username, password) exists only in the encrypted vault: no project file contains it.",
       "App launcher: a mini tile (icon + name) that starts the pointed application, chosen with “Browse…” (executable, .desktop shortcut, document) or typed (a command name from PATH). The icon comes from a list shipped with the dashboard (or reuses the application's own) and takes the theme colors; it reacts like tiles do: glow on hover, rotating outline and sunrise at each launch in the Braise theme. Launching is done by Electron, without a shell, only for the target saved in the tile.",
       "Clock: the time in a city of your choice, digital (24 h or AM/PM) or on a dial, in a mini tile. Pick the city with ⚙ (time zone given by the search); the 🕐 button switches between dial and digital. A small landmark of the country appears left of the city name (cathedral for France, Big Ben, Colosseum, torii, pyramids…). Menu + > Apps > Clock.",
+      "Report: a configurable data-dashboard tile (KPIs, dual-axis lines/columns, ranking, breakdown, table, funnel). Sources are an HTTP API (JSON/CSV, token in the vault), a read-only MCP tool, a Spreadsheet sheet or pasted JSON. Use Configure to add blocks, pick fields, auto-refresh and style (theme or light paper); Print / PDF; “Example” loads a complete report. Menu + > Apps > Report.",
+      "Spreadsheet: Excel formulas (~160 FR/EN functions, LET, LAMBDA, FILTER, SORT, XLOOKUP, table references, spilling results), checked against Excel's own computed values on real workbooks. Importing .xlsx/.xltx/.ods brings the charts (bars, lines, areas, pies, scatter) which follow the cells. “🗂 Excel folder” stores workbooks in the Dashboard Excel folder (save, reopen, download, delete): it is backed up and restored with everything else.",
+      "Chat: a discussion tile with the local LLM, animated dots show the reply is coming. Debug mode (+ menu > Diagnostics): error and call log, secrets masked, copyable for a report. Resilience: an error in a tile (or in an imported chart) shows a fallback with “Retry” / “Close tile” and never crashes the Dashboard.",
       "Weather: a mini tile with an image (sun, cloud, rain, snow, thunderstorm…), the city name and the temperature. On hover only, the image animates: a cloud drifts in, rain or snow falls, the sun spins and shines, lightning flashes, fog slides, the moon glows (off in eco mode). The tile's ⚙ lets you search a city and pick the unit (Celsius or Fahrenheit); the °C/°F button switches it in one click. Clicking the tile opens the details: feels-like, humidity, wind, precipitation and a 5-day forecast. Data: Open-Meteo, free, no account or key.",
       "Application health: machine load, Gateway CPU/memory, LLM engine, MCP and orphan processes. “Clean up orphans” stops them; “Stop / Start” stops everything (Gateway, MCP, LLM), restarts cleanly and reloads the window.",
       "Screens (+ menu > ⚙ Settings > Screens): up to 4 screens, each with its own tiles and theme. The « + » next to the screen drawing creates one, click a box (or F1 to F4) to switch, the « × » deletes the last one.",
@@ -6293,7 +7557,7 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/locales/en/g4.js sha256=d0808e4f199f74b8eaeb9272312c14c0ea3d279040f53f5a5380dd21b15c37fe -->
+<!-- FILE: frontend/src/locales/en/g4.js sha256=9abb7ac554087bd0e018cd681673b59259452a42bff0f571268c0b90c9824cf0 -->
 ```javascript
 export default {
   // Recherche globale et TOTP
@@ -6475,6 +7739,224 @@ export default {
   "Déplacez une tuile par son en-tête. Palette : couleurs du texte et du fond. ⤢ : agrandir sur tout le dashboard. Coin en bas à droite : redimensionner. Double-clic sur le titre : renommer. × : fermer.": "Move a tile by its header. Palette: text and background colours. ⤢: enlarge over the whole dashboard. Bottom-right corner: resize. Double-click the title: rename. ×: close.",
   "Dans le menu « + », la section Aide ouvre le didacticiel complet avec captures et explications de chaque fonction. Elle est aussi dans la barre du haut (Aide).": "In the “+” menu, the Help section opens the full tutorial with screenshots and an explanation of every feature. It is also in the top bar (Help).",
   "Ce didacticiel est un écran virtuel : rien n'est enregistré. Relancez-le depuis le menu « + » > Réglages > Mode démo.": "This tutorial runs on a virtual screen: nothing is saved. Relaunch it from the “+” menu > Settings > Demo mode.",
+  "Tableur": "Spreadsheet",
+  "Tableur : formules, graphiques, import / export Excel et LibreOffice (une nouvelle tuile à chaque clic)": "Spreadsheet: formulas, charts, Excel and LibreOffice import / export (a new tile on each click)",
+  "Supprimer la feuille « {name} » ?": "Delete the sheet “{name}”?",
+  "Nom de la feuille": "Sheet name",
+  "Remplacer le classeur actuel par « {name} » ? (annulable avec Ctrl+Z)": "Replace the current workbook with “{name}”? (undo with Ctrl+Z)",
+  "classeur vide": "empty workbook",
+  "Dossier Excel indisponible : {m}": "Excel folder unavailable: {m}",
+  "Enregistré dans le dossier Excel : {n}": "Saved to the Excel folder: {n}",
+  "Enregistrement impossible : {m}": "Could not save: {m}",
+  "Téléchargement impossible : {m}": "Download failed: {m}",
+  "Supprimer « {name} » du dossier Excel ?": "Delete “{name}” from the Excel folder?",
+  "Suppression impossible : {m}": "Could not delete: {m}",
+  "Classeurs enregistrés dans le dossier Excel du Dashboard (sauvegardé et restauré)": "Workbooks stored in the Dashboard Excel folder (backed up and restored)",
+  "Dossier Excel": "Excel folder",
+  "Nom du classeur": "Workbook name",
+  "Aucun classeur dans le dossier Excel.": "No workbook in the Excel folder.",
+  "Ouvrir dans le tableur": "Open in the spreadsheet",
+  "Télécharger": "Download",
+  "Importé : {n} feuille(s)": "Imported: {n} sheet(s)",
+  "Import impossible : {m}": "Import failed: {m}",
+  "Export impossible : {m}": "Export failed: {m}",
+  "Impossible de lire le classeur (Gateway injoignable).": "Cannot read the workbook (Gateway unreachable).",
+  "Plage": "Range",
+  "Supprimer le graphique": "Delete chart",
+  "Sélectionne des cellules (la première ligne = les titres de colonnes) puis clique sur « Graphique ».": "Select cells (first row = column titles) then click “Chart”.",
+  "Annuler (Ctrl+Z)": "Undo (Ctrl+Z)",
+  "Rétablir (Ctrl+Y)": "Redo (Ctrl+Y)",
+  "Gras (Ctrl+B)": "Bold (Ctrl+B)",
+  "Italique (Ctrl+I)": "Italic (Ctrl+I)",
+  "Alignement": "Alignment",
+  "Couleur de fond": "Fill colour",
+  "Couleur du texte": "Text colour",
+  "Retirer fond et couleur": "Clear fill and colour",
+  "Format des nombres": "Number format",
+  "Standard": "General",
+  "Nombre 0": "Number 0",
+  "Nombre 0,00": "Number 0.00",
+  "Séparateur 1 234,56": "Separator 1,234.56",
+  "Pourcentage 0 %": "Percent 0%",
+  "Pourcentage 0,00 %": "Percent 0.00%",
+  "Euro (€)": "Euro (€)",
+  "Dollar ($)": "Dollar ($)",
+  "Date jj/mm/aaaa": "Date dd/mm/yyyy",
+  "Date et heure": "Date and time",
+  "Scientifique": "Scientific",
+  "Texte": "Text",
+  "Trier A→Z (la colonne active)": "Sort A→Z (active column)",
+  "Trier Z→A": "Sort Z→A",
+  "Insérer une ligne": "Insert row",
+  "Supprimer la ligne": "Delete row",
+  "Insérer une colonne": "Insert column",
+  "Supprimer la colonne": "Delete column",
+  "Ajouter un graphique d'après la sélection": "Add a chart from the selection",
+  "Afficher / masquer les graphiques": "Show / hide charts",
+  "Importer Excel (.xlsx), LibreOffice (.ods), CSV ou JSON": "Import Excel (.xlsx), LibreOffice (.ods), CSV or JSON",
+  "Importer": "Import",
+  "Exporter": "Export",
+  "Excel (.xlsx) — toutes les feuilles": "Excel (.xlsx) — all sheets",
+  "CSV — feuille active": "CSV — active sheet",
+  "JSON — classeur complet": "JSON — whole workbook",
+  "Cellule active": "Active cell",
+  "Fonctions": "Functions",
+  "Valeur ou formule, ex. =SOMME(A1:A10)": "Value or formula, e.g. =SUM(A1:A10)",
+  "Double-clic : renommer · clic droit : supprimer": "Double-click: rename · right-click: delete",
+  "Nouvelle feuille": "New sheet",
+  "Somme": "Sum",
+  "Moyenne": "Average",
+  "Nb": "Count",
+  "Échec de l'enregistrement, nouvel essai…": "Save failed, retrying…",
+  "Enregistré dans le projet": "Saved in the project",
+  "Feuille vide : rien à imprimer": "Empty sheet: nothing to print",
+  "Imprimer la feuille active (et les graphiques affichés)": "Print the active sheet (and the charts shown)",
+  "Imprimer": "Print",
+  "Liste de choix": "Choice list",
+  "Actualisation auto (minutes, 0 = manuelle)": "Auto refresh (minutes, 0 = manual)",
+  "Actualiser": "Refresh",
+  "Adresse (http / https)": "Address (http / https)",
+  "Aire": "Area",
+  "Ajoutez des colonnes.": "Add some columns.",
+  "Arguments (JSON)": "Arguments (JSON)",
+  "Aucune donnée.": "No data.",
+  "Axe": "Axis",
+  "Bloc": "Block",
+  "Calcul": "Calculation",
+  "Ce rapport est vide. Ajoutez des sources de données (API, MCP, feuille, JSON) puis des blocs.": "This report is empty. Add data sources (API, MCP, sheet, JSON) then blocks.",
+  "Champ axe X": "X axis field",
+  "Champ de comparaison": "Comparison field",
+  "Champ détail (optionnel)": "Detail field (optional)",
+  "Champ libellé": "Label field",
+  "Champ note (optionnel)": "Grade field (optional)",
+  "Champ valeur": "Value field",
+  "Chargement…": "Loading…",
+  "Charger l'exemple": "Load the example",
+  "Choisissez les séries à tracer.": "Choose the series to plot.",
+  "Choisissez une source.": "Choose a source.",
+  "Cliquer pour configurer": "Click to configure",
+  "Cliquer pour voir les données": "Click to see the data",
+  "Cliquez sur un bloc du rapport pour le configurer, ou ajoutez-en un avec « ＋ Bloc ».": "Click a block of the report to configure it, or add one with “＋ Block”.",
+  "Coffre verrouillé : déverrouillez-le pour lire les jetons de ce rapport.": "Vault locked: unlock it to read this report's tokens.",
+  "Colonne": "Column",
+  "Colonnes": "Columns",
+  "Configurer": "Configure",
+  "Conversion": "Conversion",
+  "Corps de la requête": "Request body",
+  "Couleur": "Colour",
+  "Courbe": "Line",
+  "Descendre": "Move down",
+  "Déverrouillez le coffre d'abord.": "Unlock the vault first.",
+  "Droite": "Right",
+  "échec d'enregistrement": "save failed",
+  "Enregistré dans le coffre — saisir pour remplacer": "Stored in the vault — type to replace",
+  "enregistrement…": "saving…",
+  "En-tête": "Header",
+  "En-tête secret": "Secret header",
+  "Exemple": "Example",
+  "Format": "Format",
+  "Forme": "Shape",
+  "Gauche": "Left",
+  "Identifiant de la tuile Tableur": "Spreadsheet tile id",
+  "Impossible de lire le rapport (Gateway indisponible).": "Cannot read the report (Gateway unavailable).",
+  "Imprimer ou enregistrer en PDF": "Print or save as PDF",
+  "JSON ou CSV": "JSON or CSV",
+  "La 1re ligne de la feuille donne les noms de colonnes.": "The first row of the sheet gives the column names.",
+  "Largeur": "Width",
+  "Les jetons et clés sont chiffrés dans le coffre, jamais dans le fichier du rapport.": "Tokens and keys are encrypted in the vault, never in the report file.",
+  "Libellé": "Label",
+  "Ligne n° (vide = toutes)": "Row no. (empty = all)",
+  "lignes": "rows",
+  "Lignes max": "Max rows",
+  "L'impression utilise toujours le fond clair.": "Printing always uses the light background.",
+  "Liste de lignes (chemin, vide = auto)": "Row list (path, empty = auto)",
+  "Maximum (vide = auto)": "Maximum (empty = auto)",
+  "Méthode": "Method",
+  "Mettre en évidence à partir de": "Highlight from",
+  "Monter": "Move up",
+  "{n} ligne(s) détectée(s)": "{n} row(s) detected",
+  "Nouvel en-tête": "New header",
+  "Options": "Options",
+  "Outil MCP (lecture seule)": "MCP tool (read-only)",
+  "Papier clair": "Light paper",
+  "Préfixe": "Prefix",
+  "Préfixe du détail": "Detail prefix",
+  "Rapport": "Report",
+  "Recharger toutes les sources": "Reload all sources",
+  "Remplace le rapport par un exemple complet": "Replaces the report with a full example",
+  "Retirer": "Remove",
+  "Retirer cette source": "Remove this source",
+  "secret": "secret",
+  "Série": "Series",
+  "Source": "Source",
+  "Sources": "Sources",
+  "Sous-titre": "Subtitle",
+  "Style": "Style",
+  "Suffixe": "Suffix",
+  "Supprimer ce bloc": "Delete this block",
+  "Tendance (vert / rouge)": "Trend (green / red)",
+  "Terminer": "Done",
+  "Tester / actualiser": "Test / refresh",
+  "texte / auto": "text / auto",
+  "Thème du Dashboard": "Dashboard theme",
+  "Titre": "Title",
+  "Titre du rapport": "Report title",
+  "Tracé": "Plot",
+  "Une baisse est positive": "A decrease is positive",
+  "Valeur": "Value",
+  "Valeurs au-dessus de {n} en évidence": "Values above {n} highlighted",
+  "Valeur (stockée dans le coffre)": "Value (stored in the vault)",
+  "Variation": "Change",
+  "Auto": "Auto",
+  "Entier": "Integer",
+  "1 décimale": "1 decimal",
+  "2 décimales": "2 decimals",
+  "Compact (1,5 M)": "Compact (1.5 M)",
+  "Pourcentage": "Percentage",
+  "Dernière valeur": "Last value",
+  "Première valeur": "First value",
+  "Minimum": "Minimum",
+  "Maximum": "Maximum",
+  "Nombre de lignes": "Row count",
+  "Aucune": "None",
+  "Vs un champ": "Vs a field",
+  "Vs ligne précédente": "Vs previous row",
+  "Barre empilée": "Stacked bar",
+  "Anneau": "Donut",
+  "API HTTP (JSON / CSV)": "HTTP API (JSON / CSV)",
+  "Outil MCP": "MCP tool",
+  "Feuille du Tableur": "Spreadsheet sheet",
+  "JSON / CSV collé": "Pasted JSON / CSV",
+  "Indicateur (KPI)": "Indicator (KPI)",
+  "Courbes / colonnes": "Lines / columns",
+  "Classement": "Ranking",
+  "Répartition": "Breakdown",
+  "Tableau": "Table",
+  "Entonnoir": "Funnel",
+  "Marché immobilier — T3": "Real-estate market — Q3",
+  "Diagnostic": "Diagnostics",
+  "Mode débogage": "Debug mode",
+  "Enregistre console, erreurs et appels réseau ; à la désactivation, une fenêtre propose d'enregistrer le rapport complet": "Records console, errors and network calls; when turned off, a window offers to save the full report",
+  "Rapport enregistré : {file}": "Report saved: {file}",
+  "Mode débogage terminé": "Debug mode finished",
+  "{n} événements, dont {e} erreur(s) et {r} appel(s) réseau, sur {s} s. Enregistre le rapport pour le joindre à un signalement : les mots de passe, jetons et corps de requêtes en sont exclus.": "{n} events, including {e} error(s) and {r} network call(s), over {s} s. Save the report to attach it to a bug report: passwords, tokens and request bodies are excluded.",
+  "Enregistrer le rapport…": "Save the report…",
+  "Ignorer": "Dismiss",
+  "Chat LLM": "LLM chat",
+  "Chat LLM : discuter avec le modèle actif, avec ou sans MCP en lecture seule (une nouvelle tuile à chaque clic)": "LLM chat: talk to the active model, with or without a read-only MCP (a new tile on each click)",
+  "(réponse vide)": "(empty answer)",
+  "LLM seul": "LLM only",
+  "MCP (lecture seule) :": "MCP (read-only):",
+  "Nouvelle conversation": "New conversation",
+  "Pose une question. Avec un MCP choisi, la réponse vient de ses données (lecture seule).": "Ask a question. With an MCP selected, the answer comes from its data (read-only).",
+  "Moi": "Me",
+  "LLM": "LLM",
+  "Le modèle réfléchit…": "The model is thinking…",
+  "Votre message (Entrée = envoyer, Maj+Entrée = ligne)": "Your message (Enter = send, Shift+Enter = new line)",
+  "Le Dashboard a rencontré une erreur": "The Dashboard hit an error",
+  "Cette tuile a rencontré une erreur": "This tile hit an error",
+  "Recharger": "Reload",
+  "Fermer la tuile": "Close tile",
 }
 
 ```
@@ -6511,20 +7993,24 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/main.jsx sha256=6d939318efb0882a58c97520a4d493faca91389a4317d3f73405ed68bab0609c -->
+<!-- FILE: frontend/src/main.jsx sha256=26dfba5b75e10ef01850b3ad114674616e9f48f94b8b5bb66a59c26e66862cfc -->
 ```jsx
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import { I18nProvider } from "./i18n.jsx";
 import "@fontsource-variable/inter"; // police Inter embarquée (hors ligne)
+import Boundary from "./Boundary.jsx";
+import { resume as resumeDebug } from "./debug.js";
 import "./style.css";
 import "./theme-zenith.css";
 import "./theme-lightning.css";
 import "./theme-mint.css";
 import "./theme-ember.css";
 
-createRoot(document.getElementById("root")).render(<I18nProvider><App /></I18nProvider>);
+createRoot(document.getElementById("root")).render(<I18nProvider><Boundary app><App /></Boundary></I18nProvider>);
+
+resumeDebug();
 
 ```
 
@@ -6575,6 +8061,36 @@ export function newSince(source, ids) {
 
 ```
 
+<!-- FILE: frontend/src/printHtml.js sha256=f9326d8f08dc3afb897db69d35d4ebdfb81f4659260088dcffb7c2c16cb4b66f -->
+```javascript
+// Impression d'un fragment du Dashboard : copie du DOM + des feuilles de style dans une iframe masquée, puis window.print()
+// (« Enregistrer en PDF » se choisit dans la boîte d'impression). Rien n'est envoyé hors de la machine.
+export function printNode(node, { title = "Dashboard", landscape = false, extraCss = "" } = {}) {
+  const css = [...document.styleSheets].map((ss) => { try { return [...ss.cssRules].map((x) => x.cssText).join("\n"); } catch { return ""; } }).join("\n");
+  const copy = node.cloneNode(true);
+  const src = node.querySelectorAll("textarea, input, select"), dst = copy.querySelectorAll("textarea, input, select");
+  src.forEach((el, i) => { if (el.tagName === "TEXTAREA") dst[i].textContent = el.value; else if (el.tagName === "SELECT") { [...dst[i].options].forEach((o, k) => { o.selected = el.options[k].selected; }); } else dst[i].setAttribute("value", el.value); });
+  copy.querySelectorAll("webview, canvas, video, .tile-resize").forEach((el) => el.remove());
+  const fr = document.createElement("iframe");
+  fr.style.cssText = "position:fixed;left:-9999px;top:0;width:1100px;height:800px;border:0";
+  document.body.appendChild(fr);
+  const d = fr.contentDocument;
+  d.open();
+  d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${String(title).replace(/[<>&]/g, "")}</title><style>${css}
+@page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 10mm; }
+html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+*, *::before, *::after { animation: none !important; }
+.tile-body, .tile-body * { overflow: visible !important; max-height: none !important; }
+.tile-body { position: static !important; height: auto !important; color: #111 !important; --tile-fg: #111; }
+${extraCss}</style></head><body>${copy.outerHTML}</body></html>`);
+  d.close();
+  const done = () => setTimeout(() => fr.remove(), 500);
+  setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.addEventListener("afterprint", done); fr.contentWindow.print(); } catch { done(); } setTimeout(done, 120000); }, 400);
+}
+
+```
+
 <!-- FILE: frontend/src/refreshDefault.js sha256=056685db07f4ff596265d27a71a1b32b5fbce22d7aec6b7a5e472092bf476574 -->
 ```javascript
 import { useEffect, useState } from "react";
@@ -6609,6 +8125,1519 @@ import { createContext, useContext } from "react";
 // Chaque tuile fournit une fonction « pulse » : une tuile qui vient de se rafraîchir l'appelle (le thème Braise joue alors un lever de soleil).
 export const RefreshPulse = createContext(() => {});
 export const useRefreshPulse = () => useContext(RefreshPulse);
+
+```
+
+<!-- FILE: frontend/src/report/blocks.jsx sha256=9fd243059f470e4fbb42eef559096047e1ca68a1a15a74dd3af56ccf6a43b906 -->
+```jsx
+import { useId } from "react";
+import { aggregate, fmtNum, getPath, niceScale, num } from "./model.js";
+
+// Rendu des blocs du rapport (SVG et HTML maison, aucune dépendance). Les couleurs viennent des variables --rp-1..4.
+
+const C = (i) => `var(--rp-${(i % 4) + 1})`;
+const val = (row, path) => getPath(row, path);
+const text = (row, path) => { const v = val(row, path); return v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); };
+const F = (cfg, loc, extra = {}) => (v) => fmtNum(v, { fmt: cfg.fmt, prefix: cfg.prefix || "", suffix: cfg.suffix || "", locale: loc, ...extra });
+
+export function Kpi({ block, rows, loc, t }) {
+  const cfg = block.cfg;
+  const use = cfg.row != null && cfg.row !== "" ? rows.slice(+cfg.row, +cfg.row + 1) : rows;
+  const v = aggregate(use.map((r) => val(r, cfg.value)), cfg.agg || "last");
+  let pct = null;
+  if (cfg.delta === "field") {
+    const p = aggregate(use.map((r) => val(r, cfg.deltaPath)), cfg.agg || "last");
+    if (p) pct = ((v - p) / Math.abs(p)) * 100;
+  } else if (cfg.delta === "prev" && rows.length > 1) {
+    const a = num(val(rows[rows.length - 1], cfg.value)), b = num(val(rows[rows.length - 2], cfg.value));
+    if (b) pct = ((a - b) / Math.abs(b)) * 100;
+  }
+  const good = pct == null ? null : cfg.invert ? pct < 0 : pct > 0;
+  return (
+    <div className="rp-kpi">
+      <div className="rp-kpi-row">
+        <b className="rp-kpi-v">{F(cfg, loc)(v)}</b>
+        {pct != null && <span className={`rp-pill ${good ? "up" : pct === 0 ? "" : "down"}`}>{(pct > 0 ? "+" : "") + fmtNum(pct, { fmt: "dec1", locale: loc })} %</span>}
+      </div>
+      {block.sub && <div className="rp-sub">{block.sub}</div>}
+    </div>
+  );
+}
+
+export function Combo({ block, rows, loc, t }) {
+  const cfg = block.cfg, gid = useId().replace(/:/g, "");
+  const series = (cfg.series || []).filter((s) => s.path);
+  const W = 760, H = 270, L = 58, R = 58, T = 18, B = 30, pw = W - L - R, ph = H - T - B;
+  if (!rows.length || !series.length) return <div className="rp-empty">{t("Choisissez les séries à tracer.")}</div>;
+  const n = rows.length, band = pw / n;
+  const axes = [0, 1].map((a) => {
+    const vs = series.filter((s) => (s.axis || 0) === a).flatMap((s) => rows.map((r) => num(val(r, s.path)))).filter((x) => !Number.isNaN(x));
+    if (!vs.length) return null;
+    const hasBar = series.some((s) => (s.axis || 0) === a && s.kind === "bar");
+    return niceScale(hasBar ? Math.min(0, ...vs) : Math.min(...vs), Math.max(...vs));
+  });
+  const y = (a, v) => { const sc = axes[a] || axes[0]; return T + ph - ((v - sc.min) / (sc.max - sc.min || 1)) * ph; };
+  const x = (i) => L + band * (i + 0.5);
+  const grid = axes[0] ? Array.from({ length: Math.round((axes[0].max - axes[0].min) / axes[0].step) + 1 }, (_, i) => axes[0].min + i * axes[0].step) : [];
+  const ticksOf = (a) => (axes[a] ? Array.from({ length: Math.round((axes[a].max - axes[a].min) / axes[a].step) + 1 }, (_, i) => axes[a].min + i * axes[a].step) : []);
+  const bars = series.map((s, i) => ({ s, i })).filter(({ s }) => s.kind === "bar");
+  const bw = Math.min(34, (band * 0.6) / Math.max(1, bars.length));
+  const every = Math.ceil(n / 12);
+  return (
+    <div className="rp-combo">
+      <div className="rp-legend">{series.map((s, i) => <span key={i}><i style={{ background: C(i) }} />{s.label || s.path}</span>)}</div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="rp-svg" role="img">
+        <defs>{series.map((s, i) => (
+          <linearGradient key={i} id={`g${gid}${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C(i)} stopOpacity=".28" /><stop offset="1" stopColor={C(i)} stopOpacity="0" /></linearGradient>))}</defs>
+        {grid.map((g, i) => <line key={i} x1={L} x2={W - R} y1={y(0, g)} y2={y(0, g)} className="rp-gl" />)}
+        {ticksOf(0).map((g, i) => <text key={i} x={L - 8} y={y(0, g) + 4} textAnchor="end" className="rp-ax">{F(series.find((s) => (s.axis || 0) === 0) || {}, loc, { fmt: (series.find((s) => (s.axis || 0) === 0) || {}).fmt || "compact" })(g)}</text>)}
+        {axes[1] && ticksOf(1).map((g, i) => <text key={i} x={W - R + 8} y={y(1, g) + 4} className="rp-ax">{F(series.find((s) => s.axis === 1) || {}, loc, { fmt: (series.find((s) => s.axis === 1) || {}).fmt || "compact" })(g)}</text>)}
+        {rows.map((r, i) => i % every === 0 && <text key={i} x={x(i)} y={H - 8} textAnchor="middle" className="rp-ax b">{text(r, cfg.x)}</text>)}
+        {bars.map(({ s, i }, bi) => rows.map((r, k) => {
+          const v = num(val(r, s.path)); if (Number.isNaN(v)) return null;
+          const a = s.axis || 0, y0 = y(a, Math.max(0, axes[a]?.min ?? 0)), yy = y(a, v);
+          return <rect key={`${i}-${k}`} x={x(k) - (bars.length * bw) / 2 + bi * bw + 1} y={Math.min(y0, yy)} width={Math.max(2, bw - 2)} height={Math.abs(y0 - yy)} rx="2" fill={C(i)} fillOpacity=".22" stroke={C(i)} />;
+        }))}
+        {series.map((s, i) => {
+          if (s.kind === "bar") return null;
+          const pts = rows.map((r, k) => [x(k), num(val(r, s.path))]).filter((p) => !Number.isNaN(p[1])).map(([px, v]) => [px, y(s.axis || 0, v), v]);
+          if (!pts.length) return null;
+          const d = pts.map((p, k) => `${k ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+          const last = pts[pts.length - 1], base = y(s.axis || 0, axes[s.axis || 0]?.min ?? 0);
+          return (<g key={i}>
+            {s.kind === "area" && <path d={`${d} L${last[0]},${base} L${pts[0][0]},${base} Z`} fill={`url(#g${gid}${i})`} />}
+            <path d={d} fill="none" stroke={C(i)} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
+            <circle cx={last[0]} cy={last[1]} r="4.5" fill={C(i)} />
+            <text x={last[0]} y={last[1] - 10} textAnchor="end" className="rp-last" fill={C(i)}>{F(s, loc)(last[2])}</text>
+          </g>);
+        })}
+      </svg>
+    </div>
+  );
+}
+
+export function Rank({ block, rows, loc, t }) {
+  const cfg = block.cfg;
+  const items = rows.map((r) => ({ label: text(r, cfg.label), v: num(val(r, cfg.value)), grade: cfg.grade ? text(r, cfg.grade) : "" })).filter((x) => !Number.isNaN(x.v));
+  const max = +cfg.max || Math.max(...items.map((i) => i.v), 1), hot = cfg.hot !== "" && cfg.hot != null ? +cfg.hot : null;
+  if (!items.length) return <div className="rp-empty">{t("Aucune donnée.")}</div>;
+  return (
+    <div className="rp-rank">
+      {items.map((it, i) => {
+        const col = hot != null && it.v >= hot ? C(0) : it.v >= max * 0.5 ? C(1) : C(2);
+        return (<div key={i} className="rp-rank-row">
+          <span className="rp-rank-l">{it.label}</span>
+          <span className="rp-track"><i style={{ width: `${Math.max(2, Math.min(100, (it.v / max) * 100))}%`, background: col }} /></span>
+          {it.grade && <span className="rp-grade" style={{ color: col, borderColor: col }}>{it.grade}</span>}
+          <b className="rp-rank-v">{F(cfg, loc)(it.v)}</b>
+        </div>);
+      })}
+      {hot != null && <div className="rp-note"><i style={{ background: C(0) }} />{t("Valeurs au-dessus de {n} en évidence", { n: hot })}</div>}
+    </div>
+  );
+}
+
+export function Mix({ block, rows, loc, t }) {
+  const cfg = block.cfg;
+  const items = rows.map((r) => ({ label: text(r, cfg.label), v: num(val(r, cfg.value)), d: cfg.detail ? num(val(r, cfg.detail)) : NaN, e: cfg.extra ? text(r, cfg.extra) : "" })).filter((x) => !Number.isNaN(x.v) && x.v > 0);
+  const total = items.reduce((a, b) => a + b.v, 0);
+  if (!total) return <div className="rp-empty">{t("Aucune donnée.")}</div>;
+  let acc = 0;
+  const R = 52, CIRC = 2 * Math.PI * R;
+  return (
+    <div className="rp-mix">
+      {cfg.mode === "donut"
+        ? <svg viewBox="0 0 140 140" className="rp-donut"><g transform="rotate(-90 70 70)">{items.map((it, i) => {
+          const len = (it.v / total) * CIRC, el = <circle key={i} cx="70" cy="70" r={R} fill="none" stroke={C(i)} strokeWidth="22" strokeDasharray={`${len} ${CIRC - len}`} strokeDashoffset={-acc} />;
+          acc += len; return el;
+        })}</g><text x="70" y="76" textAnchor="middle" className="rp-donut-t">{fmtNum(total, { fmt: "compact", locale: loc })}</text></svg>
+        : <div className="rp-stack">{items.map((it, i) => <i key={i} style={{ flex: it.v, background: C(i) }} title={`${it.label} ${F(cfg, loc)(it.v)}`} />)}</div>}
+      <div className="rp-mix-list">
+        {items.map((it, i) => (<div key={i} className="rp-mix-row">
+          <i className="rp-dot" style={{ background: C(i) }} />
+          <span className="rp-mix-l">{it.label} <small>({fmtNum((it.v / total) * 100, { fmt: "int", locale: loc })} %)</small></span>
+          {!Number.isNaN(it.d) && <b>{fmtNum(it.d, { fmt: cfg.detailFmt || "int", prefix: cfg.detailPrefix || "", suffix: cfg.detailSuffix || "", locale: loc })}</b>}
+          {it.e && <span className="rp-mut">{it.e}</span>}
+        </div>))}
+      </div>
+    </div>
+  );
+}
+
+export function Table({ block, rows, loc, t }) {
+  const cfg = block.cfg, cols = (cfg.cols || []).filter((c) => c.path);
+  if (!cols.length) return <div className="rp-empty">{t("Ajoutez des colonnes.")}</div>;
+  const shown = rows.slice(0, +cfg.limit || 50);
+  return (
+    <div className="rp-tbl-wrap"><table className="rp-tbl">
+      <thead><tr>{cols.map((c, i) => <th key={i} className={i ? "n" : ""}>{c.label || c.path}</th>)}</tr></thead>
+      <tbody>{shown.map((r, k) => (<tr key={k}>{cols.map((c, i) => {
+        const raw = val(r, c.path), n = num(raw), isN = typeof raw === "number" || (!Number.isNaN(n) && String(raw).trim() !== "" && /^[-+\d.,\s$€£%]+[kKmMbB]?$/.test(String(raw)));
+        const cls = c.trend && isN ? (n > 0 ? "up" : n < 0 ? "down" : "") : "";
+        const s = isN && (c.fmt || c.prefix || c.suffix || c.trend) ? (c.trend && n > 0 ? "+" : "") + fmtNum(n, { fmt: c.fmt || "auto", prefix: c.prefix || "", suffix: c.suffix || "", locale: loc }) : raw == null ? "" : String(raw);
+        return <td key={i} className={`${i ? "n" : "f"} ${cls}`}>{s}</td>;
+      })}</tr>))}</tbody>
+    </table></div>
+  );
+}
+
+export function Funnel({ block, rows, loc, t }) {
+  const cfg = block.cfg;
+  const items = rows.map((r) => ({ label: text(r, cfg.label), v: num(val(r, cfg.value)) })).filter((x) => !Number.isNaN(x.v));
+  if (!items.length) return <div className="rp-empty">{t("Aucune donnée.")}</div>;
+  return (
+    <div className="rp-funnel">{items.map((it, i) => (<div key={i} className="rp-fstep">
+      {i > 0 && <span className="rp-farrow" title={t("Conversion")}>▸<small>{items[i - 1].v ? fmtNum((it.v / items[i - 1].v) * 100, { fmt: "int", locale: loc }) : "—"} %</small></span>}
+      <div className="rp-fbox" style={{ background: C(i) }}><b>{F(cfg, loc)(it.v)}</b><span>{it.label}</span></div>
+    </div>))}</div>
+  );
+}
+
+export const RENDERERS = { kpi: Kpi, combo: Combo, rank: Rank, mix: Mix, table: Table, funnel: Funnel };
+
+```
+
+<!-- FILE: frontend/src/report/model.js sha256=0f714efcf8cba51c1bbc9985a9e8c73ce822274760508c0ceace7afc74e03f02 -->
+```javascript
+import { API, securePost } from "../api.js";
+import { makeEvaluator, usedBounds, parseCsv, isErr } from "../sheet/engine.js";
+
+// Tuile Rapport : modèle de données. Une source renvoie du JSON ; chaque bloc choisit un tableau de lignes (`rows`)
+// puis des champs par chemin « a.b.0.c ». Rien n'est codé en dur par API : tout vient de la configuration du bloc.
+
+export const BLOCK_TYPES = ["kpi", "combo", "rank", "mix", "table", "funnel"];
+export const AGGS = ["last", "first", "sum", "avg", "min", "max", "count"];
+export const FORMATS = ["auto", "int", "dec1", "dec2", "compact", "percent"];
+export const SPANS = [3, 4, 6, 8, 12]; // largeur en colonnes d'une grille de 12
+export const SOURCE_KINDS = ["http", "mcp", "sheet", "paste"];
+
+export const uid = () => Math.random().toString(36).slice(2, 8);
+
+export function getPath(o, path) {
+  if (path === "" || path == null) return o;
+  let cur = o;
+  for (const k of String(path).split(".")) {
+    if (cur == null) return undefined;
+    cur = cur[k];
+  }
+  return cur;
+}
+
+// Nombre depuis une valeur libre : « $1,48B », « 6,25 % », « 1 234,5 » (suffixes K/M/B/G pris en compte).
+export function num(v) {
+  if (typeof v === "number") return v;
+  if (typeof v === "boolean") return v ? 1 : 0;
+  if (v == null) return NaN;
+  let s = String(v).trim().replace(/[\s\u00a0$€£%]/g, "");
+  const m = /^([+-]?[\d.,]+)([kKmMbBgG])?$/.exec(s);
+  if (!m) return NaN;
+  s = m[1];
+  if (s.includes(",") && s.includes(".")) s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  else if (s.includes(",")) s = /^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
+  const n = parseFloat(s);
+  if (Number.isNaN(n)) return NaN;
+  return n * ({ k: 1e3, m: 1e6, b: 1e9, g: 1e9 }[(m[2] || "").toLowerCase()] || 1);
+}
+
+const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+
+// Transforme n'importe quel JSON en lignes (objets) : tableau d'objets tel quel, tableau de scalaires -> {value},
+// objet dont les valeurs sont des objets -> {key, ...}, objet de scalaires -> {key, value}.
+export function normRows(x) {
+  if (Array.isArray(x)) {
+    if (x.length && x.every((r) => Array.isArray(r))) { // tableau de tableaux : 1re ligne = en-têtes
+      const [h, ...rest] = x;
+      return rest.map((r) => Object.fromEntries(h.map((k, i) => [String(k ?? `col${i + 1}`), r[i]])));
+    }
+    return x.map((r) => (isObj(r) ? r : { value: r }));
+  }
+  if (isObj(x)) {
+    const vals = Object.values(x);
+    if (vals.length && vals.every(isObj)) return Object.entries(x).map(([key, v]) => ({ key, ...v }));
+    if (vals.length && vals.every((v) => !v || typeof v !== "object")) return Object.entries(x).map(([key, value]) => ({ key, value }));
+  }
+  return [];
+}
+
+// Tableau d'objets le plus proche de la racine (sert quand le bloc n'indique pas de chemin).
+export function findRows(data, depth = 0) {
+  if (Array.isArray(data)) return normRows(data);
+  if (!isObj(data) || depth > 3) return [];
+  for (const v of Object.values(data)) if (Array.isArray(v) && v.length && v.every(isObj)) return v;
+  for (const v of Object.values(data)) if (isObj(v)) { const r = findRows(v, depth + 1); if (r.length) return r; }
+  return normRows(data);
+}
+
+export function rowsOf(data, path) {
+  if (data == null) return [];
+  if (!path) return findRows(data);
+  const r = normRows(getPath(data, path));
+  return r.length ? r : [];
+}
+
+// Champs disponibles (chemins pointés) dans les premières lignes : alimente les listes de suggestions.
+export function fieldsOf(rows) {
+  const out = new Set();
+  const walk = (o, p, d) => {
+    for (const [k, v] of Object.entries(o || {})) {
+      const key = p + k;
+      if (isObj(v) && d < 2) walk(v, key + ".", d + 1);
+      else out.add(key);
+    }
+  };
+  rows.slice(0, 20).forEach((r) => walk(r, "", 0));
+  return [...out];
+}
+
+// Chemins de listes dans la réponse (pour choisir « rows »).
+export function listPaths(data) {
+  const out = [];
+  const walk = (o, p, d) => {
+    if (Array.isArray(o)) { if (o.length) out.push(p.slice(0, -1)); return; }
+    if (isObj(o) && d < 3) for (const [k, v] of Object.entries(o)) walk(v, p + k + ".", d + 1);
+  };
+  walk(data, "", 0);
+  return out.filter(Boolean);
+}
+
+export function aggregate(vals, kind) {
+  const n = vals.map(num).filter((x) => !Number.isNaN(x));
+  if (kind === "count") return vals.length;
+  if (!n.length) return NaN;
+  switch (kind) {
+    case "first": return n[0];
+    case "sum": return n.reduce((a, b) => a + b, 0);
+    case "avg": return n.reduce((a, b) => a + b, 0) / n.length;
+    case "min": return Math.min(...n);
+    case "max": return Math.max(...n);
+    default: return n[n.length - 1];
+  }
+}
+
+const LOC = (l) => (String(l).startsWith("fr") ? "fr-FR" : "en-US");
+
+export function fmtNum(v, { fmt = "auto", prefix = "", suffix = "", locale = "fr" } = {}) {
+  if (v == null || Number.isNaN(v)) return "—";
+  const l = LOC(locale);
+  let s;
+  switch (fmt) {
+    case "int": s = new Intl.NumberFormat(l, { maximumFractionDigits: 0 }).format(v); break;
+    case "dec1": s = new Intl.NumberFormat(l, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v); break;
+    case "dec2": s = new Intl.NumberFormat(l, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v); break;
+    case "compact": s = new Intl.NumberFormat(l, { notation: "compact", maximumFractionDigits: 2 }).format(v); break;
+    case "percent": s = new Intl.NumberFormat(l, { maximumFractionDigits: 1 }).format(v) + " %"; break;
+    default: s = new Intl.NumberFormat(l, { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 }).format(v);
+  }
+  return prefix + s + suffix;
+}
+
+export const fmtOf = (cfg, locale) => (v) => fmtNum(v, { fmt: cfg.fmt, prefix: cfg.prefix || "", suffix: cfg.suffix || "", locale });
+
+// Échelle « jolie » pour un axe : 0..max arrondi, 4 graduations.
+export function niceScale(min, max, ticks = 4) {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: 0, max: 1, step: 0.25 };
+  if (min === max) { max = min + 1; }
+  const span = max - min, raw = span / ticks, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
+  return { min: Math.floor(min / step) * step, max: Math.ceil(max / step) * step, step };
+}
+
+// ---------- Sources ----------
+function rowsFromSheet(wb, name) {
+  const si = Math.max(0, wb.sheets.findIndex((s) => s.name === name));
+  const sh = wb.sheets[si];
+  if (!sh) return [];
+  const { rows, cols } = usedBounds(sh), ev = makeEvaluator(wb);
+  const cell = (r, c) => { const v = ev.value(si, r, c); return isErr(v) ? String(v) : v; };
+  const head = Array.from({ length: cols }, (_, c) => String(cell(0, c) ?? `col${c + 1}`));
+  const out = [];
+  for (let r = 1; r < rows; r++) {
+    const o = {};
+    let any = false;
+    head.forEach((h, c) => { const v = cell(r, c); if (v !== "" && v != null) any = true; o[h] = v === "" ? null : v; });
+    if (any) out.push(o);
+  }
+  return out;
+}
+
+export function parsePaste(text) {
+  const s = String(text || "").trim();
+  if (!s) return [];
+  try { return JSON.parse(s); } catch { /* pas du JSON : CSV */ }
+  const grid = parseCsv(s);
+  if (grid.length < 2) throw new Error("JSON invalide ou CSV sans lignes");
+  return grid;
+}
+
+// Charge une source. Les erreurs remontent en `Error` (message affiché dans le bloc).
+export async function loadSource(src, reportId) {
+  if (src.kind === "paste") return parsePaste(src.text);
+  if (src.kind === "sheet") {
+    const r = await fetch(`${API}/api/sheets/${encodeURIComponent(src.sheetId || "")}`);
+    const wb = await r.json();
+    if (!wb || !Array.isArray(wb.sheets)) throw new Error("Feuille introuvable");
+    return rowsFromSheet(wb, src.sheetName);
+  }
+  const res = await securePost("/api/reports/fetch", { id: reportId, source: src });
+  return res.data;
+}
+
+// ---------- Exemple fourni (démonstration + captures) ----------
+const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep"];
+export function demoReport(lang = "fr") {
+  const fr = String(lang).startsWith("fr");
+  const months = fr ? MONTHS : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"];
+  const price = [545, 556, 590, 610, 632, 668, 682, 684, 685];
+  const stock = [2900, 2750, 2600, 2400, 2250, 2000, 1600, 1100, 900];
+  const data = {
+    kpis: [
+      { name: fr ? "Prix médian" : "Median price", value: 685400, prev: 657700 },
+      { name: fr ? "Annonces actives" : "Active listings", value: 3412, prev: 3475 },
+      { name: fr ? "Jours moyens de vente" : "Avg days on market", value: 24, prev: 27 },
+      { name: fr ? "Volume des ventes (M)" : "Sales volume (M)", value: 1480, prev: 1364 },
+    ],
+    monthly: months.map((m, i) => ({ month: m, price: price[i] * 1000, stock: stock[i] })),
+    districts: [
+      { name: "Oakridge", index: 94, grade: "A+" }, { name: "Pinecrest", index: 86, grade: "A" }, { name: "Silverlake", index: 71, grade: "B+" },
+      { name: "Riverview", index: 54, grade: "B" }, { name: "Highlands", index: 48, grade: "C+" },
+    ],
+    mix: [
+      { type: fr ? "Maisons" : "Houses", share: 55, price: 782500 },
+      { type: fr ? "Appartements" : "Flats", share: 30, price: 412900 },
+      { type: fr ? "Maisons de ville" : "Townhouses", share: 15, price: 589000 },
+    ],
+    bench: [
+      { name: "Oakridge", price: 892000, yoy: 11.2, dom: 14 }, { name: "Pinecrest", price: 745000, yoy: 8.4, dom: 19 },
+      { name: "Silverlake", price: 612000, yoy: 5.1, dom: 22 }, { name: "Riverview", price: 515000, yoy: -1.2, dom: 34 },
+      { name: "Highlands", price: 489000, yoy: -2.4, dom: 40 },
+    ],
+    funnel: [{ step: fr ? "Contacts" : "Leads", n: 12400 }, { step: fr ? "Visites" : "Showings", n: 4200 }, { step: fr ? "Offres" : "Offers", n: 1100 }, { step: fr ? "Ventes" : "Closed", n: 840 }],
+  };
+  const sid = "demo";
+  const kpi = (i, extra) => ({ id: uid(), type: "kpi", span: 3, title: data.kpis[i].name, src: sid, cfg: { rows: "kpis", row: i, value: "value", agg: "last", delta: "field", deltaPath: "prev", ...extra } });
+  return {
+    version: 1, title: fr ? "Marché immobilier — T3" : "Real-estate market — Q3", subtitle: fr ? "Données d'exemple (à remplacer par vos sources)" : "Sample data (replace with your sources)",
+    style: "paper", refresh: 0, accent: ["#c0143c", "#0d9488", "#b45309", "#15803d"],
+    sources: [{ id: sid, name: fr ? "Exemple" : "Sample", kind: "paste", text: JSON.stringify(data, null, 1) }],
+    blocks: [
+      kpi(0, { prefix: "$", fmt: "int" }), kpi(1, { fmt: "int", invert: true }), kpi(2, { suffix: fr ? " j" : " d", fmt: "int", invert: true }), kpi(3, { prefix: "$", suffix: " M", fmt: "int" }),
+      { id: uid(), type: "combo", span: 12, title: fr ? "Dynamique du marché : prix et stock" : "Market dynamics: price and inventory", sub: fr ? "Prix médian (courbe) et annonces actives (colonnes)" : "Median price (line) and active listings (columns)", src: sid,
+        cfg: { rows: "monthly", x: "month", series: [{ path: "price", kind: "area", axis: 0, label: fr ? "Prix médian" : "Median price", prefix: "$", fmt: "compact" }, { path: "stock", kind: "bar", axis: 1, label: fr ? "Annonces actives" : "Active listings", fmt: "compact" }] } },
+      { id: uid(), type: "rank", span: 6, title: fr ? "Demande par quartier" : "Demand by district", sub: fr ? "Indice de volume et note" : "Volume index and rating", src: sid, cfg: { rows: "districts", label: "name", value: "index", grade: "grade", max: 100, hot: 75, suffix: " %" } },
+      { id: uid(), type: "mix", span: 6, title: fr ? "Profil des transactions" : "Transaction mix", sub: fr ? "Répartition des biens vendus" : "Breakdown of assets sold", src: sid, cfg: { rows: "mix", label: "type", value: "share", detail: "price", detailPrefix: "$", mode: "stack", suffix: " %" } },
+      { id: uid(), type: "table", span: 6, title: fr ? "Comparatif des quartiers" : "District benchmarks", sub: "", src: sid,
+        cfg: { rows: "bench", cols: [{ path: "name", label: fr ? "Quartier" : "District" }, { path: "price", label: fr ? "Prix médian" : "Median price", prefix: "$", fmt: "int" }, { path: "yoy", label: "YoY", suffix: " %", fmt: "dec1", trend: true }, { path: "dom", label: fr ? "Jours" : "Days", suffix: fr ? " j" : " d", fmt: "int" }] } },
+      { id: uid(), type: "funnel", span: 6, title: fr ? "Entonnoir de conversion" : "Conversion funnel", sub: fr ? "Parcours acheteur" : "Buyer journey", src: sid, cfg: { rows: "funnel", label: "step", value: "n", fmt: "compact" } },
+    ],
+  };
+}
+
+```
+
+<!-- FILE: frontend/src/sheet/engine.js sha256=01b69035036431f5d095383570fcf493f99a94f3e4e409b28eb6a751df98cd3b -->
+```javascript
+// Moteur du tableur : adresses, formules (analyse + évaluation paresseuse), formats, CSV.
+// Aucune dépendance. Les formules acceptent les noms anglais ET français (SOMME, SI, RECHERCHEV…) et « , » ou « ; » comme séparateur.
+
+export const colName = (n) => { let s = ""; n += 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+export const colIndex = (s) => { let n = 0; for (const ch of s.toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+export const addr = (r, c) => colName(c) + (r + 1);
+export const parseAddr = (a) => { const m = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(String(a).trim()); return m ? { r: +m[2] - 1, c: colIndex(m[1]) } : null; };
+export const MAX_ROWS = 10000, MAX_COLS = 200;
+
+export class XErr { constructor(code) { this.code = code; } toString() { return this.code; } }
+const E = { div: new XErr("#DIV/0!"), val: new XErr("#VALUE!"), ref: new XErr("#REF!"), name: new XErr("#NAME?"), na: new XErr("#N/A"), num: new XErr("#NUM!"), circ: new XErr("#CIRC!") };
+export const isErr = (v) => v instanceof XErr;
+
+// Plage évaluée : tableau 2D de valeurs.
+class Rng { constructor(rows) { this.rows = rows; } flat() { return this.rows.flat(); } get h() { return this.rows.length; } get w() { return this.rows[0]?.length || 0; } }
+
+// ---------- dates (numéro de série Excel, base 30/12/1899) ----------
+const DAY = 86400000, EPOCH = Date.UTC(1899, 11, 30);
+export const toSerial = (d) => (d.getTime() - d.getTimezoneOffset() * 60000 - EPOCH) / DAY;
+export const fromSerial = (n) => { const d = new Date(EPOCH + Math.round(n * DAY)); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()); };
+
+// ---------- jetons ----------
+const FR = {
+  SOMME: "SUM", MOYENNE: "AVERAGE", SI: "IF", SIERREUR: "IFERROR", NB: "COUNT", NBVAL: "COUNTA", NB_VIDE: "COUNTBLANK", ARRONDI: "ROUND", ET: "AND", OU: "OR", NON: "NOT",
+  RECHERCHEV: "VLOOKUP", RECHERCHEH: "HLOOKUP", RECHERCHEX: "XLOOKUP", "SOMME.SI": "SUMIF", "NB.SI": "COUNTIF", "MOYENNE.SI": "AVERAGEIF", "SOMME.SI.ENS": "SUMIFS", "NB.SI.ENS": "COUNTIFS",
+  ENT: "INT", PUISSANCE: "POWER", RACINE: "SQRT", NBCAR: "LEN", MAJUSCULE: "UPPER", MINUSCULE: "LOWER", NOMPROPRE: "PROPER", SUPPRESPACE: "TRIM", GAUCHE: "LEFT", DROITE: "RIGHT", STXT: "MID",
+  CONCATENER: "CONCATENATE", "JOINDRE.TEXTE": "TEXTJOIN", SUBSTITUE: "SUBSTITUTE", TROUVE: "FIND", CHERCHE: "SEARCH", REPT: "REPT", CNUM: "VALUE", TEXTE: "TEXT", AUJOURDHUI: "TODAY", MAINTENANT: "NOW",
+  ANNEE: "YEAR", MOIS: "MONTH", JOUR: "DAY", DATE: "DATE", MEDIANE: "MEDIAN", ECARTYPE: "STDEV", VAR: "VAR", PRODUIT: "PRODUCT", EQUIV: "MATCH", ALEA: "RAND", "ALEA.ENTRE.BORNES": "RANDBETWEEN",
+  SIGNE: "SIGN", SOMMEPROD: "SUMPRODUCT", PETITE_VALEUR: "SMALL", GRANDE_VALEUR: "LARGE", "PETITE.VALEUR": "SMALL", "GRANDE.VALEUR": "LARGE", ESTNUM: "ISNUMBER", ESTTEXTE: "ISTEXT", ESTVIDE: "ISBLANK", ESTERREUR: "ISERROR",
+  LIGNE: "ROW", COLONNE: "COLUMN", ABS: "ABS", PLAFOND: "CEILING", PLANCHER: "FLOOR", ARRONDI_SUP: "ROUNDUP", "ARRONDI.SUP": "ROUNDUP", "ARRONDI.INF": "ROUNDDOWN", MAX: "MAX", MIN: "MIN", VRAI: "TRUE", FAUX: "FALSE", UNIQUE: "UNIQUE", TRIER: "SORT", TRI: "IRR",
+  ACOS: "ACOS", ASIN: "ASIN", ATAN: "ATAN", DEGRES: "DEGREES", RADIANS: "RADIANS", TRONQUE: "TRUNC", PAIR: "EVEN", IMPAIR: "ODD", PGCD: "GCD", PPCM: "LCM", "SOMME.CARRES": "SUMSQ", "ARRONDI.AU.MULTIPLE": "MROUND",
+  "MODE.SIMPLE": "MODE", CENTILE: "PERCENTILE", RANG: "RANK", "ECARTYPE.STANDARD": "STDEV.S", "ECARTYPE.PEARSON": "STDEV.P", ECARTYPEP: "STDEVP", "COEFFICIENT.CORRELATION": "CORREL", PENTE: "SLOPE", "ORDONNEE.ORIGINE": "INTERCEPT", PREVISION: "FORECAST",
+  "MAX.SI.ENS": "MAXIFS", "MIN.SI.ENS": "MINIFS", "MOYENNE.SI.ENS": "AVERAGEIFS", "SOUS.TOTAL": "SUBTOTAL", "SI.CONDITIONS": "IFS", "SI.MULTIPLE": "SWITCH", OUX: "XOR", "SI.NON.DISP": "IFNA", ESTNA: "ISNA", ESTERR: "ISERR",
+  "EST.PAIR": "ISEVEN", "EST.IMPAIR": "ISODD", ESTLOGIQUE: "ISLOGICAL", ESTNONTEXTE: "ISNONTEXT", CHOISIR: "CHOOSE", CAR: "CHAR", EPURAGE: "CLEAN", REMPLACER: "REPLACE", JOURSEM: "WEEKDAY", "NO.SEMAINE": "WEEKNUM", "NO.SEMAINE.ISO": "ISOWEEKNUM",
+  HEURE: "HOUR", SECONDE: "SECOND", TEMPS: "TIME", DATEVAL: "DATEVALUE", "MOIS.DECALER": "EDATE", "FIN.MOIS": "EOMONTH", JOURS: "DAYS", "NB.JOURS.OUVRES": "NETWORKDAYS", "SERIE.JOUR.OUVRE": "WORKDAY", FILTRE: "FILTER",
+  LIGNES: "ROWS", DECALER: "OFFSET", ADRESSE: "ADDRESS", "RANG.EGAL": "RANK.EQ", "RANG.MOYEN": "RANK.AVG", "TRIER.PAR": "SORTBY", COLONNES: "COLUMNS", VPM: "PMT", VC: "FV", VA: "PV", VAN: "NPV",
+};
+const SHEET = "(?:'(?:[^']|'')+'|[A-Za-z_\\u00C0-\\u024F][\\w.\\u00C0-\\u024F]*)!";
+const REF = "\\$?[A-Za-z]{1,3}\\$?\\d+";
+const TOKENS = [
+  ["str", /"(?:[^"]|"")*"/y],
+  ["tbl", /[A-Za-z_\u00C0-\u024F][\w.\u00C0-\u024F]*\[(?:[^\[\]]|\[[^\]]*\])*\]/y],
+  ["ref", new RegExp(`(?:${SHEET})?${REF}(?::${REF})?(?![\\w(])`, "y")],
+  ["col", new RegExp(`(?:${SHEET})?\\$?[A-Za-z]{1,3}:\\$?[A-Za-z]{1,3}(?![\\w(])`, "y")],
+  ["num", /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y],
+  ["fn", /[A-Za-z_\u00C0-\u024F][\w.\u00C0-\u024F]*(?=\s*\()/y],
+  ["id", /[A-Za-z_\u00C0-\u024F][\w.\u00C0-\u024F]*/y],
+  ["op", /<=|>=|<>|[=<>+\-*/^&%(),;]/y],
+];
+export function tokenize(f) {
+  const out = []; let i = 0;
+  while (i < f.length) {
+    if (/\s/.test(f[i])) { i++; continue; }
+    let hit = null;
+    for (const [type, re] of TOKENS) { re.lastIndex = i; const m = re.exec(f); if (m) { hit = { type, text: m[0], pos: i }; break; } }
+    if (!hit) throw new Error("jeton");
+    out.push(hit); i += hit.text.length;
+  }
+  return out;
+}
+
+// ---------- références ----------
+const REFRE = new RegExp(`^(?:(${SHEET.slice(0, -1)})!)?(\\$?)([A-Za-z]{1,3})(\\$?)(\\d+)(?::(\\$?)([A-Za-z]{1,3})(\\$?)(\\d+))?$`);
+const unq = (s) => (s && s[0] === "'" ? s.slice(1, -1).replace(/''/g, "'") : s);
+const quoteSheet = (n) => (/^[A-Za-z_][\w.]*$/.test(n) ? n : `'${n.replace(/'/g, "''")}'`);
+export function parseRef(text) {
+  const m = REFRE.exec(text); if (!m) return null;
+  const a = { sheet: unq(m[1]), ac: !!m[2], c: colIndex(m[3]), ar: !!m[4], r: +m[5] - 1 };
+  if (m[9]) a.to = { ac: !!m[6], c: colIndex(m[7]), ar: !!m[8], r: +m[9] - 1 };
+  return a;
+}
+const refText = (a) => {
+  const one = (p) => `${p.ac ? "$" : ""}${colName(p.c)}${p.ar ? "$" : ""}${p.r + 1}`;
+  return (a.sheet != null ? quoteSheet(a.sheet) + "!" : "") + one(a) + (a.to ? ":" + one(a.to) : "");
+};
+
+// Réécrit les références d'une formule : fn(ref) renvoie la ref modifiée ou null (→ #REF!).
+export function rewriteRefs(formula, fn) {
+  let toks; try { toks = tokenize(formula.slice(1)); } catch { return formula; }
+  let out = "=", last = 0; const src = formula.slice(1);
+  for (const t of toks) {
+    out += src.slice(last, t.pos); last = t.pos + t.text.length;
+    if (t.type === "ref") { const r = parseRef(t.text); const n = r && fn(r); out += !r ? t.text : n ? refText(n) : "#REF!"; } else out += t.text;
+  }
+  return out + src.slice(last);
+}
+export const shiftFormula = (f, dr, dc) => rewriteRefs(f, (a) => {
+  const mv = (p) => ({ ...p, r: p.ar ? p.r : p.r + dr, c: p.ac ? p.c : p.c + dc });
+  const n = mv(a); if (a.to) n.to = mv(a.to);
+  return n.r < 0 || n.c < 0 || (n.to && (n.to.r < 0 || n.to.c < 0)) ? null : n;
+});
+// Insertion (n > 0) ou suppression (n < 0) de lignes/colonnes à partir de `at` pour les références de la feuille `name` (formule écrite dans la feuille `own`).
+export function adjustFormula(f, axis, at, n, own, name) {
+  return rewriteRefs(f, (a) => {
+    if ((a.sheet ?? own) !== name) return a;
+    const k = axis === "r" ? "r" : "c";
+    const mapOne = (p) => {
+      if (n > 0) return p[k] >= at ? { ...p, [k]: p[k] + n } : p;
+      if (p[k] >= at - n) return { ...p, [k]: p[k] + n };
+      if (p[k] >= at) return null;
+      return p;
+    };
+    if (!a.to) return mapOne(a);
+    const lo = a[k], hi = a.to[k];
+    if (n < 0 && lo >= at && hi < at - n) return null;
+    const nlo = n > 0 ? (lo >= at ? lo + n : lo) : lo >= at - n ? lo + n : lo >= at ? at : lo;
+    const nhi = n > 0 ? (hi >= at ? hi + n : hi) : hi >= at - n ? hi + n : hi >= at ? at - 1 : hi;
+    return { ...a, [k]: nlo, to: { ...a.to, [k]: nhi } };
+  });
+}
+export function renameSheetInFormula(f, from, to) { return rewriteRefs(f, (a) => (a.sheet === from ? { ...a, sheet: to } : a)); }
+
+// ---------- analyse ----------
+const PREC = { "=": 1, "<>": 1, "<": 1, ">": 1, "<=": 1, ">=": 1, "&": 2, "+": 3, "-": 3, "*": 4, "/": 4, "^": 5 };
+function parse(src) {
+  const toks = tokenize(src); let p = 0;
+  const peek = () => toks[p], eat = () => toks[p++];
+  const isOp = (t, o) => t && t.type === "op" && t.text === o;
+  function primary() {
+    const t = eat(); if (!t) throw new Error("fin");
+    if (t.type === "num") return { t: "num", v: parseFloat(t.text) };
+    if (t.type === "str") return { t: "str", v: t.text.slice(1, -1).replace(/""/g, '"') };
+    if (t.type === "ref") return { t: "ref", ref: parseRef(t.text) };
+    if (t.type === "tbl") { const i = t.text.indexOf("["); return { t: "tbl", name: t.text.slice(0, i), spec: t.text.slice(i + 1, -1) }; }
+    if (t.type === "col") { const [a, b] = t.text.split(":"); const sh = a.includes("!") ? a.slice(0, a.lastIndexOf("!")) : undefined; const A = a.slice(a.lastIndexOf("!") + 1).replace(/\$/g, ""); return { t: "colr", sheet: unq(sh), c1: colIndex(A), c2: colIndex(b.replace(/\$/g, "")) }; }
+    if (t.type === "id") { const u = t.text.toUpperCase(); const n = FR[u] || u; if (n === "TRUE") return { t: "bool", v: true }; if (n === "FALSE") return { t: "bool", v: false }; return { t: "name", v: t.text }; }
+    if (t.type === "fn") {
+      eat(); const args = [];
+      if (isOp(peek(), ")")) { eat(); } else {
+        for (;;) { args.push(isOp(peek(), ",") || isOp(peek(), ";") ? { t: "empty" } : expr(0)); const s = eat(); if (isOp(s, ")")) break; if (!(isOp(s, ",") || isOp(s, ";"))) throw new Error("sep"); }
+      }
+      const u = t.text.toUpperCase(); return { t: "fn", name: FR[u] || u, args };
+    }
+    if (isOp(t, "(")) { const e = expr(0); if (!isOp(eat(), ")")) throw new Error(")"); return e; }
+    throw new Error("jeton");
+  }
+  function unary() {
+    const t = peek();
+    if (isOp(t, "-")) { eat(); return { t: "un", op: "-", a: unary() }; }
+    if (isOp(t, "+")) { eat(); return unary(); }
+    let e = primary();
+    while (isOp(peek(), "%")) { eat(); e = { t: "pct", a: e }; }
+    return e;
+  }
+  function expr(min) {
+    let l = unary();
+    for (;;) {
+      const t = peek(); if (!t || t.type !== "op" || !PREC[t.text]) break;
+      const pr = PREC[t.text]; if (pr <= min) break;
+      eat(); const r = expr(pr); l = { t: "bin", op: t.text, a: l, b: r };
+    }
+    return l;
+  }
+  const e = expr(0); if (p < toks.length) throw new Error("reste"); return e;
+}
+
+// ---------- conversions ----------
+const parseNumberText = (s) => {
+  const t = s.trim(); if (t === "") return null;
+  if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t)) return parseFloat(t);
+  if (/^[+-]?\d+,\d+$/.test(t)) return parseFloat(t.replace(",", "."));
+  if (/^[+-]?\d{1,3}([ \u00a0]\d{3})+([.,]\d+)?$/.test(t)) return parseFloat(t.replace(/[ \u00a0]/g, "").replace(",", "."));
+  if (/^[+-]?(\d+\.?\d*|\d*,\d+)\s*%$/.test(t)) return parseFloat(t.replace(",", ".")) / 100;
+  return null;
+};
+export function parseDateText(s) {
+  let m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
+  if (m) return toSerial(new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+  if (m && +m[2] <= 12 && +m[1] <= 31) return toSerial(new Date(+m[3], +m[2] - 1, +m[1]));
+  return null;
+}
+export function parseLiteral(raw) {
+  if (raw == null) return null;
+  const s = String(raw);
+  if (s === "") return null;
+  if (s[0] === "'") return s.slice(1);
+  const n = parseNumberText(s); if (n != null) return n;
+  const up = s.trim().toUpperCase();
+  if (up === "TRUE" || up === "VRAI") return true;
+  if (up === "FALSE" || up === "FAUX") return false;
+  const d = parseDateText(s.trim()); if (d != null) return d;
+  return s;
+}
+const num = (v) => {
+  if (isErr(v)) return v;
+  if (v == null || v === "") return 0;
+  if (typeof v === "number") return v;
+  if (typeof v === "boolean") return v ? 1 : 0;
+  const n = parseNumberText(String(v)); return n == null ? E.val : n;
+};
+const str = (v) => (v == null ? "" : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : isErr(v) ? v.code : typeof v === "number" ? String(+v.toPrecision(15)) : String(v));
+const truthy = (v) => (isErr(v) ? v : typeof v === "string" ? (v.toUpperCase() === "TRUE" ? true : v.toUpperCase() === "FALSE" ? false : E.val) : !!num(v));
+const cmp = (a, b) => {
+  const ra = (x) => (x == null ? 0 : typeof x === "boolean" ? 2 : typeof x === "string" ? 1 : 0); // nombres < texte < booléens
+  const a2 = a == null ? (typeof b === "string" ? "" : 0) : a, b2 = b == null ? (typeof a === "string" ? "" : 0) : b;
+  if (ra(a2) !== ra(b2)) return ra(a2) - ra(b2);
+  if (typeof a2 === "string") return a2.localeCompare(b2, undefined, { sensitivity: "base" });
+  return a2 === b2 ? 0 : a2 < b2 ? -1 : 1;
+};
+
+// Critère de SUMIF / COUNTIF : « >5 », « <>x », « =a », « ab* ».
+function criterion(c) {
+  if (typeof c === "number" || typeof c === "boolean") return (v) => v === c;
+  const s = str(c); const m = /^(<=|>=|<>|=|<|>)?(.*)$/s.exec(s); const op = m[1] || "="; const rest = m[2];
+  const n = parseNumberText(rest);
+  const wild = rest.includes("*") || rest.includes("?");
+  const re = wild ? new RegExp("^" + rest.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "i") : null;
+  return (v) => {
+    if (n != null && typeof v === "number") { const d = v - n; return op === "=" ? d === 0 : op === "<>" ? d !== 0 : op === "<" ? d < 0 : op === ">" ? d > 0 : op === "<=" ? d <= 0 : d >= 0; }
+    if (n != null && op !== "=" && op !== "<>") return false;
+    const sv = v == null ? "" : str(v);
+    if (re) return op === "<>" ? !re.test(sv) : re.test(sv);
+    const eq = sv.toLowerCase() === rest.toLowerCase();
+    return op === "=" ? eq : op === "<>" ? !eq : op === "<" ? sv.localeCompare(rest) < 0 : op === ">" ? sv.localeCompare(rest) > 0 : op === "<=" ? sv.localeCompare(rest) <= 0 : sv.localeCompare(rest) >= 0;
+  };
+}
+
+// ---------- fonctions ----------
+const flatVals = (args) => args.flatMap((a) => (a instanceof Rng ? a.flat() : [a]));
+// nombres d'une liste d'arguments : dans une plage on ignore texte/vides, en argument direct on convertit
+function numbers(args) {
+  const out = [];
+  for (const a of args) {
+    if (a instanceof Rng) { for (const v of a.flat()) { if (isErr(v)) return v; if (typeof v === "number") out.push(v); } } else { const n = num(a); if (isErr(n)) return n; out.push(n); }
+  }
+  return out;
+}
+const withNums = (f) => (args) => { const n = numbers(args); return isErr(n) ? n : f(n); };
+const round = (x, d, mode) => { const p = 10 ** d; const v = x * p; const r = mode === "up" ? Math.sign(v) * Math.ceil(Math.abs(v) - 1e-12) : mode === "down" ? Math.sign(v) * Math.floor(Math.abs(v) + 1e-12) : Math.sign(v) * Math.round(Math.abs(v) + 1e-12); return r / p; };
+const isMulti = (x) => x instanceof Rng && !x.single && x.h * x.w > 1;
+// Une fonction à arguments scalaires appliquée à une plage donne une matrice (terme à terme), comme Excel 365.
+const broadcast = (g) => (args, ctx) => {
+  if (!args.some(isMulti)) return g(args, ctx);
+  const h = Math.max(...args.map((x) => (x instanceof Rng ? x.h : 1))), w = Math.max(...args.map((x) => (x instanceof Rng ? x.w : 1)));
+  const at = (x, r, c) => (x instanceof Rng ? x.rows[x.h === 1 ? 0 : r]?.[x.w === 1 ? 0 : c] : x);
+  return new Rng(Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => g(args.map((x) => at(x, r, c)), ctx))));
+};
+const scalar = (f) => broadcast((args) => { for (const a of args) if (isErr(a)) return a; return f(...args.map((a) => (a instanceof Rng ? a.rows[0]?.[0] : a))); });
+const math1 = (f) => scalar((x) => { const n = num(x); if (isErr(n)) return n; const r = f(n); return Number.isFinite(r) ? r : E.num; });
+const dateParts = (v) => { const n = num(v); return isErr(n) ? n : fromSerial(n); };
+
+export function formatNumberPattern(v, fmt, locale = "fr") {
+  const pct = /%/.test(fmt), dec = (/\.(0+)/.exec(fmt) || ["", ""])[1].length, grp = /,/.test(fmt.replace(/"[^"]*"/g, ""));
+  const n = pct ? v * 100 : v;
+  return n.toLocaleString(locale, { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: grp }) + (pct ? " %" : "");
+}
+let TEXT_LOCALE = "fr";
+export const setTextLocale = (l) => { TEXT_LOCALE = l || "fr"; };
+// Formats date / heure de TEXT() : yyyy yy mmmm mmm mm m dddd ddd dd d hh h ss s AM/PM, littéraux "…" et \x.
+function dateText(n, fmt, locale) {
+  const d = fromSerial(n), p2 = (x) => String(x).padStart(2, "0"), ampm = /AM\/PM|A\/P/i.test(fmt);
+  const toks = []; const re = /"([^"]*)"|\\(.)|(yyyy|yy|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM\/PM|A\/P)|(.)/gi; let m;
+  while ((m = re.exec(fmt))) toks.push(m[1] !== undefined ? { lit: m[1] } : m[2] !== undefined ? { lit: m[2] } : m[3] ? { t: m[3] } : { lit: m[4] });
+  const isTime = (k, dir) => { for (let q = k + dir; q >= 0 && q < toks.length; q += dir) { const t = toks[q].t?.toLowerCase(); if (t) return dir < 0 ? /^h/.test(t) : /^s/.test(t); } return false; };
+  const h12 = (h) => h % 12 || 12;
+  return toks.map((k, i) => {
+    if (k.lit !== undefined) return k.lit;
+    switch (k.t.toLowerCase()) {
+      case "yyyy": return String(d.getFullYear()); case "yy": return p2(d.getFullYear() % 100);
+      case "mmmm": return d.toLocaleString(locale, { month: "long" }); case "mmm": return d.toLocaleString(locale, { month: "short" }).replace(/\.$/, "");
+      case "mm": return isTime(i, -1) || isTime(i, 1) ? p2(d.getMinutes()) : p2(d.getMonth() + 1);
+      case "m": return String(isTime(i, -1) || isTime(i, 1) ? d.getMinutes() : d.getMonth() + 1);
+      case "dddd": return d.toLocaleString(locale, { weekday: "long" }); case "ddd": return d.toLocaleString(locale, { weekday: "short" }).replace(/\.$/, "");
+      case "dd": return p2(d.getDate()); case "d": return String(d.getDate());
+      case "hh": return p2(ampm ? h12(d.getHours()) : d.getHours()); case "h": return String(ampm ? h12(d.getHours()) : d.getHours());
+      case "ss": return p2(d.getSeconds()); case "s": return String(d.getSeconds());
+      default: return d.getHours() < 12 ? "AM" : "PM";
+    }
+  }).join("");
+}
+function textFmt(v, fmt, locale) {
+  const n = num(v);
+  if (/[dmyhs]/i.test(fmt.replace(/"[^"]*"/g, "")) && !isErr(n)) return dateText(n, fmt, locale);
+  return isErr(n) ? str(v) : formatNumberPattern(n, fmt, locale);
+}
+
+const FN = {
+  SUM: withNums((n) => n.reduce((a, b) => a + b, 0)),
+  AVERAGE: withNums((n) => (n.length ? n.reduce((a, b) => a + b, 0) / n.length : E.div)),
+  MIN: withNums((n) => (n.length ? Math.min(...n) : 0)), MAX: withNums((n) => (n.length ? Math.max(...n) : 0)),
+  COUNT: (a) => flatVals(a).filter((v) => typeof v === "number").length,
+  COUNTA: (a) => flatVals(a).filter((v) => v != null && v !== "").length,
+  COUNTBLANK: (a) => flatVals(a).filter((v) => v == null || v === "").length,
+  PRODUCT: withNums((n) => n.reduce((a, b) => a * b, 1)),
+  MEDIAN: withNums((n) => { if (!n.length) return E.num; const s = [...n].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }),
+  VAR: withNums((n) => { if (n.length < 2) return E.div; const m = n.reduce((a, b) => a + b, 0) / n.length; return n.reduce((a, b) => a + (b - m) ** 2, 0) / (n.length - 1); }),
+  STDEV: withNums((n) => { if (n.length < 2) return E.div; const m = n.reduce((a, b) => a + b, 0) / n.length; return Math.sqrt(n.reduce((a, b) => a + (b - m) ** 2, 0) / (n.length - 1)); }),
+  LARGE: (a) => { const n = numbers([a[0]]); const k = num(a[1]); if (isErr(n)) return n; if (isErr(k)) return k; const s = [...n].sort((x, y) => y - x); return s[k - 1] ?? E.num; },
+  SMALL: (a) => { const n = numbers([a[0]]); const k = num(a[1]); if (isErr(n)) return n; if (isErr(k)) return k; const s = [...n].sort((x, y) => x - y); return s[k - 1] ?? E.num; },
+  ABS: math1(Math.abs), INT: math1(Math.floor), SQRT: math1(Math.sqrt), EXP: math1(Math.exp), LN: math1(Math.log), LOG10: math1(Math.log10), SIN: math1(Math.sin), COS: math1(Math.cos), TAN: math1(Math.tan), SIGN: math1(Math.sign),
+  LOG: scalar((x, b) => { const n = num(x), k = b === undefined ? 10 : num(b); if (isErr(n)) return n; if (isErr(k)) return k; const r = Math.log(n) / Math.log(k); return Number.isFinite(r) ? r : E.num; }),
+  PI: () => Math.PI,
+  POWER: scalar((x, y) => { const a = num(x), b = num(y); if (isErr(a)) return a; if (isErr(b)) return b; const r = a ** b; return Number.isFinite(r) ? r : E.num; }),
+  MOD: scalar((x, y) => { const a = num(x), b = num(y); if (isErr(a)) return a; if (isErr(b)) return b; return b === 0 ? E.div : a - b * Math.floor(a / b); }),
+  ROUND: scalar((x, d) => { const a = num(x), b = num(d ?? 0); return isErr(a) ? a : isErr(b) ? b : round(a, b); }),
+  ROUNDUP: scalar((x, d) => { const a = num(x), b = num(d ?? 0); return isErr(a) ? a : isErr(b) ? b : round(a, b, "up"); }),
+  ROUNDDOWN: scalar((x, d) => { const a = num(x), b = num(d ?? 0); return isErr(a) ? a : isErr(b) ? b : round(a, b, "down"); }),
+  FLOOR: scalar((x, s) => { const a = num(x), b = num(s ?? 1); return isErr(a) ? a : isErr(b) ? b : b === 0 ? 0 : Math.floor(a / b) * b; }),
+  CEILING: scalar((x, s) => { const a = num(x), b = num(s ?? 1); return isErr(a) ? a : isErr(b) ? b : b === 0 ? 0 : Math.ceil(a / b) * b; }),
+  RAND: () => Math.random(),
+  RANDBETWEEN: scalar((x, y) => { const a = num(x), b = num(y); return isErr(a) ? a : isErr(b) ? b : a + Math.floor(Math.random() * (b - a + 1)); }),
+  NOT: scalar((x) => { const t = truthy(x); return isErr(t) ? t : !t; }),
+  AND: (a) => { for (const v of flatVals(a)) { if (isErr(v)) return v; if (v == null || v === "") continue; const t = truthy(v); if (isErr(t)) return t; if (!t) return false; } return true; },
+  OR: (a) => { for (const v of flatVals(a)) { if (isErr(v)) return v; if (v == null || v === "") continue; const t = truthy(v); if (isErr(t)) return t; if (t) return true; } return false; },
+  LEN: scalar((x) => str(x).length), UPPER: scalar((x) => str(x).toUpperCase()), LOWER: scalar((x) => str(x).toLowerCase()), TRIM: scalar((x) => str(x).trim().replace(/\s+/g, " ")),
+  PROPER: scalar((x) => str(x).toLowerCase().replace(/(^|[^\p{L}])(\p{L})/gu, (_, a, b) => a + b.toUpperCase())),
+  LEFT: scalar((x, n) => str(x).slice(0, n === undefined ? 1 : num(n))), RIGHT: scalar((x, n) => { const k = n === undefined ? 1 : num(n); return k === 0 ? "" : str(x).slice(-k); }),
+  MID: scalar((x, s, n) => { const a = num(s), b = num(n); return isErr(a) ? a : isErr(b) ? b : str(x).substr(a - 1, b); }),
+  CONCAT: (a) => flatVals(a).map(str).join(""), CONCATENATE: (a) => flatVals(a).map(str).join(""),
+  TEXTJOIN: (a) => { const [d, ig, ...rest] = a; let v = flatVals(rest); if (truthy(ig) === true) v = v.filter((x) => x != null && x !== ""); return v.map(str).join(str(d instanceof Rng ? d.rows[0][0] : d)); },
+  SUBSTITUTE: scalar((x, a, b, n) => { const s = str(x), f = str(a); if (!f) return s; if (n === undefined) return s.split(f).join(str(b)); let k = 0; return s.replace(new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"), (m) => (++k === num(n) ? str(b) : m)); }),
+  FIND: scalar((a, x, s) => { const i = str(x).indexOf(str(a), s === undefined ? 0 : num(s) - 1); return i < 0 ? E.val : i + 1; }),
+  SEARCH: scalar((a, x, s) => { const i = str(x).toLowerCase().indexOf(str(a).toLowerCase(), s === undefined ? 0 : num(s) - 1); return i < 0 ? E.val : i + 1; }),
+  REPT: scalar((x, n) => str(x).repeat(Math.max(0, num(n)))),
+  VALUE: scalar((x) => { const n = parseNumberText(str(x)); if (n != null) return n; const d = parseDateText(str(x)); return d ?? E.val; }),
+  TEXT: scalar((x, f) => textFmt(x, str(f), TEXT_LOCALE)),
+  TODAY: () => Math.floor(toSerial(new Date())), NOW: () => toSerial(new Date()),
+  YEAR: scalar((x) => { const d = dateParts(x); return isErr(d) ? d : d.getFullYear(); }), MONTH: scalar((x) => { const d = dateParts(x); return isErr(d) ? d : d.getMonth() + 1; }), DAY: scalar((x) => { const d = dateParts(x); return isErr(d) ? d : d.getDate(); }),
+  DATE: scalar((y, m, d) => toSerial(new Date(num(y), num(m) - 1, num(d)))),
+  ISNUMBER: scalar((x) => typeof x === "number"), ISTEXT: scalar((x) => typeof x === "string" && x !== ""), ISBLANK: scalar((x) => x == null || x === ""),
+  SUMPRODUCT: (a) => { const rs = a.map((x) => (x instanceof Rng ? x.flat() : [x])); const n = rs[0].length; if (rs.some((r) => r.length !== n)) return E.val; let s = 0; for (let i = 0; i < n; i++) { let p = 1; for (const r of rs) p *= typeof r[i] === "number" ? r[i] : 0; s += p; } return s; },
+  SUMIF: (a) => { const [rg, c, sr] = a; if (!(rg instanceof Rng)) return E.val; const ok = criterion(c instanceof Rng ? c.rows[0][0] : c); const sv = sr instanceof Rng ? sr.flat() : rg.flat(); return rg.flat().reduce((s, v, i) => (ok(v) && typeof sv[i] === "number" ? s + sv[i] : s), 0); },
+  COUNTIF: (a) => { const [rg, c] = a; if (!(rg instanceof Rng)) return E.val; const ok = criterion(c instanceof Rng ? c.rows[0][0] : c); return rg.flat().filter(ok).length; },
+  AVERAGEIF: (a) => { const [rg, c, sr] = a; if (!(rg instanceof Rng)) return E.val; const ok = criterion(c instanceof Rng ? c.rows[0][0] : c); const sv = sr instanceof Rng ? sr.flat() : rg.flat(); const sel = rg.flat().map((v, i) => (ok(v) && typeof sv[i] === "number" ? sv[i] : null)).filter((x) => x != null); return sel.length ? sel.reduce((x, y) => x + y, 0) / sel.length : E.div; },
+  SUMIFS: (a) => { const sv = a[0]; if (!(sv instanceof Rng)) return E.val; const tests = []; for (let i = 1; i + 1 < a.length; i += 2) tests.push([a[i].flat(), criterion(a[i + 1] instanceof Rng ? a[i + 1].rows[0][0] : a[i + 1])]); return sv.flat().reduce((s, v, i) => (typeof v === "number" && tests.every(([r, ok]) => ok(r[i])) ? s + v : s), 0); },
+  COUNTIFS: (a) => { const tests = []; for (let i = 0; i + 1 < a.length; i += 2) tests.push([a[i].flat(), criterion(a[i + 1] instanceof Rng ? a[i + 1].rows[0][0] : a[i + 1])]); return tests[0][0].filter((_, i) => tests.every(([r, ok]) => ok(r[i]))).length; },
+  VLOOKUP: (a) => {
+    const [k, rg, ci, ap] = a; if (!(rg instanceof Rng)) return E.val; const key = k instanceof Rng ? k.rows[0][0] : k; const col = num(ci); if (isErr(col)) return col; if (col < 1 || col > rg.w) return E.ref;
+    const exact = ap !== undefined && truthy(ap instanceof Rng ? ap.rows[0][0] : ap) === false; let hit = -1;
+    if (exact) hit = rg.rows.findIndex((r) => cmp(r[0], key) === 0 && r[0] != null); else for (let i = 0; i < rg.h; i++) { if (rg.rows[i][0] != null && cmp(rg.rows[i][0], key) <= 0) hit = i; else if (rg.rows[i][0] != null) break; }
+    return hit < 0 ? E.na : rg.rows[hit][col - 1];
+  },
+  HLOOKUP: (a) => {
+    const [k, rg, ri, ap] = a; if (!(rg instanceof Rng)) return E.val; const key = k instanceof Rng ? k.rows[0][0] : k; const row = num(ri); if (isErr(row)) return row; if (row < 1 || row > rg.h) return E.ref;
+    const exact = ap !== undefined && truthy(ap instanceof Rng ? ap.rows[0][0] : ap) === false; let hit = -1; const top = rg.rows[0];
+    if (exact) hit = top.findIndex((v) => v != null && cmp(v, key) === 0); else for (let i = 0; i < top.length; i++) { if (top[i] != null && cmp(top[i], key) <= 0) hit = i; else if (top[i] != null) break; }
+    return hit < 0 ? E.na : rg.rows[row - 1][hit];
+  },
+  XLOOKUP: (a) => { const [k, lk, rt, nf] = a; const key = k instanceof Rng ? k.rows[0][0] : k; const L = lk.flat(), R = rt.flat(); const i = L.findIndex((v) => v != null && cmp(v, key) === 0); return i < 0 ? (nf !== undefined ? nf : E.na) : R[i]; },
+  INDEX: (a) => {
+    const [rg, r, c] = a; if (!(rg instanceof Rng)) return isErr(rg) ? rg : rg;
+    const rr = r === undefined ? 0 : num(cell0(r)), cc = c === undefined ? 0 : num(cell0(c)); if (isErr(rr)) return rr; if (isErr(cc)) return cc;
+    if (rr < 0 || cc < 0) return E.val;
+    if (rg.h === 1 && c === undefined) return rr === 0 ? rg : rr > rg.w ? E.ref : rg.rows[0][rr - 1]; // vecteur ligne : INDEX(ligne; n)
+    if (rr > rg.h || cc > rg.w) return E.ref;
+    if (rr === 0 && cc === 0) return rg;
+    if (rr === 0) return new Rng(rg.rows.map((row) => [row[cc - 1]]));
+    if (cc === 0) return new Rng([rg.rows[rr - 1]]);
+    return rg.rows[rr - 1][cc - 1];
+  },
+  MATCH: (a) => {
+    const [k, rg, t] = a; const key = k instanceof Rng ? k.rows[0][0] : k; if (isErr(key)) return key; if (!(rg instanceof Rng)) return isErr(rg) ? rg : E.na;
+    const v = rg.flat(), type = t === undefined ? 1 : num(cell0(t)); if (isErr(type)) return type;
+    if (type === 0) { const ok = typeof key === "string" && /[*?]/.test(key) ? criterion(key) : (x) => cmp(x, key) === 0; const i = v.findIndex((x) => x != null && !isErr(x) && ok(x)); return i < 0 ? E.na : i + 1; }
+    let hit = -1;
+    for (let i = 0; i < v.length; i++) {
+      const x = v[i]; if (x == null || isErr(x) || typeof x !== typeof key) continue; const d = cmp(x, key);
+      if (type > 0) { if (d <= 0) hit = i; else break; } // croissant : dernière valeur ≤ clé
+      else if (d >= 0) { if (hit < 0 || cmp(x, v[hit]) < 0) hit = i; } // décroissant : plus petite valeur ≥ clé (la première à égalité)
+    }
+    return hit < 0 ? E.na : hit + 1;
+  },
+  ROW: (a, ctx) => (a[0] instanceof Rng ? a[0].meta?.r + 1 : ctx.r + 1), COLUMN: (a, ctx) => (a[0] instanceof Rng ? a[0].meta?.c + 1 : ctx.c + 1),
+  ISERROR: null, IFERROR: null, IF: null, UNIQUE: (a) => { const seen = new Set(), out = []; for (const v of a[0].flat()) { const k = typeof v + String(v); if (!seen.has(k)) { seen.add(k); out.push([v]); } } return new Rng(out); },
+  SORT: (a) => {
+    const r = a[0]; if (isErr(r)) return r; if (!(r instanceof Rng)) return r;
+    const byCol = a[3] !== undefined && truthy(cell0(a[3])) === true, k = a[1] === undefined ? 1 : num(cell0(a[1])), dir = a[2] !== undefined && num(cell0(a[2])) === -1 ? -1 : 1;
+    if (isErr(k)) return k; const rows = byCol ? r.rows[0].map((_, c) => r.rows.map((row) => row[c])) : r.rows;
+    if (k < 1 || k > (rows[0]?.length || 0)) return E.val;
+    const sorted = [...rows].sort((x, y) => cmp(x[k - 1], y[k - 1]) * dir);
+    return new Rng(byCol ? sorted[0].map((_, c) => sorted.map((row) => row[c])) : sorted);
+  },
+  SORTBY: (a) => { const r = a[0]; if (!(r instanceof Rng)) return r; const keys = []; for (let i = 1; i < a.length; i += 2) { if (!(a[i] instanceof Rng) || a[i].h !== r.h) return E.val; keys.push([a[i].flat(), a[i + 1] === undefined || num(cell0(a[i + 1])) !== -1 ? 1 : -1]); }
+    return new Rng(r.rows.map((row, i) => ({ row, i })).sort((x, y) => { for (const [v, d] of keys) { const c = cmp(v[x.i], v[y.i]) * d; if (c) return c; } return 0; }).map((o) => o.row)); },
+};
+// ---------- fonctions supplémentaires (statistiques, dates, logique, texte, finance, tableaux dynamiques) ----------
+class Lam { constructor(params, body, ctx) { this.params = params; this.body = body; this.ctx = ctx; } }
+const CALC = new XErr("#CALC!");
+const cell0 = (a) => (a instanceof Rng ? a.rows[0]?.[0] : a);
+const nums1 = (a) => { const n = numbers([a]); return n; };
+const sortedNums = (a) => { const n = nums1(a); return isErr(n) ? n : [...n].sort((x, y) => x - y); };
+const mean = (n) => n.reduce((a, b) => a + b, 0) / n.length;
+const sumsq = (n, m) => n.reduce((a, b) => a + (b - m) ** 2, 0);
+const percentile = (s, k) => { if (!s.length || k < 0 || k > 1) return E.num; const p = k * (s.length - 1), lo = Math.floor(p), hi = Math.ceil(p); return s[lo] + (s[hi] - s[lo]) * (p - lo); };
+const pairs = (a, b) => { // couples numériques alignés de deux plages
+  if (!(a instanceof Rng) || !(b instanceof Rng)) return E.val; const x = a.flat(), y = b.flat(); if (x.length !== y.length) return E.na;
+  const out = []; for (let i = 0; i < x.length; i++) if (typeof x[i] === "number" && typeof y[i] === "number") out.push([x[i], y[i]]); return out;
+};
+const regress = (ys, xs) => { const p = pairs(ys, xs); if (isErr(p)) return p; if (p.length < 2) return E.div; const my = mean(p.map((q) => q[0])), mx = mean(p.map((q) => q[1]));
+  let sxy = 0, sxx = 0, syy = 0; for (const [y, x] of p) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; } if (sxx === 0) return E.div; return { slope: sxy / sxx, icpt: my - (sxy / sxx) * mx, sxy, sxx, syy }; };
+const ifsRows = (a, from) => { const tests = []; for (let i = from; i + 1 < a.length; i += 2) { if (!(a[i] instanceof Rng)) return null; tests.push([a[i].flat(), criterion(cell0(a[i + 1]))]); } return tests; };
+const matchRows = (tests, n) => { const idx = []; for (let i = 0; i < n; i++) if (tests.every(([v, ok]) => ok(v[i]))) idx.push(i); return idx; };
+const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
+const dayOfYear = (d) => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / DAY) + 1;
+const isoWeek = (d) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / DAY + 1) / 7); };
+const serialOf = (d) => Math.floor(toSerial(d));
+const holidaysOf = (h) => new Set(h === undefined ? [] : flatVals([h]).filter((v) => typeof v === "number").map(Math.floor));
+const isWork = (n, hol) => { const w = fromSerial(n).getDay(); return w !== 0 && w !== 6 && !hol.has(n); };
+const withDate = (f) => scalar((x, ...r) => { const d = dateParts(x); return isErr(d) ? d : f(d, ...r); });
+const fact = (n) => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+const npv = (rate, vals) => vals.reduce((a, v, i) => a + v / (1 + rate) ** (i + 1), 0);
+const lazyIdx = (a) => a; // les arguments sont déjà évalués : IFS / SWITCH / CHOOSE ne renvoient que la branche choisie
+const SUBTOTAL_FN = { 1: "AVERAGE", 2: "COUNT", 3: "COUNTA", 4: "MAX", 5: "MIN", 6: "PRODUCT", 7: "STDEV", 8: "STDEVP", 9: "SUM", 10: "VAR", 11: "VARP" };
+
+Object.assign(FN, {
+  // maths
+  ACOS: math1(Math.acos), ASIN: math1(Math.asin), ATAN: math1(Math.atan), COSH: math1(Math.cosh), SINH: math1(Math.sinh), TANH: math1(Math.tanh),
+  ATAN2: scalar((x, y) => { const a = num(x), b = num(y); return isErr(a) ? a : isErr(b) ? b : Math.atan2(b, a); }),
+  DEGREES: math1((x) => (x * 180) / Math.PI), RADIANS: math1((x) => (x * Math.PI) / 180),
+  TRUNC: scalar((x, d) => { const a = num(x), b = num(d ?? 0); return isErr(a) ? a : isErr(b) ? b : round(a, b, "down"); }),
+  EVEN: math1((x) => Math.sign(x) * 2 * Math.ceil(Math.abs(x) / 2)), ODD: math1((x) => (x === 0 ? 1 : Math.sign(x) * (2 * Math.ceil((Math.abs(x) - 1) / 2) + 1))),
+  FACT: math1((x) => (x < 0 || x > 170 ? NaN : fact(Math.floor(x)))),
+  GCD: withNums((n) => n.reduce((a, b) => gcd(Math.floor(a), Math.floor(b)))), LCM: withNums((n) => n.reduce((a, b) => (a && b ? (Math.floor(a) * Math.floor(b)) / gcd(Math.floor(a), Math.floor(b)) : 0))),
+  SUMSQ: withNums((n) => n.reduce((a, b) => a + b * b, 0)),
+  QUOTIENT: scalar((x, y) => { const a = num(x), b = num(y); return isErr(a) ? a : isErr(b) ? b : b === 0 ? E.div : Math.trunc(a / b); }),
+  MROUND: scalar((x, m) => { const a = num(x), b = num(m); return isErr(a) ? a : isErr(b) ? b : b === 0 ? 0 : a * b < 0 ? E.num : Math.round(a / b) * b; }),
+  // statistiques
+  "STDEV.S": FN.STDEV, "STDEV.P": withNums((n) => (n.length ? Math.sqrt(sumsq(n, mean(n)) / n.length) : E.div)), STDEVP: withNums((n) => (n.length ? Math.sqrt(sumsq(n, mean(n)) / n.length) : E.div)),
+  "VAR.S": FN.VAR, "VAR.P": withNums((n) => (n.length ? sumsq(n, mean(n)) / n.length : E.div)), VARP: withNums((n) => (n.length ? sumsq(n, mean(n)) / n.length : E.div)),
+  GEOMEAN: withNums((n) => (n.length && n.every((x) => x > 0) ? Math.exp(mean(n.map(Math.log))) : E.num)),
+  MODE: (a) => { const n = numbers(a); if (isErr(n)) return n; const c = new Map(); let best = null, bc = 1; for (const v of n) { const k = (c.get(v) || 0) + 1; c.set(v, k); if (k > bc) { bc = k; best = v; } } return best ?? E.na; },
+  PERCENTILE: (a) => { const s = sortedNums(a[0]); const k = num(cell0(a[1])); return isErr(s) ? s : isErr(k) ? k : percentile(s, k); },
+  QUARTILE: (a) => { const s = sortedNums(a[0]); const q = num(cell0(a[1])); return isErr(s) ? s : isErr(q) ? q : q < 0 || q > 4 ? E.num : percentile(s, q / 4); },
+  RANK: (a) => { const x = num(cell0(a[0])), n = nums1(a[1]); if (isErr(x)) return x; if (isErr(n)) return n; const asc = a[2] !== undefined && num(cell0(a[2])) !== 0; if (!n.includes(x)) return E.na; return 1 + n.filter((v) => (asc ? v < x : v > x)).length; },
+  CORREL: (a) => { const r = regress(a[0], a[1]); return isErr(r) ? r : r.sxx * r.syy === 0 ? E.div : r.sxy / Math.sqrt(r.sxx * r.syy); },
+  SLOPE: (a) => { const r = regress(a[0], a[1]); return isErr(r) ? r : r.slope; },
+  INTERCEPT: (a) => { const r = regress(a[0], a[1]); return isErr(r) ? r : r.icpt; },
+  RSQ: (a) => { const r = regress(a[0], a[1]); return isErr(r) ? r : r.sxx * r.syy === 0 ? E.div : r.sxy ** 2 / (r.sxx * r.syy); },
+  "RANK.EQ": (a) => FN.RANK(a),
+  "RANK.AVG": (a) => { const x = num(cell0(a[0])), n = nums1(a[1]); if (isErr(x)) return x; if (isErr(n)) return n; const asc = a[2] !== undefined && num(cell0(a[2])) !== 0; if (!n.includes(x)) return E.na; const lt = n.filter((v) => (asc ? v < x : v > x)).length, eq = n.filter((v) => v === x).length; return lt + (eq + 1) / 2; },
+  ADDRESS: (a) => { const r = num(cell0(a[0])), c = num(cell0(a[1])), t = a[2] === undefined ? 1 : num(cell0(a[2])); if (isErr(r) || isErr(c) || isErr(t)) return E.val; if (r < 1 || c < 1) return E.val; const ar = t === 1 || t === 2, ac = t === 1 || t === 3; const sh = a[4] === undefined ? "" : quoteSheet(str(cell0(a[4]))) + "!"; return sh + (ac ? "$" : "") + colName(c - 1) + (ar ? "$" : "") + r; },
+  FORECAST: (a) => { const x = num(cell0(a[0])); const r = regress(a[1], a[2]); return isErr(x) ? x : isErr(r) ? r : r.icpt + r.slope * x; },
+  MAXIFS: (a) => { const t = ifsRows(a, 1); if (!t || !(a[0] instanceof Rng)) return E.val; const v = matchRows(t, a[0].flat().length).map((i) => a[0].flat()[i]).filter((x) => typeof x === "number"); return v.length ? Math.max(...v) : 0; },
+  MINIFS: (a) => { const t = ifsRows(a, 1); if (!t || !(a[0] instanceof Rng)) return E.val; const v = matchRows(t, a[0].flat().length).map((i) => a[0].flat()[i]).filter((x) => typeof x === "number"); return v.length ? Math.min(...v) : 0; },
+  AVERAGEIFS: (a) => { const t = ifsRows(a, 1); if (!t || !(a[0] instanceof Rng)) return E.val; const v = matchRows(t, a[0].flat().length).map((i) => a[0].flat()[i]).filter((x) => typeof x === "number"); return v.length ? mean(v) : E.div; },
+  SUBTOTAL: (a) => { const c = num(cell0(a[0])); if (isErr(c)) return c; const f = FN[SUBTOTAL_FN[c > 100 ? c - 100 : c]]; return f ? f(a.slice(1)) : E.val; },
+  // logique
+  IFS: (a) => { for (let i = 0; i + 1 < a.length; i += 2) { const t = truthy(cell0(a[i])); if (isErr(t)) return t; if (t) return cell0(a[i + 1]); } return E.na; },
+  SWITCH: (a) => { const k = cell0(a[0]); if (isErr(k)) return k; let i = 1; for (; i + 1 < a.length; i += 2) if (cmp(cell0(a[i]), k) === 0) return cell0(a[i + 1]); return i < a.length ? cell0(a[i]) : E.na; },
+  XOR: (a) => { let n = 0; for (const v of flatVals(a)) { if (isErr(v)) return v; if (v == null || v === "") continue; const t = truthy(v); if (isErr(t)) return t; if (t) n++; } return n % 2 === 1; },
+  IFNA: (a) => (cell0(a[0]) === E.na || (isErr(cell0(a[0])) && cell0(a[0]).code === "#N/A") ? cell0(a[1]) : cell0(a[0])),
+  ISNA: (a) => isErr(cell0(a[0])) && cell0(a[0]).code === "#N/A", ISERR: (a) => isErr(cell0(a[0])) && cell0(a[0]).code !== "#N/A", ISLOGICAL: scalar((x) => typeof x === "boolean"), ISNONTEXT: scalar((x) => typeof x !== "string" || x === ""),
+  ISEVEN: scalar((x) => { const n = num(x); return isErr(n) ? n : Math.floor(Math.abs(n)) % 2 === 0; }), ISODD: scalar((x) => { const n = num(x); return isErr(n) ? n : Math.floor(Math.abs(n)) % 2 === 1; }),
+  NA: () => E.na,
+  CHOOSE: (a) => { const i = num(cell0(a[0])); if (isErr(i)) return i; return i >= 1 && i < a.length ? lazyIdx(a[Math.floor(i)]) : E.val; },
+  // texte
+  EXACT: scalar((x, y) => str(x) === str(y)), CHAR: scalar((x) => { const n = num(x); return isErr(n) ? n : n < 1 || n > 255 ? E.val : String.fromCharCode(n); }),
+  UNICHAR: scalar((x) => { const n = num(x); return isErr(n) ? n : n < 1 ? E.val : String.fromCodePoint(n); }), CODE: scalar((x) => (str(x) ? str(x).charCodeAt(0) : E.val)),
+  CLEAN: scalar((x) => str(x).replace(/[\u0000-\u001f]/g, "")), T: scalar((x) => (typeof x === "string" ? x : "")), N: scalar((x) => (typeof x === "number" ? x : typeof x === "boolean" ? +x : 0)),
+  REPLACE: scalar((x, s, n, y) => { const a = num(s), b = num(n); if (isErr(a)) return a; if (isErr(b)) return b; const t = str(x); return t.slice(0, a - 1) + str(y) + t.slice(a - 1 + b); }),
+  NUMBERVALUE: scalar((x) => { const n = parseNumberText(str(x)); return n == null ? E.val : n; }),
+  // dates et heures
+  WEEKDAY: withDate((d, t) => { const type = t === undefined ? 1 : num(t); const w = d.getDay(); if (isErr(type)) return type; if (type === 1) return w + 1; if (type === 2) return ((w + 6) % 7) + 1; if (type === 3) return (w + 6) % 7; if (type >= 11 && type <= 17) return ((w - ((type - 10) % 7) + 7) % 7) + 1; return E.num; }),
+  WEEKNUM: withDate((d, t) => { const type = t === undefined ? 1 : num(t); if (isErr(type)) return type; if (type === 21) return isoWeek(d); const start = type === 1 ? 0 : type === 2 ? 1 : type >= 11 && type <= 17 ? (type - 10) % 7 : -1; if (start < 0) return E.num; const off = (new Date(d.getFullYear(), 0, 1).getDay() - start + 7) % 7; return Math.floor((dayOfYear(d) - 1 + off) / 7) + 1; }),
+  ISOWEEKNUM: withDate((d) => isoWeek(d)),
+  HOUR: scalar((x) => { const n = num(x); return isErr(n) ? n : Math.floor(Math.round((n % 1 + 1) % 1 * 86400) / 3600) % 24; }),
+  MINUTE: scalar((x) => { const n = num(x); return isErr(n) ? n : Math.floor(Math.round((n % 1 + 1) % 1 * 86400) / 60) % 60; }),
+  SECOND: scalar((x) => { const n = num(x); return isErr(n) ? n : Math.round((n % 1 + 1) % 1 * 86400) % 60; }),
+  TIME: scalar((h, m, s) => { const a = num(h), b = num(m), c = num(s); return isErr(a) ? a : isErr(b) ? b : isErr(c) ? c : ((a * 3600 + b * 60 + c) / 86400) % 1; }),
+  DATEVALUE: scalar((x) => parseDateText(str(x)) ?? E.val),
+  EDATE: withDate((d, m) => { const k = num(m); if (isErr(k)) return k; const t = new Date(d.getFullYear(), d.getMonth() + k, 1); t.setDate(Math.min(d.getDate(), daysIn(t.getFullYear(), t.getMonth()))); return serialOf(t); }),
+  EOMONTH: withDate((d, m) => { const k = num(m); if (isErr(k)) return k; return serialOf(new Date(d.getFullYear(), d.getMonth() + k + 1, 0)); }),
+  DAYS: scalar((e, s) => { const a = num(e), b = num(s); return isErr(a) ? a : isErr(b) ? b : Math.floor(a) - Math.floor(b); }),
+  DATEDIF: scalar((x, y, u) => {
+    const a = dateParts(x), b = dateParts(y); if (isErr(a)) return a; if (isErr(b)) return b; if (a > b) return E.num;
+    let months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); if (b.getDate() < a.getDate()) months--;
+    switch (str(u).toUpperCase()) {
+      case "Y": return Math.floor(months / 12); case "M": return months; case "D": return Math.floor(toSerial(b)) - Math.floor(toSerial(a));
+      case "YM": return months % 12;
+      case "MD": { const base = new Date(b.getFullYear(), b.getMonth() - (b.getDate() < a.getDate() ? 1 : 0), a.getDate()); return Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - base) / DAY); }
+      case "YD": { let t = new Date(b.getFullYear(), a.getMonth(), a.getDate()); if (t > b) t = new Date(b.getFullYear() - 1, a.getMonth(), a.getDate()); return Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - t) / DAY); }
+      default: return E.num;
+    }
+  }),
+  NETWORKDAYS: (a) => { const s = Math.floor(num(cell0(a[0]))), e = Math.floor(num(cell0(a[1]))); if (Number.isNaN(s) || Number.isNaN(e)) return E.val; const hol = holidaysOf(a[2]); let n = 0; for (let d = Math.min(s, e); d <= Math.max(s, e); d++) if (isWork(d, hol)) n++; return s <= e ? n : -n; },
+  WORKDAY: (a) => { let d = Math.floor(num(cell0(a[0]))), k = num(cell0(a[1])); if (isErr(k) || Number.isNaN(d)) return E.val; const hol = holidaysOf(a[2]), step = k < 0 ? -1 : 1; k = Math.abs(k); while (k > 0) { d += step; if (isWork(d, hol)) k--; } return d; },
+  // recherche et tableaux dynamiques
+  ROWS: (a) => (a[0] instanceof Rng ? a[0].h : 1), COLUMNS: (a) => (a[0] instanceof Rng ? a[0].w : 1),
+  TRANSPOSE: (a) => { const r = a[0] instanceof Rng ? a[0] : new Rng([[a[0]]]); return new Rng(Array.from({ length: r.w }, (_, c) => r.rows.map((row) => row[c]))); },
+  SEQUENCE: (a) => { const h = num(cell0(a[0]) ?? 1), w = num(cell0(a[1]) ?? 1), s = num(cell0(a[2]) ?? 1), st = num(cell0(a[3]) ?? 1); for (const x of [h, w, s, st]) if (isErr(x)) return x; if (h < 1 || w < 1 || h * w > 100000) return E.val; return new Rng(Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => s + (r * w + c) * st))); },
+  FILTER: (a) => {
+    const arr = a[0]; const inc = a[1]; if (!(arr instanceof Rng) || !(inc instanceof Rng)) return E.val;
+    const flags = inc.flat().map((v) => { const t = truthy(v); return isErr(t) ? false : t; });
+    let rows;
+    if (inc.w === 1 && inc.h === arr.h) rows = arr.rows.filter((_, i) => flags[i]);
+    else if (inc.h === 1 && inc.w === arr.w) { const keep = flags.map((f, i) => (f ? i : -1)).filter((i) => i >= 0); rows = keep.length ? arr.rows.map((r) => keep.map((i) => r[i])) : []; }
+    else return E.val;
+    return rows.length && rows[0].length ? new Rng(rows) : a[2] !== undefined ? cell0(a[2]) : CALC;
+  },
+  // finance
+  PMT: (a) => { const [r, n, pv] = [num(cell0(a[0])), num(cell0(a[1])), num(cell0(a[2]))], fv = a[3] === undefined ? 0 : num(cell0(a[3])), t = a[4] === undefined ? 0 : num(cell0(a[4])); for (const x of [r, n, pv, fv, t]) if (isErr(x)) return x; if (n === 0) return E.num; return r === 0 ? -(pv + fv) / n : -(r * (pv * (1 + r) ** n + fv)) / ((1 + r * t) * ((1 + r) ** n - 1)); },
+  FV: (a) => { const [r, n, p] = [num(cell0(a[0])), num(cell0(a[1])), num(cell0(a[2]))], pv = a[3] === undefined ? 0 : num(cell0(a[3])), t = a[4] === undefined ? 0 : num(cell0(a[4])); for (const x of [r, n, p, pv, t]) if (isErr(x)) return x; return r === 0 ? -(pv + p * n) : -(pv * (1 + r) ** n + (p * (1 + r * t) * ((1 + r) ** n - 1)) / r); },
+  PV: (a) => { const [r, n, p] = [num(cell0(a[0])), num(cell0(a[1])), num(cell0(a[2]))], fv = a[3] === undefined ? 0 : num(cell0(a[3])), t = a[4] === undefined ? 0 : num(cell0(a[4])); for (const x of [r, n, p, fv, t]) if (isErr(x)) return x; return r === 0 ? -(fv + p * n) : -(fv + (p * (1 + r * t) * ((1 + r) ** n - 1)) / r) / (1 + r) ** n; },
+  NPV: (a) => { const r = num(cell0(a[0])); const v = numbers(a.slice(1)); return isErr(r) ? r : isErr(v) ? v : npv(r, v); },
+  IRR: (a) => { const v = nums1(a[0]); if (isErr(v)) return v; if (!v.some((x) => x > 0) || !v.some((x) => x < 0)) return E.num; const f = (r) => v.reduce((s, x, i) => s + x / (1 + r) ** i, 0); let lo = -0.99, hi = 10; if (f(lo) * f(hi) > 0) return E.num; for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (f(lo) * f(m) <= 0) hi = m; else lo = m; } return (lo + hi) / 2; },
+});
+
+function binop(op, a, b) {
+  if (isErr(a)) return a; if (isErr(b)) return b;
+  switch (op) {
+    case "&": return str(a) + str(b);
+    case "=": return cmp(a, b) === 0; case "<>": return cmp(a, b) !== 0; case "<": return cmp(a, b) < 0; case ">": return cmp(a, b) > 0; case "<=": return cmp(a, b) <= 0; case ">=": return cmp(a, b) >= 0;
+    default: {
+      const x = num(a), y = num(b); if (isErr(x)) return x; if (isErr(y)) return y;
+      if (op === "+") return x + y; if (op === "-") return x - y; if (op === "*") return x * y;
+      if (op === "/") return y === 0 ? E.div : x / y;
+      const r = x ** y; return Number.isFinite(r) ? r : E.num;
+    }
+  }
+}
+
+for (const k of ["XLOOKUP", "VLOOKUP", "HLOOKUP", "MATCH"]) { // recherche d'une matrice de valeurs : résultat terme à terme
+  const f = FN[k];
+  FN[k] = (a, ctx) => { const key = a[0]; if (!isMulti(key)) return f(a, ctx); return new Rng(key.rows.map((row) => row.map((v) => f([v, ...a.slice(1)], ctx)))); };
+}
+export const FUNCTIONS = Object.keys(FN).filter((k) => FN[k] || ["ISERROR", "IFERROR", "IF"].includes(k)).concat(["LET", "LAMBDA", "MAP", "OFFSET", "INDIRECT", "ANCHORARRAY"]).sort();
+
+// ---------- évaluateur ----------
+// wb = { sheets: [{name, cells: {A1: {v, s}}}] } ; renvoie { value(si, r, c), range(...) } avec mémo et détection de cycle.
+export function makeEvaluator(wb) {
+  const memo = new Map(), stack = new Set(), compiled = new Map();
+  const byName = (n) => wb.sheets.findIndex((s) => s.name.toLowerCase() === String(n).toLowerCase());
+  const cellRaw = (si, r, c) => wb.sheets[si]?.cells[addr(r, c)]?.v;
+  function compile(raw) {
+    let x = compiled.get(raw);
+    if (!x) { try { x = { ast: parse(raw.slice(1).replace(/(?:_xl(?:fn|ws|pm)\.)+/g, "")) }; } catch { x = { err: E.name }; } compiled.set(raw, x); }
+    return x;
+  }
+  const DYN = /(?:FILTER|SEQUENCE|SORT|UNIQUE|TRANSPOSE|MAP|LET|TEXTSPLIT)\s*\(/i;
+  const fullMemo = new Map(); let boxes = []; let boxesReady = false, building = false, oldBoxes = null;
+  // Évalue une cellule-formule ; le résultat peut être une matrice (déversement).
+  function full(si, r, c) {
+    const key = si * 1e8 + r * 1e4 + c; if (fullMemo.has(key)) return fullMemo.get(key);
+    const raw = cellRaw(si, r, c);
+    if (!(typeof raw === "string" && raw[0] === "=" && raw.length > 1)) return undefined;
+    if (stack.has(key)) return E.circ;
+    stack.add(key);
+    let out; try { const x = compile(raw); out = x.err || evalNode(x.ast, { si, r, c }); } catch { out = E.val; }
+    stack.delete(key);
+    fullMemo.set(key, out);
+    if (isMulti(out)) boxes.push({ si, r, c, rng: out });
+    return out;
+  }
+  // Index des zones déversées : toutes les formules « dynamiques » sont évaluées une fois.
+  function ensureBoxes() {
+    if (boxesReady || building) return; building = true;
+    const sig = () => boxes.map(b => `${b.si}:${b.r}:${b.c}:${b.rng.h}x${b.rng.w}`).join("|");
+    let prev = null;
+    // Plusieurs passes : une zone peut dépendre d'une autre déversée plus loin dans le classeur.
+    for (let pass = 0; pass < 5; pass++) {
+      const old = boxes; boxes = []; fullMemo.clear(); memo.clear(); oldBoxes = old;
+      wb.sheets.forEach((sh, si) => { for (const [k, cell] of Object.entries(sh.cells)) { const v = cell.v; if (typeof v === "string" && v[0] === "=" && DYN.test(v)) { const p = parseAddr(k); if (p) full(si, p.r, p.c); } } });
+      const s2 = sig(); if (s2 === prev && pass > 0) break; prev = s2;
+    }
+    oldBoxes = null; fullMemo.clear(); memo.clear();
+    building = false; boxesReady = true;
+  }
+  const spillAt = (si, r, c) => { ensureBoxes(); for (const b of (building && oldBoxes ? oldBoxes : boxes)) if (b.si === si && r >= b.r && c >= b.c && r < b.r + b.rng.h && c < b.c + b.rng.w && !(r === b.r && c === b.c)) return b.rng.rows[r - b.r][c - b.c]; return undefined; };
+  function value(si, r, c) {
+    const key = si * 1e8 + r * 1e4 + c; if (memo.has(key)) return memo.get(key);
+    const raw = cellRaw(si, r, c);
+    let out;
+    if (typeof raw === "string" && raw[0] === "=" && raw.length > 1) { const f = full(si, r, c); out = f instanceof Rng ? (f.rows[0]?.[0] ?? null) : f; if (out === undefined || out === null) out = 0; }
+    else if (raw === undefined || raw === null || raw === "") { const sp = spillAt(si, r, c); if (building) return sp === undefined ? null : sp; out = sp === undefined ? null : sp; } // pas de mémo pendant l'indexation des zones déversées
+    else out = typeof raw === "number" || typeof raw === "boolean" ? raw : parseLiteral(raw);
+    memo.set(key, out); return out;
+  }
+  const hasSpill = (si, r, c) => { const raw = cellRaw(si, r, c); return (raw === undefined || raw === "") && spillAt(si, r, c) !== undefined; };
+  // Table Excel : plage de données (ou en-tête) d'une colonne, ou de toute la table.
+  function tableRange(name, spec, ctx) {
+    const t = (wb.tables || []).find((x) => x.name.toLowerCase() === name.toLowerCase()); if (!t) return E.name;
+    const si = byName(t.sheet); if (si < 0) return E.ref;
+    const a = parseRef(t.ref); if (!a) return E.ref;
+    const top = a.r + (t.header === 0 ? 0 : 1), bottom = (a.to?.r ?? a.r) - (t.totals || 0), left = a.c, cols = t.cols || [];
+    const parts = []; const re = /\[([^\]]*)\]|([^,\[\]]+)/g; let m; while ((m = re.exec(spec))) parts.push((m[1] ?? m[2]).trim());
+    let rows = [top, bottom], colName_ = null, thisRow = false;
+    for (const q of parts) {
+      if (!q) continue; const lq = q.toLowerCase();
+      if (lq === "#headers") rows = [a.r, a.r]; else if (lq === "#all") rows = [a.r, a.to?.r ?? a.r]; else if (lq === "#data") rows = [top, bottom];
+      else if (lq === "#totals") rows = [bottom + 1, a.to?.r ?? a.r]; else if (lq === "#this row" || q[0] === "@") { thisRow = true; if (q.length > 1 && q[0] === "@") colName_ = q.slice(1).replace(/^\[|\]$/g, ""); }
+      else colName_ = q;
+    }
+    if (thisRow) rows = [ctx.r, ctx.r];
+    let c1 = left, c2 = a.to?.c ?? left;
+    if (colName_ != null) { const k = cols.findIndex((x) => x.toLowerCase() === colName_.toLowerCase()); if (k < 0) return E.ref; c1 = c2 = left + k; }
+    if (rows[1] < rows[0]) return new Rng([]);
+    return rangeOf(si, rows[0], c1, rows[1], c2);
+  }
+  const scalarOf = (v) => (v instanceof Rng ? (v.rows[0]?.[0] ?? null) : v);
+  function rangeOf(si, r1, c1, r2, c2) {
+    const [ra, rb] = r1 <= r2 ? [r1, r2] : [r2, r1], [ca, cb] = c1 <= c2 ? [c1, c2] : [c2, c1];
+    if ((rb - ra + 1) * (cb - ca + 1) > 500000) return E.val;
+    const rows = []; for (let r = ra; r <= rb; r++) { const row = []; for (let c = ca; c <= cb; c++) row.push(value(si, r, c)); rows.push(row); }
+    const g = new Rng(rows); g.meta = { r: ra, c: ca }; return g;
+  }
+  const usedRows = (si) => { let m = 0; for (const k of Object.keys(wb.sheets[si].cells)) { const p = parseAddr(k); if (p && p.r + 1 > m) m = p.r + 1; } return m || 1; };
+  function sheetIdx(name, own) { if (name == null) return own; const i = byName(name); return i; }
+  function evalNode(n, ctx) {
+    switch (n.t) {
+      case "num": case "str": case "bool": return n.v;
+      case "empty": return null;
+      case "name": {
+        const lk = String(n.v).toLowerCase();
+        if (ctx.vars && lk in ctx.vars) return ctx.vars[lk];
+        const loc = (wb.localNames || []).find(x => x.sheet === ctx.si && x.name.toLowerCase() === lk);
+        const tgt = loc ? [loc.name, loc.ref] : wb.names && Object.entries(wb.names).find(([k]) => k.toLowerCase() === lk);
+        if (!tgt) return E.name;
+        const txt = String(tgt[1]).replace(/^=/, ""), a = parseRef(txt);
+        if (a) return evalNode({ t: "ref", ref: a }, ctx);
+        const x = compile("=" + txt); return x.err || evalNode(x.ast, { ...ctx, vars: undefined }); // nom défini par une formule (table, spill…)
+      }
+      case "tbl": return tableRange(n.name, n.spec, ctx);
+      case "ref": {
+        const a = n.ref, si = sheetIdx(a.sheet, ctx.si); if (si < 0) return E.ref;
+        if (a.to) return rangeOf(si, a.r, a.c, a.to.r, a.to.c);
+        const g = new Rng([[value(si, a.r, a.c)]]); g.meta = { r: a.r, c: a.c }; g.single = true; return g;
+      }
+      case "colr": { const si = sheetIdx(n.sheet, ctx.si); if (si < 0) return E.ref; return rangeOf(si, 0, n.c1, Math.max(usedRows(si) - 1, 0), n.c2); }
+      case "un": { const A = evalNode(n.a, ctx); if (isMulti(A)) return new Rng(A.rows.map((row) => row.map((x) => { const v = num(x); return isErr(v) ? v : -v; }))); const v = num(scalarOf(A)); return isErr(v) ? v : -v; }
+      case "pct": { const v = num(scalarOf(evalNode(n.a, ctx))); return isErr(v) ? v : v / 100; }
+      case "bin": {
+        const A = evalNode(n.a, ctx), B = evalNode(n.b, ctx);
+        const multi = (x) => x instanceof Rng && !x.single && x.h * x.w > 1;
+        if (multi(A) || multi(B)) { // opération matricielle terme à terme
+          const ra = A instanceof Rng ? A : new Rng([[A]]), rb = B instanceof Rng ? B : new Rng([[B]]);
+          const h = Math.max(ra.h, rb.h), w = Math.max(ra.w, rb.w);
+          const at = (g, r, c) => g.rows[g.h === 1 ? 0 : r]?.[g.w === 1 ? 0 : c];
+          return new Rng(Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => binop(n.op, at(ra, r, c), at(rb, r, c)))));
+        }
+        return binop(n.op, scalarOf(A), scalarOf(B));
+      }
+      case "fn": {
+        if (n.name === "LET") { // LET(nom1; valeur1; …; calcul)
+          const vars = { ...ctx.vars }; const c2 = { ...ctx, vars };
+          for (let k = 0; k + 1 < n.args.length; k += 2) { const nm = n.args[k]; if (nm.t !== "name") return E.name; vars[String(nm.v).toLowerCase()] = evalNode(n.args[k + 1], c2); }
+          return n.args.length % 2 === 1 ? evalNode(n.args[n.args.length - 1], c2) : E.val;
+        }
+        if (n.name === "LAMBDA") { const ps = n.args.slice(0, -1).map((x) => String(x.v).toLowerCase()); return new Lam(ps, n.args[n.args.length - 1], ctx); }
+        if (n.name === "MAP") {
+          const lam = evalNode(n.args[n.args.length - 1], ctx); if (!(lam instanceof Lam)) return E.val;
+          const arrs = n.args.slice(0, -1).map((x) => { const v = evalNode(x, ctx); return v instanceof Rng ? v : new Rng([[v]]); });
+          const h = Math.max(...arrs.map((x) => x.h)), w = Math.max(...arrs.map((x) => x.w));
+          return new Rng(Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => { const v = evalNode(lam.body, { ...lam.ctx, vars: { ...lam.ctx.vars, ...Object.fromEntries(lam.params.map((p, k) => [p, arrs[k]?.rows[arrs[k].h === 1 ? 0 : r]?.[arrs[k].w === 1 ? 0 : c]])) } }); return scalarOf(v); })));
+        }
+        if (n.name === "OFFSET") { // OFFSET(réf; lignes; colonnes; [hauteur]; [largeur])
+          const b = n.args[0]?.t === "ref" ? n.args[0].ref : null; if (!b) return E.ref; const si = sheetIdx(b.sheet, ctx.si); if (si < 0) return E.ref;
+          const v = n.args.slice(1, 5).map((x) => (x && x.t !== "empty" ? num(scalarOf(evalNode(x, ctx))) : undefined)); if (v.some((x) => isErr(x))) return E.val;
+          const h = v[2] ?? ((b.to?.r ?? b.r) - b.r + 1), w = v[3] ?? ((b.to?.c ?? b.c) - b.c + 1), r0 = b.r + (v[0] ?? 0), c0 = b.c + (v[1] ?? 0);
+          if (r0 < 0 || c0 < 0 || h < 1 || w < 1) return E.ref;
+          if (h === 1 && w === 1) { const g = new Rng([[value(si, r0, c0)]]); g.meta = { r: r0, c: c0 }; g.single = true; return g; }
+          return rangeOf(si, r0, c0, r0 + h - 1, c0 + w - 1);
+        }
+        if (n.name === "INDIRECT") { const t = scalarOf(evalNode(n.args[0], ctx)); if (isErr(t)) return t; const a = parseRef(str(t).trim()); if (!a) return E.ref; return evalNode({ t: "ref", ref: a }, ctx); }
+        if (n.name === "ANCHORARRAY") { const a = n.args[0]?.t === "ref" ? n.args[0].ref : null; if (!a) return E.ref; const si = sheetIdx(a.sheet, ctx.si); const f = si < 0 ? E.ref : full(si, a.r, a.c); return f === undefined ? E.ref : f; }
+        if (n.name === "IF") {
+          const cond = evalNode(n.args[0], ctx);
+          if (isMulti(cond)) { const A = n.args[1] ? evalNode(n.args[1], ctx) : true, B = n.args[2] ? evalNode(n.args[2], ctx) : false; const at = (x, r, c) => (x instanceof Rng ? x.rows[x.h === 1 ? 0 : r]?.[x.w === 1 ? 0 : c] : x); return new Rng(cond.rows.map((row, r) => row.map((cv, c) => { const t = truthy(cv); return isErr(t) ? t : at(t ? A : B, r, c); }))); }
+          const t = truthy(scalarOf(cond)); if (isErr(t)) return t; const br = t ? n.args[1] : n.args[2]; return br ? evalNode(br, ctx) : t;
+        }
+        if (n.name === "IFERROR") { const v = evalNode(n.args[0], ctx); if (isMulti(v)) { const alt = evalNode(n.args[1], ctx); return new Rng(v.rows.map((row, r) => row.map((x, c) => (isErr(x) ? (alt instanceof Rng ? alt.rows[alt.h === 1 ? 0 : r]?.[alt.w === 1 ? 0 : c] : alt) : x)))); } const sv = scalarOf(v); return isErr(sv) ? evalNode(n.args[1], ctx) : sv; }
+        if (n.name === "ISERROR") return isErr(scalarOf(evalNode(n.args[0], ctx)));
+        const f = FN[n.name]; if (!f) return E.name;
+        const args = n.args.map((a) => { const v = evalNode(a, ctx); return v instanceof Rng && v.single && n.name !== "ROW" && n.name !== "COLUMN" ? scalarOf(v) : v; });
+        return f(args, ctx);
+      }
+      default: return E.val;
+    }
+  }
+  // Évalue une formule « =… » écrite pour la cellule (si, r, c) sans la stocker : mises en forme conditionnelles.
+  function evalExpr(si, formula, r, c) {
+    const x = compile(formula[0] === "=" ? formula : "=" + formula); if (x.err) return x.err;
+    try { return scalarOf(evalNode(x.ast, { si, r, c })); } catch { return E.val; }
+  }
+  return { value, rangeOf, sheetIdx: byName, evalExpr, hasSpill };
+}
+
+// ---------- formats d'affichage ----------
+export const NUMBER_FORMATS = [
+  ["g", "Standard"], ["n0", "Nombre 0"], ["n2", "Nombre 0,00"], ["th", "Séparateur 1 234,56"], ["p0", "Pourcentage 0 %"], ["p2", "Pourcentage 0,00 %"],
+  ["eur", "Euro (€)"], ["usd", "Dollar ($)"], ["d", "Date jj/mm/aaaa"], ["dt", "Date et heure"], ["sci", "Scientifique"], ["txt", "Texte"],
+];
+export function display(v, style, locale = "fr") {
+  if (isErr(v)) return v.code;
+  if (v == null) return "";
+  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+  const nf = style?.nf || "g";
+  if (typeof v === "string") return v;
+  switch (nf) {
+    case "n0": return formatNumberPattern(v, "0", locale);
+    case "n2": return formatNumberPattern(v, "0.00", locale);
+    case "th": return formatNumberPattern(v, "#,##0.00", locale);
+    case "p0": return formatNumberPattern(v, "0%", locale);
+    case "p2": return formatNumberPattern(v, "0.00%", locale);
+    case "eur": return v.toLocaleString(locale, { style: "currency", currency: "EUR" });
+    case "usd": return v.toLocaleString(locale, { style: "currency", currency: "USD" });
+    case "d": return fromSerial(v).toLocaleDateString(locale);
+    case "dt": return fromSerial(v).toLocaleString(locale);
+    case "sci": return v.toExponential(2);
+    case "txt": return String(v);
+    default: return Number.isInteger(v) ? String(v) : String(+v.toPrecision(12)).replace(".", String(locale).startsWith("fr") ? "," : ".");
+  }
+}
+
+// ---------- tri, CSV ----------
+export function parseCsv(text) {
+  const s = text.replace(/^\uFEFF/, "");
+  const first = s.split(/\r?\n/, 1)[0] || "";
+  const cnt = (ch) => (first.match(new RegExp(ch === "\t" ? "\t" : "\\" + ch, "g")) || []).length;
+  const delim = ["\t", ";", ","].sort((a, b) => cnt(b) - cnt(a))[0];
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (q) { if (ch === '"') { if (s[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"' && cur === "") q = true;
+    else if (ch === delim) { row.push(cur); cur = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && s[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+    else cur += ch;
+  }
+  if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+export function toCsv(rows, delim = ";") {
+  return rows.map((r) => r.map((v) => { const s = v == null ? "" : String(v); return /["\n\r]/.test(s) || s.includes(delim) ? `"${s.replace(/"/g, '""')}"` : s; }).join(delim)).join("\r\n");
+}
+
+export const emptySheet = (name) => ({ name, cells: {}, colW: {}, freeze: 0, charts: [] });
+export const emptyWorkbook = () => ({ version: 1, active: 0, sheets: [emptySheet("Feuille 1")] });
+// Dimensions utiles (dernière ligne/colonne non vide).
+export function usedBounds(sheet) {
+  let R = 0, C = 0;
+  for (const [k, cell] of Object.entries(sheet.cells)) { if (cell.v === "" || cell.v == null) continue; const p = parseAddr(k); if (p) { R = Math.max(R, p.r + 1); C = Math.max(C, p.c + 1); } }
+  return { rows: R, cols: C };
+}
+// Zone contiguë autour d'une cellule (comme Ctrl+*).
+export function currentRegion(sheet, r, c) {
+  const has = (rr, cc) => rr >= 0 && cc >= 0 && !!sheet.cells[addr(rr, cc)]?.v;
+  let r1 = r, r2 = r, c1 = c, c2 = c, ch = true;
+  while (ch) {
+    ch = false;
+    for (let cc = c1; cc <= c2; cc++) { if (has(r1 - 1, cc) || has(r1 - 1, cc - 1) || has(r1 - 1, cc + 1)) { r1--; ch = true; break; } }
+    for (let cc = c1; cc <= c2; cc++) { if (has(r2 + 1, cc) || has(r2 + 1, cc - 1) || has(r2 + 1, cc + 1)) { r2++; ch = true; break; } }
+    for (let rr = r1; rr <= r2; rr++) { if (has(rr, c1 - 1) || has(r1, c1 - 1)) { c1--; ch = true; break; } }
+    for (let rr = r1; rr <= r2; rr++) { if (has(rr, c2 + 1)) { c2++; ch = true; break; } }
+    if (r2 - r1 > 5000 || c2 - c1 > 200) break;
+  }
+  return { r1, c1, r2, c2 };
+}
+
+// Formule au format Excel (noms de fonctions anglais, séparateur « , ») pour l'export.
+export function toExcelFormula(f) {
+  let toks; try { toks = tokenize(f.slice(1)); } catch { return f.slice(1); }
+  let out = "", last = 0; const src = f.slice(1);
+  for (const t of toks) {
+    out += src.slice(last, t.pos); last = t.pos + t.text.length;
+    if (t.type === "fn") { const u = t.text.toUpperCase(); out += FR[u] || u; } else if (t.type === "op" && t.text === ";") out += ","; else out += t.text;
+  }
+  return out + src.slice(last);
+}
+
+```
+
+<!-- FILE: frontend/src/sheet/files.js sha256=f118e5947449ca343dd173ec7d487c482166d4d0120ad3c1d7eff469dd5b3a44 -->
+```javascript
+// Import / export de classeurs : XLSX (Excel), ODS (LibreOffice), CSV/TSV, JSON. fflate (déjà livré) pour le zip.
+import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
+import { addr, colName, colIndex, parseAddr, makeEvaluator, parseCsv, toCsv, toExcelFormula, shiftFormula, emptySheet, isErr, parseDateText, toSerial, usedBounds } from "./engine.js";
+
+const LIMIT_ROWS = 20000, LIMIT_COLS = 200;
+const xml = (s) => new DOMParser().parseFromString(s, "application/xml");
+const kids = (n, name) => [...n.getElementsByTagNameNS("*", name)];
+const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
+const text = (b) => strFromU8(b);
+
+// ---------- formats ----------
+const BUILTIN_NF = { 1: "n0", 2: "n2", 3: "th", 4: "th", 9: "p0", 10: "p2", 14: "d", 15: "d", 16: "d", 17: "d", 22: "dt", 37: "th", 38: "th", 39: "th", 40: "th", 11: "sci", 12: "g", 49: "txt" };
+function nfFromCode(code) {
+  const c = code.replace(/"[^"]*"|\[[^\]]*\]|\\./g, "");
+  if (/[dy]/i.test(c) && !/0/.test(c.replace(/[hms:\s]/gi, "")) ) return /h|s/i.test(c) && /d|y/i.test(c) ? "dt" : "d";
+  if (/%/.test(c)) return /0\.0/.test(c) ? "p2" : "p0";
+  if (/€/.test(code)) return "eur";
+  if (/\$/.test(code)) return "usd";
+  if (/E[+-]/i.test(c)) return "sci";
+  if (/#,##0\.0|#\s##0,0/.test(c)) return "th";
+  if (/0\.0/.test(c)) return "n2";
+  if (/^0$/.test(c)) return "n0";
+  return "g";
+}
+const NF_CODE = { g: null, n0: "0", n2: "0.00", th: "#,##0.00", p0: "0%", p2: "0.00%", eur: '#,##0.00 "€"', usd: '"$"#,##0.00', d: "dd/mm/yyyy", dt: "dd/mm/yyyy hh:mm", sci: "0.00E+00", txt: "@" };
+
+// ---------- XLSX : import ----------
+// ---- couleurs : rgb, thème (+ teinte), indexées ----
+const THEME_ORDER = ["lt1", "dk1", "lt2", "dk2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6"];
+const INDEXED = { 8: "#000000", 9: "#FFFFFF", 10: "#FF0000", 11: "#00FF00", 12: "#0000FF", 13: "#FFFF00", 14: "#FF00FF", 15: "#00FFFF", 22: "#C0C0C0", 23: "#808080", 64: "#000000", 65: "#FFFFFF" };
+function themeColors(files) {
+  const f = files["xl/theme/theme1.xml"]; if (!f) return [];
+  const sc = kids(xml(text(f)), "clrScheme")[0]; if (!sc) return [];
+  return THEME_ORDER.map((n) => { const e = [...sc.children].find((x) => x.localName === n)?.firstElementChild; return e ? "#" + (e.getAttribute("val") !== "window" && e.getAttribute("val") !== "windowText" ? e.getAttribute("val") : e.getAttribute("lastClr")) : null; });
+}
+function tint(hex, t) {
+  const n = parseInt(hex.slice(1), 16); let r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0, l = (mx + mn) / 2;
+  if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
+  l = t < 0 ? l * (1 + t) : l * (1 - t) + t;
+  const q = (p, q2, k) => { if (k < 0) k += 1; if (k > 1) k -= 1; return k < 1 / 6 ? p + (q2 - p) * 6 * k : k < 1 / 2 ? q2 : k < 2 / 3 ? p + (q2 - p) * (2 / 3 - k) * 6 : p; };
+  if (s === 0) r = g = b = l; else { const q2 = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q2; r = q(p, q2, h + 1 / 3); g = q(p, q2, h); b = q(p, q2, h - 1 / 3); }
+  return "#" + [r, g, b].map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+}
+const colorOf = (el, theme) => {
+  if (!el) return null;
+  const rgb = el.getAttribute("rgb"), th = el.getAttribute("theme"), ix = el.getAttribute("indexed"), tn = parseFloat(el.getAttribute("tint") || "0");
+  let c = rgb ? "#" + rgb.slice(-6) : th != null ? theme[+th] : ix != null ? INDEXED[+ix] : null;
+  if (c && tn) c = tint(c, tn);
+  return c || null;
+};
+const BORDER_OK = new Set(["thin", "medium", "thick", "double", "hair", "dashed", "dotted", "mediumDashed"]);
+
+function xlsxStyles(files) {
+  const f = files["xl/styles.xml"]; if (!f) return { xfs: [], dxfs: [] };
+  const d = xml(text(f)), theme = themeColors(files);
+  const custom = {}; for (const n of kids(d, "numFmt")) custom[n.getAttribute("numFmtId")] = n.getAttribute("formatCode") || "";
+  const direct = (n, name) => [...n.children].filter((x) => x.localName === name);
+  const fonts = kids(kids(d, "fonts")[0] || d, "font").map((n) => ({ b: kids(n, "b").length > 0, i: kids(n, "i").length > 0, fg: colorOf(kids(n, "color")[0], theme), sz: parseFloat(kids(n, "sz")[0]?.getAttribute("val")) }));
+  const fills = kids(kids(d, "fills")[0] || d, "fill").map((n) => { const p = kids(n, "patternFill")[0]; return p?.getAttribute("patternType") === "solid" ? colorOf(kids(p, "fgColor")[0], theme) : null; });
+  const borders = kids(kids(d, "borders")[0] || d, "border").map((n) => { const o = {}; for (const [k, nm] of [["t", "top"], ["r", "right"], ["b", "bottom"], ["l", "left"]]) { const e = direct(n, nm)[0]; const st = e?.getAttribute("style"); if (st && BORDER_OK.has(st)) o[k] = colorOf(kids(e, "color")[0], theme) || "#888888"; } return Object.keys(o).length ? o : null; });
+  const xfsEl = kids(kids(d, "cellXfs")[0] || d, "xf");
+  const xfs = xfsEl.map((x) => {
+    const id = x.getAttribute("numFmtId") || "0", s = {};
+    const nf = custom[id] ? nfFromCode(custom[id]) : BUILTIN_NF[id]; if (nf && nf !== "g") s.nf = nf;
+    const fo = fonts[+x.getAttribute("fontId") || 0]; if (fo?.b) s.b = 1; if (fo?.i) s.i = 1; if (fo?.fg && fo.fg !== "#000000") s.fg = fo.fg; if (fo?.sz && Math.abs(fo.sz - 11) > 0.6) s.sz = Math.round(fo.sz * 4 / 3);
+    const fid = +x.getAttribute("fillId") || 0; if (fid > 1 && fills[fid]) s.bg = fills[fid];
+    const bd = borders[+x.getAttribute("borderId") || 0]; if (bd) s.bd = bd;
+    const al = kids(x, "alignment")[0];
+    const h = al?.getAttribute("horizontal"); if (h === "center" || h === "centerContinuous") s.al = "c"; else if (h === "right") s.al = "r"; else if (h === "left") s.al = "l";
+    const v = al?.getAttribute("vertical"); if (v === "center") s.va = "m"; else if (v === "top") s.va = "t";
+    if (al?.getAttribute("wrapText") === "1") s.w = 1;
+    return s;
+  });
+  const dxfs = kids(kids(d, "dxfs")[0] || d, "dxf").map((n) => {
+    const s = {}; if (kids(n, "b").length) s.b = 1; if (kids(n, "i").length) s.i = 1;
+    const fc = colorOf(kids(kids(n, "font")[0] || n, "color")[0], theme); if (fc) s.fg = fc;
+    const fl = kids(n, "fill")[0]; if (fl) { const c = colorOf(kids(fl, "bgColor")[0], theme) || colorOf(kids(fl, "fgColor")[0], theme); if (c) s.bg = c; }
+    return s;
+  });
+  return { xfs, dxfs };
+}
+// Images placées dans la feuille (drawing xlsx) : ancre (colonne, ligne, décalage px) + taille, données en data: URL.
+const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", svg: "image/svg+xml", webp: "image/webp", bmp: "image/bmp" };
+function relsOf(files, path) {
+  const dir = path.slice(0, path.lastIndexOf("/") + 1), f = files[`${dir}_rels/${path.slice(dir.length)}.rels`], out = {};
+  if (f) for (const r of kids(xml(text(f)), "Relationship")) { let t = r.getAttribute("Target"); t = t.startsWith("/") ? t.slice(1) : new URL(t, "http://x/" + dir).pathname.slice(1); out[r.getAttribute("Id")] = t; }
+  return out;
+}
+function sheetImages(files, sheetPath, sheetDoc) {
+  const out = [], dr = kids(sheetDoc, "drawing")[0]; if (!dr) return out;
+  const id = dr.getAttribute("r:id") || dr.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+  const dpath = relsOf(files, sheetPath)[id]; if (!dpath || !files[dpath]) return out;
+  const drels = relsOf(files, dpath), dd = xml(text(files[dpath])), num = (n, nm) => +(kids(n, nm)[0]?.textContent || 0);
+  const pos = (n) => (n ? { c: num(n, "col"), r: num(n, "row"), x: Math.round(num(n, "colOff") / 9525), y: Math.round(num(n, "rowOff") / 9525) } : null);
+  for (const a of [...dd.documentElement.children]) {
+    const pic = kids(a, "pic")[0]; if (!pic) continue;
+    const blip = kids(pic, "blip")[0], rid = blip && (blip.getAttribute("r:embed") || blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed")), mp = drels[rid];
+    if (!mp || !files[mp] || files[mp].length > 3e6) continue;
+    const ext = mp.split(".").pop().toLowerCase(); if (!MIME[ext]) continue;
+    let b64 = ""; const u = files[mp]; for (let i = 0; i < u.length; i += 0x8000) b64 += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    const kidOf = (n) => [...a.children].find((x) => x.localName === n);
+    const from = pos(kidOf("from")), to = pos(kidOf("to")), e = kids(a, "ext")[0];
+    out.push({ from, to, w: e ? Math.round(+e.getAttribute("cx") / 9525) : 0, h: e ? Math.round(+e.getAttribute("cy") / 9525) : 0, src: `data:${MIME[ext]};base64,${btoa(b64)}` });
+  }
+  return out;
+}
+// Graphiques Excel (xl/charts/chartN.xml) : type, séries (nom, catégories, valeurs = références vivantes), couleurs, ancre.
+const CHART_TYPES = { barChart: "bar", bar3DChart: "bar", lineChart: "line", line3DChart: "line", pieChart: "pie", pie3DChart: "pie", doughnutChart: "doughnut", areaChart: "area", area3DChart: "area", scatterChart: "scatter", radarChart: "line" };
+function parseChart(cx) {
+  const d = xml(text(cx)), pa = kids(d, "plotArea")[0]; if (!pa) return null;
+  const el = [...pa.children].find((x) => CHART_TYPES[x.localName]); if (!el) return null;
+  const child = (n, nm) => [...n.children].find((x) => x.localName === nm);
+  const f = (n) => kids(n, "f")[0]?.textContent || "";
+  const clr = (n) => { const sp = n && child(n, "spPr"), c = sp && kids(sp, "srgbClr")[0]; return c ? "#" + c.getAttribute("val") : null; };
+  const lit = (n) => { const pts = kids(n, "pt"); return pts.length ? pts.map((p) => kids(p, "v")[0]?.textContent ?? "") : null; };
+  const series = [...el.children].filter((x) => x.localName === "ser").map((s, i) => {
+    const tx = child(s, "tx"), cat = child(s, "cat") || child(s, "xVal"), val = child(s, "val") || child(s, "yVal");
+    const pts = {}; for (const dp of [...s.children].filter((x) => x.localName === "dPt")) { const k = clr(dp); if (k) pts[+kids(dp, "idx")[0]?.getAttribute("val")] = k; }
+    return { name: tx ? (f(tx) || kids(tx, "v")[0]?.textContent || "") : "", nameRef: tx ? f(tx) : "", cat: cat ? f(cat) : "", val: val ? f(val) : "", catLit: cat && !f(cat) ? lit(cat) : null, valLit: val && !f(val) ? lit(val) : null, color: clr(s), pts };
+  });
+  const tt = child(d.documentElement, "chart") && child(child(d.documentElement, "chart"), "title");
+  const grouping = child(el, "grouping")?.getAttribute("val") || "clustered", dir = child(el, "barDir")?.getAttribute("val") || "col";
+  return { type: CHART_TYPES[el.localName], dir, grouping, title: tt ? kids(tt, "t").map((x) => x.textContent).join("") : "", series };
+}
+function sheetCharts(files, sheetPath, sheetDoc) {
+  const out = [], dr = kids(sheetDoc, "drawing")[0]; if (!dr) return out;
+  const id = dr.getAttribute("r:id") || dr.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+  const dpath = relsOf(files, sheetPath)[id]; if (!dpath || !files[dpath]) return out;
+  const drels = relsOf(files, dpath), dd = xml(text(files[dpath])), num = (n, nm) => +(kids(n, nm)[0]?.textContent || 0);
+  const pos = (n) => (n ? { c: num(n, "col"), r: num(n, "row"), x: Math.round(num(n, "colOff") / 9525), y: Math.round(num(n, "rowOff") / 9525) } : null);
+  for (const a of [...dd.documentElement.children]) {
+    const ch = kids(a, "chart")[0]; if (!ch) continue;
+    const rid = ch.getAttribute("r:id") || ch.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"), mp = drels[rid];
+    if (!mp || !files[mp]) continue;
+    let c; try { c = parseChart(files[mp]); } catch { c = null; } if (!c || !c.series.length) continue;
+    const kidOf = (n) => [...a.children].find((x) => x.localName === n), e = kids(a, "ext")[0];
+    out.push({ ...c, from: pos(kidOf("from")), to: pos(kidOf("to")), w: e ? Math.round(+e.getAttribute("cx") / 9525) : 0, h: e ? Math.round(+e.getAttribute("cy") / 9525) : 0 });
+  }
+  return out;
+}
+function xlsxSheets(files) {
+  const wbx = xml(text(files["xl/workbook.xml"] || strToU8("<x/>")));
+  const rels = {}; for (const r of kids(xml(text(files["xl/_rels/workbook.xml.rels"] || strToU8("<x/>"))), "Relationship")) rels[r.getAttribute("Id")] = r.getAttribute("Target");
+  return kids(wbx, "sheet").map((s) => {
+    const t = rels[s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || s.getAttribute("r:id")] || "";
+    return { name: s.getAttribute("name"), path: t.startsWith("/") ? t.slice(1) : "xl/" + t };
+  });
+}
+// Tables Excel d'une feuille (xl/tables/*.xml, trouvées par les relations de la feuille).
+function xlsxTables(files, sheetPath) {
+  const dir = sheetPath.slice(0, sheetPath.lastIndexOf("/")), rp = `${dir}/_rels/${sheetPath.slice(sheetPath.lastIndexOf("/") + 1)}.rels`;
+  if (!files[rp]) return [];
+  const out = [];
+  for (const r of kids(xml(text(files[rp])), "Relationship")) {
+    const t = r.getAttribute("Target") || ""; if (!/\/tables\/[^/]+\.xml$/.test(t)) continue;
+    const parts = t.startsWith("/") ? t.slice(1).split("/") : [...dir.split("/"), ...t.split("/")], norm = [];
+    for (const q of parts) { if (q === "..") norm.pop(); else if (q !== ".") norm.push(q); }
+    const f = files[norm.join("/")]; if (!f) continue;
+    const el = xml(text(f)).documentElement;
+    out.push({ name: el.getAttribute("displayName") || el.getAttribute("name"), ref: el.getAttribute("ref"), header: el.getAttribute("headerRowCount") === "0" ? 0 : 1, totals: +el.getAttribute("totalsRowCount") || 0, cols: kids(el, "tableColumn").map((c) => c.getAttribute("name")) });
+  }
+  return out;
+}
+function importXlsx(bytes) {
+  const files = unzipSync(bytes);
+  if (!files["xl/workbook.xml"]) throw new Error("pas un classeur xlsx");
+  const shared = files["xl/sharedStrings.xml"] ? kids(xml(text(files["xl/sharedStrings.xml"])), "si").map((si) => kids(si, "t").map((t) => t.textContent).join("")) : [];
+  const { xfs: styles, dxfs } = xlsxStyles(files);
+  const sheets = [], names = {}, tables = [], localNames = [];
+  for (const n of kids(xml(text(files["xl/workbook.xml"])), "definedName")) { const nm = n.getAttribute("name"); if (nm && !nm.startsWith("_xlnm") && n.getAttribute("localSheetId") == null) names[nm] = n.textContent; else if (nm && !nm.startsWith("_xlnm")) localNames.push({ sheet: +n.getAttribute("localSheetId"), name: nm, ref: n.textContent }); }
+  for (const sh of xlsxSheets(files)) {
+    const f = files[sh.path]; if (!f) continue;
+    const d = xml(text(f)), out = emptySheet(sh.name || `Feuille ${sheets.length + 1}`), masters = {}, spills = [];
+    for (const c of kids(d, "col")) { const w = parseFloat(c.getAttribute("width")); if (w) for (let k = +c.getAttribute("min") - 1; k <= Math.min(+c.getAttribute("max") - 1, LIMIT_COLS - 1); k++) out.colW[colName(k)] = Math.round(w * 7 + 5); }
+    for (const c of kids(d, "c")) {
+      const p = parseAddr(c.getAttribute("r")); if (!p || p.r >= LIMIT_ROWS || p.c >= LIMIT_COLS) continue;
+      const t = c.getAttribute("t"), fEl = kids(c, "f")[0], vEl = kids(c, "v")[0], v = vEl ? vEl.textContent : null;
+      let raw = null;
+      if (fEl) {
+        let ft = fEl.textContent;
+        if (fEl.getAttribute("t") === "shared") {
+          const si = fEl.getAttribute("si");
+          if (ft) masters[si] = { f: ft, p }; else if (masters[si]) ft = shiftFormula("=" + masters[si].f, p.r - masters[si].p.r, p.c - masters[si].p.c).slice(1);
+        }
+        if (ft) raw = "=" + ft;
+        const ref = fEl.getAttribute("ref"); if (raw && fEl.getAttribute("t") === "array" && ref && ref.includes(":")) spills.push({ ref, at: addr(p.r, p.c) });
+      }
+      if (raw == null && (v != null || t === "inlineStr")) {
+        if (t === "s") raw = shared[+v] ?? ""; else if (t === "inlineStr") raw = kids(c, "t").map((x) => x.textContent).join(""); else if (t === "b") raw = v === "1" ? "TRUE" : "FALSE";
+        else if (t === "str" || t === "e") raw = v; else raw = v;
+        if (raw == null) raw = "";
+        if (typeof raw === "string" && /^[=']/.test(raw) && t !== undefined && (t === "s" || t === "inlineStr" || t === "str")) raw = "'" + raw;
+        else if (typeof raw === "string" && (t === "s" || t === "inlineStr") && /^\s*[+-]?\d/.test(raw) && !isNaN(Number(raw.replace(",", ".")))) raw = "'" + raw;
+      }
+      const s = styles[+c.getAttribute("s") || 0] || {};
+      if (raw == null && !Object.keys(s).length) continue;
+      const cell = {}; if (raw != null) cell.v = raw; else cell.v = "";
+      if (Object.keys(s).length) cell.s = { ...s };
+      if (cell.v === "" && !cell.s) continue;
+      out.cells[addr(p.r, p.c)] = cell;
+    }
+    // zone déversée par une formule matricielle : les valeurs en cache sont recalculées, on ne garde que la mise en forme
+    for (const sp of spills) {
+      const [a, b] = sp.ref.split(":").map(parseAddr); if (!a || !b) continue;
+      for (let r = a.r; r <= b.r; r++) for (let c = a.c; c <= b.c; c++) { const k = addr(r, c); if (k !== sp.at && out.cells[k]) { if (out.cells[k].s) out.cells[k].v = ""; else delete out.cells[k]; } }
+    }
+    for (const tp of xlsxTables(files, sh.path)) tables.push({ ...tp, sheet: out.name });
+    out.images = sheetImages(files, sh.path, d);
+    try { out.xcharts = sheetCharts(files, sh.path, d); } catch { out.xcharts = []; }
+    out.merges = kids(d, "mergeCell").map((m) => m.getAttribute("ref")).filter((x) => x && x.includes(":"));
+    out.rowH = {}; for (const r of kids(d, "row")) { const h = parseFloat(r.getAttribute("ht")); if (h && r.getAttribute("customHeight") === "1") out.rowH[+r.getAttribute("r") - 1] = Math.round(h * 4 / 3); }
+    const pane = kids(d, "pane")[0]; if (pane?.getAttribute("state")?.startsWith("frozen")) out.freeze = { r: +pane.getAttribute("ySplit") || 0, c: +pane.getAttribute("xSplit") || 0 };
+    out.dv = kids(d, "dataValidation").filter((v) => v.getAttribute("type") === "list").map((v) => { const f1 = kids(v, "formula1")[0]?.textContent || ""; return { ranges: (v.getAttribute("sqref") || "").split(/\s+/), list: /^"/.test(f1) ? f1.slice(1, -1).split(",") : null, ref: /^"/.test(f1) ? null : f1 }; });
+    out.cf = []; for (const g of kids(d, "conditionalFormatting")) for (const rl of kids(g, "cfRule")) {
+      const type = rl.getAttribute("type"); if (!["expression", "notContainsBlanks", "containsBlanks", "cellIs"].includes(type)) continue;
+      const dxf = dxfs[+rl.getAttribute("dxfId")]; if (!dxf) continue;
+      out.cf.push({ ranges: (g.getAttribute("sqref") || "").split(/\s+/), type, op: rl.getAttribute("operator"), f: kids(rl, "formula").map((x) => x.textContent), dxf, pri: +rl.getAttribute("priority") || 99 });
+    }
+    out.cf.sort((a, b) => a.pri - b.pri);
+    sheets.push(out);
+  }
+  return { version: 1, active: 0, sheets, names, localNames, tables };
+}
+
+// ---------- ODS : import ----------
+const odsFormula = (f) => {
+  let s = f.replace(/^of:/i, "").replace(/^=/, "");
+  s = s.replace(/\[\$?'?([^\].'$]*)'?\.\$?([A-Z]+\$?\d+)(?::\$?'?[^\].]*'?\.?(\$?[A-Z]+\$?\d+))?\]/g, (m, sh, a, b) => (sh ? (/^[\w]+$/.test(sh) ? sh : `'${sh}'`) + "!" : "") + a + (b ? ":" + b : ""));
+  s = s.replace(/\[\.([A-Z$]+\$?\d+)(?::\.([A-Z$]+\$?\d+))?\]/g, (m, a, b) => a + (b ? ":" + b : ""));
+  return "=" + s.replace(/\[|\]/g, "");
+};
+function importOds(bytes) {
+  const files = unzipSync(bytes); if (!files["content.xml"]) throw new Error("pas un classeur ods");
+  const d = xml(text(files["content.xml"])), sheets = [];
+  for (const tb of kids(d, "table")) {
+    if (tb.localName !== "table") continue;
+    const out = emptySheet(tb.getAttribute("table:name") || `Feuille ${sheets.length + 1}`); let r = 0;
+    for (const row of [...tb.children].filter((n) => n.localName === "table-row")) {
+      const rr = Math.min(+row.getAttribute("table:number-rows-repeated") || 1, 1);
+      let c = 0;
+      for (const cell of [...row.children].filter((n) => n.localName === "table-cell" || n.localName === "covered-table-cell")) {
+        const rep = +cell.getAttribute("table:number-columns-repeated") || 1;
+        const type = cell.getAttribute("office:value-type"), fo = cell.getAttribute("table:formula");
+        let raw = null;
+        if (fo) raw = odsFormula(fo);
+        else if (type === "float" || type === "percentage" || type === "currency") raw = cell.getAttribute("office:value");
+        else if (type === "date") { const dv = cell.getAttribute("office:date-value"); raw = String(parseDateText(dv.slice(0, 10) + (dv.length > 10 ? " " + dv.slice(11, 19) : "")) ?? dv); }
+        else if (type === "boolean") raw = cell.getAttribute("office:boolean-value") === "true" ? "TRUE" : "FALSE";
+        else if (type === "string") { raw = cell.getAttribute("office:string-value") ?? [...cell.children].filter((n) => n.localName === "p").map((n) => n.textContent).join("\n"); if (/^[=']/.test(raw) || (/^\s*[+-]?\d/.test(raw) && !isNaN(Number(raw.replace(",", "."))))) raw = "'" + raw; }
+        if (raw != null && raw !== "" && c < LIMIT_COLS && r < LIMIT_ROWS) {
+          const nf = type === "date" ? "d" : type === "percentage" ? "p0" : type === "currency" ? "eur" : null;
+          for (let k = 0; k < Math.min(rep, 50); k++) if (c + k < LIMIT_COLS) out.cells[addr(r, c + k)] = nf ? { v: raw, s: { nf } } : { v: raw };
+        }
+        c += rep;
+      }
+      r += rr;
+    }
+    sheets.push(out);
+  }
+  return { version: 1, active: 0, sheets };
+}
+
+// ---------- XLSX : export ----------
+function exportXlsx(wb) {
+  const ev = makeEvaluator(wb), xfs = [{}], xfIndex = { "{}": 0 };
+  const xfOf = (s) => { if (!s || !Object.keys(s).length) return 0; const k = JSON.stringify([s.b, s.i, s.nf, s.bg, s.fg, s.al, s.w, s.va, s.sz, s.bd]); if (xfIndex[k] == null) { xfIndex[k] = xfs.length; xfs.push(s); } return xfIndex[k]; };
+  const sheetsXml = wb.sheets.map((sh, si) => {
+    const b = usedBounds(sh); const rows = new Map();
+    for (const [k, cell] of Object.entries(sh.cells)) { const p = parseAddr(k); if (!p) continue; if (!rows.has(p.r)) rows.set(p.r, []); rows.get(p.r).push([p.c, cell]); }
+    let body = "";
+    for (const r of [...rows.keys()].sort((x, y) => x - y)) {
+      const ht = sh.rowH?.[r]; body += `<row r="${r + 1}"${ht ? ` ht="${(ht * 0.75).toFixed(2)}" customHeight="1"` : ""}>`;
+      for (const [c, cell] of rows.get(r).sort((x, y) => x[0] - y[0])) {
+        const ref = addr(r, c), s = xfOf(cell.s) ? ` s="${xfOf(cell.s)}"` : "", raw = cell.v;
+        if (raw === "" || raw == null) { if (s) body += `<c r="${ref}"${s}/>`; continue; }
+        const v = ev.value(si, r, c);
+        const isF = typeof raw === "string" && raw[0] === "=" && raw.length > 1;
+        const f = isF ? `<f>${esc(toExcelFormula(raw))}</f>` : "";
+        if (isErr(v)) body += `<c r="${ref}"${s} t="e">${f}<v>${esc(v.code)}</v></c>`;
+        else if (typeof v === "number") body += `<c r="${ref}"${s}>${f}<v>${v}</v></c>`;
+        else if (typeof v === "boolean") body += `<c r="${ref}"${s} t="b">${f}<v>${v ? 1 : 0}</v></c>`;
+        else if (isF) body += `<c r="${ref}"${s} t="str">${f}<v>${esc(v ?? "")}</v></c>`;
+        else body += `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(v ?? "")}</t></is></c>`;
+      }
+      body += "</row>";
+    }
+    const cols = Object.entries(sh.colW || {}).map(([k, w]) => `<col min="${colIndex(k) + 1}" max="${colIndex(k) + 1}" width="${((w - 5) / 7).toFixed(2)}" customWidth="1"/>`).join("");
+    void b;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols ? `<cols>${cols}</cols>` : ""}<sheetData>${body}</sheetData>${sh.merges?.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""}</worksheet>`;
+  });
+  const borders = [`<border><left/><right/><top/><bottom/><diagonal/></border>`], fonts = [`<font><sz val="11"/><name val="Calibri"/></font>`], fills = [`<fill><patternFill patternType="none"/></fill>`, `<fill><patternFill patternType="gray125"/></fill>`], numFmts = [];
+  const xfXml = xfs.map((s) => {
+    let fontId = 0, fillId = 0, nfId = 0;
+    if (s.b || s.i || s.fg || s.sz) { fonts.push(`<font>${s.b ? "<b/>" : ""}${s.i ? "<i/>" : ""}<sz val="${s.sz ? Math.round(s.sz * 0.75) : 11}"/>${s.fg ? `<color rgb="FF${s.fg.slice(1).toUpperCase()}"/>` : ""}<name val="Calibri"/></font>`); fontId = fonts.length - 1; }
+    if (s.bg) { fills.push(`<fill><patternFill patternType="solid"><fgColor rgb="FF${s.bg.slice(1).toUpperCase()}"/></patternFill></fill>`); fillId = fills.length - 1; }
+    if (s.nf && NF_CODE[s.nf]) { numFmts.push(`<numFmt numFmtId="${164 + numFmts.length}" formatCode="${esc(NF_CODE[s.nf])}"/>`); nfId = 163 + numFmts.length; }
+    let borderId = 0;
+    if (s.bd) { const side = (n, c) => (c ? `<${n} style="thin"><color rgb="FF${c.slice(1).toUpperCase()}"/></${n}>` : `<${n}/>`); borders.push(`<border>${side("left", s.bd.l)}${side("right", s.bd.r)}${side("top", s.bd.t)}${side("bottom", s.bd.b)}<diagonal/></border>`); borderId = borders.length - 1; }
+    const al = s.al || s.w || s.va ? `<alignment${s.al ? ` horizontal="${{ l: "left", c: "center", r: "right" }[s.al]}"` : ""}${s.va ? ` vertical="${{ t: "top", m: "center" }[s.va]}"` : ""}${s.w ? ' wrapText="1"' : ""}/>` : "";
+    return `<xf numFmtId="${nfId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyBorder="1" applyNumberFormat="1" applyFont="1" applyFill="1"${al ? ' applyAlignment="1">' + al + "</xf>" : "/>"}`;
+  });
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${numFmts.length ? `<numFmts count="${numFmts.length}">${numFmts.join("")}</numFmts>` : ""}<fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills><borders count="${borders.length}">${borders.join("")}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfXml.length}">${xfXml.join("")}</cellXfs></styleSheet>`;
+  const files = {
+    "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${wb.sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`),
+    "_rels/.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    "xl/workbook.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wb.sheets.map((s, i) => `<sheet name="${esc(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>${Object.keys(wb.names || {}).length ? `<definedNames>${Object.entries(wb.names).map(([k, v]) => `<definedName name="${esc(k)}">${esc(v)}</definedName>`).join("")}</definedNames>` : ""}</workbook>`),
+    "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wb.sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${wb.sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
+    "xl/styles.xml": strToU8(styles),
+  };
+  sheetsXml.forEach((x, i) => { files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(x); });
+  return zipSync(files, { level: 6 });
+}
+
+// ---------- API ----------
+export function valuesGrid(wb, si, bounds) {
+  const ev = makeEvaluator(wb), b = bounds || usedBounds(wb.sheets[si]); const rows = [];
+  for (let r = 0; r < b.rows; r++) { const row = []; for (let c = 0; c < b.cols; c++) { const v = ev.value(si, r, c); row.push(v == null ? "" : isErr(v) ? v.code : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : v); } rows.push(row); }
+  return rows;
+}
+export function exportCsv(wb, si) { return "\uFEFF" + toCsv(valuesGrid(wb, si), ";"); }
+export const exportXlsxBytes = exportXlsx;
+export const exportJson = (wb) => JSON.stringify(wb, null, 2);
+
+// Lit un fichier choisi par l'utilisateur ; renvoie un classeur {sheets:[…]}.
+export async function importFile(file) {
+  const name = file.name.toLowerCase();
+  if (/\.(xlsx|xlsm|xltx)$/.test(name)) return importXlsx(new Uint8Array(await file.arrayBuffer()));
+  if (/\.(ods|ots)$/.test(name)) return importOds(new Uint8Array(await file.arrayBuffer()));
+  if (/\.xls$/.test(name)) throw new Error("ancien format .xls : enregistre-le d'abord en .xlsx (ou .ods) depuis Excel / LibreOffice");
+  const txt = await file.text();
+  if (/\.json$/.test(name)) { const j = JSON.parse(txt); if (!Array.isArray(j.sheets)) throw new Error("JSON : classeur attendu"); return { version: 1, active: 0, ...j }; }
+  const rows = parseCsv(txt), sh = emptySheet(file.name.replace(/\.[^.]+$/, "").slice(0, 31) || "Import");
+  rows.slice(0, LIMIT_ROWS).forEach((row, r) => row.slice(0, LIMIT_COLS).forEach((v, c) => { if (v !== "") sh.cells[addr(r, c)] = { v: /^[=']/.test(v) ? "'" + v : v }; }));
+  return { version: 1, active: 0, sheets: [sh] };
+}
+void toSerial;
 
 ```
 

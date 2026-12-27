@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("dashboard", {
   relaunch: () => ipcRenderer.send("app-relaunch"),
   restartGateway: () => ipcRenderer.invoke("gateway-restart"), // stop / start complet : Gateway + MCP + orphelins
   notify: (title, body) => ipcRenderer.send("notify", title, body), // notification de bureau
+  debug: { collect: () => ipcRenderer.invoke("debug-collect"), save: (text) => ipcRenderer.invoke("debug-save", text) }, // mode débogage
   backup: { save: () => ipcRenderer.send("backup-save"), restore: () => ipcRenderer.send("backup-restore") }, // sauvegarde / restauration (menu Sauvegarde, réglages du menu +)
   quit: () => ipcRenderer.send("app-quit"), // quitter l'application (bouton « éteindre » du menu en plein écran)
   fullscreen: { // plein écran (menu du haut caché, visible quand la souris touche le haut) ; choix mémorisé par le processus principal

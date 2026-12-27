@@ -22,6 +22,7 @@ import llm
 import llm_activity
 import gpu_stats
 import llm_config
+import chat
 import mcp_chat
 import mcp_credentials
 import mcp_runtime
@@ -33,7 +34,9 @@ import mailclient
 import skill_prompts
 import skill_generator
 import sounds
+import excel_store
 import knowledge
+import report_data
 from runner import SkillError, get_detail, parse_skill, run_skill
 
 SKILLS_DIR = Path(__file__).parent / "skills"
@@ -123,6 +126,86 @@ _register_store("/api/workspaces", "workspaces.json", "dict")  # espaces de trav
 _register_store("/api/background", "background.json", "dict")  # dégradé de fond : couleurs + angle
 
 
+SHEETS_DIR = DATA_DIR / "sheets"
+_SHEET_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+@mcp.custom_route("/api/sheets/{sheet_id}", methods=["GET", "PUT", "DELETE", "OPTIONS"])
+async def api_sheet(request: Request) -> JSONResponse:
+    """Classeur de la tuile Tableur : un fichier JSON par tuile dans data/sheets/ (écriture atomique, 8 Mo max)."""
+    if request.method == "OPTIONS":
+        resp = JSONResponse({})
+        resp.headers["Access-Control-Allow-Methods"] = "GET, PUT, DELETE, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        return _cors(resp)
+    sid = request.path_params["sheet_id"]
+    if not _SHEET_ID.match(sid):
+        return _cors(JSONResponse({"error": "identifiant invalide"}, status_code=400))
+    file = SHEETS_DIR / f"{sid}.json"
+    if request.method == "PUT":
+        raw = await request.body()
+        if len(raw) > 8_000_000:
+            return _cors(JSONResponse({"error": "classeur trop volumineux (8 Mo max)"}, status_code=413))
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or not isinstance(data.get("sheets"), list):
+            return _cors(JSONResponse({"error": "classeur invalide"}, status_code=400))
+        SHEETS_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = file.with_suffix(".tmp")
+        tmp.write_bytes(raw)
+        tmp.replace(file)
+        return _cors(JSONResponse({"ok": True}))
+    if request.method == "DELETE":
+        file.unlink(missing_ok=True)
+        return _cors(JSONResponse({"ok": True}))
+    return _cors(JSONResponse(json.loads(file.read_text(encoding="utf-8")) if file.is_file() else None))
+
+
+REPORTS_DIR = DATA_DIR / "reports"
+
+
+@mcp.custom_route("/api/reports/{rid}", methods=["GET", "PUT", "DELETE", "OPTIONS"])
+async def api_report(request: Request) -> JSONResponse:
+    """Définition d'une tuile Rapport (blocs, sources sans secrets, mise en page) : data/reports/<id>.json."""
+    if request.method == "OPTIONS":
+        resp = JSONResponse({})
+        resp.headers["Access-Control-Allow-Methods"] = "GET, PUT, DELETE, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        return _cors(resp)
+    rid = request.path_params["rid"]
+    if not _SHEET_ID.match(rid):
+        return _cors(JSONResponse({"error": "identifiant invalide"}, status_code=400))
+    file = REPORTS_DIR / f"{rid}.json"
+    if request.method == "PUT":
+        raw = await request.body()
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = None
+        if len(raw) > 2_000_000 or not isinstance(data, dict) or not isinstance(data.get("blocks"), list):
+            return _cors(JSONResponse({"error": "rapport invalide ou trop volumineux"}, status_code=400))
+        REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = file.with_suffix(".tmp")
+        tmp.write_bytes(raw)
+        tmp.replace(file)
+        return _cors(JSONResponse({"ok": True}))
+    if request.method == "DELETE":
+        file.unlink(missing_ok=True)
+        return _cors(JSONResponse({"ok": True}))
+    return _cors(JSONResponse(json.loads(file.read_text(encoding="utf-8")) if file.is_file() else None))
+
+
+def _report_fetch(r, b):
+    try:
+        return {"data": asyncio.run(report_data.fetch(str(b.get("id", "")), b.get("source") or {}))}
+    except report_data.SourceError as e:
+        raise SkillError(str(e)) from e
+
+
+
+
 @mcp.custom_route("/api/mcps/catalog", methods=["GET"])
 async def api_mcps_catalog(request: Request) -> JSONResponse:
     return _cors(JSONResponse(mcp_catalog.catalog()))
@@ -200,10 +283,18 @@ def _secure_route(path: str, methods: list[str], handler) -> None:  # noqa: C901
             return _cors(JSONResponse({"error": f"requête invalide : {e}"}, status_code=400))
 
 
+_secure_route("/api/reports/fetch", ["POST"], _report_fetch)
+_secure_route("/api/reports/secret", ["POST"], lambda r, b: report_data.set_secret(str(b["id"]), str(b["name"]), str(b.get("value", ""))))
+_secure_route("/api/reports/secrets", ["POST"], lambda r, b: {"names": report_data.secret_names(str(b["id"]))})
+
 _secure_route("/api/sounds", ["GET"], lambda r, b: sounds.list_sounds())
 _secure_route("/api/sounds/add", ["POST"], lambda r, b: sounds.add(b["name"], b["data"]))
 _secure_route("/api/sounds/get", ["GET"], lambda r, b: sounds.get(r.query_params.get("name", "")))
 _secure_route("/api/sounds/remove", ["POST"], lambda r, b: sounds.remove(b["name"]))
+_secure_route("/api/excel", ["GET"], lambda r, b: excel_store.list_files())
+_secure_route("/api/excel/save", ["POST"], lambda r, b: excel_store.save(b["name"], b["data"]))
+_secure_route("/api/excel/get", ["GET"], lambda r, b: excel_store.get(r.query_params.get("name", "")))
+_secure_route("/api/excel/remove", ["POST"], lambda r, b: excel_store.remove(b["name"]))
 # Bases de connaissances (documents indexés en BM25, persistantes dans data/knowledge/)
 _secure_route("/api/knowledge", ["GET"], lambda r, b: {"bases": knowledge.list_bases(), "capabilities": knowledge.capabilities()})
 _secure_route("/api/knowledge/create", ["POST"], lambda r, b: knowledge.create(b["name"]))
@@ -298,6 +389,8 @@ _secure_route("/api/mcps/repair", ["POST"], lambda r, b: mcp_manager.repair())
 
 _secure_route("/api/mcps/{name}/rewrite", ["POST"],
               _async_handler(lambda r, b: mcp_chat.rewrite(r.path_params["name"], b["request"])))
+_secure_route("/api/chat", ["POST"],
+              _async_handler(lambda r, b: (_require_unlocked_mcp(b["mcp"]) if b.get("mcp") else None, chat.reply(b.get("messages"), b.get("mcp") or None))[1]))
 _secure_route("/api/mcps/{name}/run", ["POST"],
               _async_handler(lambda r, b: (_require_unlocked_mcp(r.path_params["name"]), mcp_chat.run(r.path_params["name"], b["request"], bool(b.get("allow_write")), max(1, min(int(b.get("limit", 10)), 200)), b.get("tile"), max(0, float(b.get("max_age", 0)))))[1]))
 

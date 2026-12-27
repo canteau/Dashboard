@@ -50,7 +50,7 @@ html[data-theme="mint"] .mail-row.on, html[data-theme="mint"] .mail-folders butt
 html[data-theme="mint"] .mail-row:hover { background: var(--mt-card-2); }
 
 /* ---- panneaux flottants, menu « + », nuancier ---- */
-html[data-theme="mint"] :is(.add-panel, .pal-pop, .bgp, .llmp) { background: var(--mt-card); color: var(--mt-fg); border: 0; border-top: 4px solid var(--mt-teal); border-radius: 2px; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 16px 40px rgba(26, 100, 100, .28); animation: none; }
+html[data-theme="mint"] :is(.add-panel, .pal-pop, .spal, .unlock-box, .bgp, .llmp) { background: var(--mt-card); color: var(--mt-fg); border: 0; border-top: 4px solid var(--mt-teal); border-radius: 2px; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 16px 40px rgba(26, 100, 100, .28); animation: none; }
 html[data-theme="mint"] .pal-bar { background: var(--mt-head); color: var(--mt-teal); border-radius: 0; }
 html[data-theme="mint"] :is(.add-panel h3, .pal-label) { color: var(--mt-teal); border-bottom: 2px solid var(--mt-teal); padding-bottom: 3px; opacity: 1; }
 html[data-theme="mint"] :is(.add-item, .pal-reset, .row-name, .row-btn) { background: #fff; color: var(--mt-fg); border: 1px solid var(--mt-border); }
@@ -63,7 +63,7 @@ html[data-theme="mint"] .llmp-choices label { background: #fff; border-color: va
 html[data-theme="mint"] .llmp-choices label.on { background: var(--mt-card-2); box-shadow: 0 0 0 2px var(--mt-teal); }
 html[data-theme="mint"] ::-webkit-scrollbar-thumb { background: #8fcac5; background-clip: padding-box; }
 html[data-theme="mint"] ::-webkit-scrollbar-thumb:hover { background: var(--mt-teal); background-clip: padding-box; }
-html[data-eco="on"][data-theme="mint"] :is(.bgp, .add-panel, .pal-pop) { background: var(--mt-card) !important; }
+html[data-eco="on"][data-theme="mint"] :is(.bgp, .add-panel, .pal-pop, .spal, .unlock-box) { background: var(--mt-card) !important; }
 
 /* Palette des graphiques (DataChart) */
 html[data-theme="mint"] { --dc-1: #1a9a8e; --dc-2: #3e3b7c; --dc-3: #f0a24a; --dc-4: #d6455d; --dc-5: #6b66c9; --dc-6: #57c7bd; --dc-7: #e3b93c; --dc-8: #9a7bd0; --dc-gap: var(--mt-card); }
@@ -74,3 +74,5 @@ html[data-theme="mint"] { --sb-bg: var(--mt-card); --sb-fg: var(--mt-indigo); --
 /* ---- menu « + » en mode fusion ---- */
 html[data-theme="mint"] { --sbf-fill: var(--mt-card); }
 html[data-theme="mint"] .sbf { --sbf-lc: var(--mt-border-2); }
+
+html[data-theme="mint"] :is(.spal, .unlock-box) { --tile-fg: var(--mt-fg); }

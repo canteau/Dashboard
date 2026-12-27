@@ -70,12 +70,21 @@ function startGateway() {
     // DASHBOARD_PARENT_PID : la Gateway s'arrête seule si Electron disparaît (plantage, kill -9) ; detached = groupe de processus
     // propre, pour arrêter d'un coup la Gateway ET ses MCP enfants.
     env: { ...process.env, DASHBOARD_TOKEN: TOKEN, DASHBOARD_PARENT_PID: String(process.pid), MAIL_PROVIDER: process.env.MAIL_PROVIDER || "outlook" },
-    stdio: "inherit",
+    stdio: ["ignore", "pipe", "pipe"], // relayés vers la console ET gardés en mémoire pour le rapport de débogage
     detached: process.platform !== "win32",
     windowsHide: true, // Windows : pas de fenêtre console pour la Gateway
   });
+  gateway.stdout.on("data", (d) => { process.stdout.write(d); keepLog(d); });
+  gateway.stderr.on("data", (d) => { process.stderr.write(d); keepLog(d); });
   gateway.on("exit", (code) => console.error(`[electron] Gateway arrêtée (code ${code})`));
 }
+
+// Dernières sorties de la Gateway (≈ 300 Ko) : jointes au rapport du mode débogage.
+let gatewayLog = "";
+function keepLog(chunk) { gatewayLog += chunk.toString("utf8"); if (gatewayLog.length > 300000) gatewayLog = gatewayLog.slice(-300000); }
+const maskSecrets = (x) => String(x).replace(/(bearer\s+)[\w.~+/=-]{8,}/gi, "$1[masqué]")
+  .replace(/((?:token|password|passwd|secret|api[_-]?key|authorization|cookie)["']?\s*[:=]\s*["']?)[^\s"',;&}]{3,}/gi, "$1[masqué]")
+  .split(TOKEN).join("[jeton]");
 
 // Arrête la Gateway et TOUT son groupe (MCP enfants compris) : SIGTERM, puis SIGKILL après 2,5 s (un calcul LLM ignore SIGTERM).
 function signalGateway(sig) {
@@ -142,8 +151,11 @@ const USER_DIRS = [
   { prefix: "mcps", dir: path.join(PROJECT_DIR, "mcp-one4all", "Add-on-Mcp-Rag"), mark: ".dashboard-added.json" },
   { prefix: "skills", dir: path.join(GATEWAY_DIR, "skills"), mark: ".generated" },
 ];
+const EXCEL_DIR = path.join(GATEWAY_DIR, "data", "excel"); // dossier Excel du Dashboard : classeurs à plat, sauvegardés sous excel/
 const SOUNDS_DIR = path.join(GATEWAY_DIR, "data", "sounds"); // sons d'alerte ajoutés : fichiers à plat, sauvegardés sous sounds/
 const KNOWLEDGE_DIR = path.join(GATEWAY_DIR, "data", "knowledge"); // bases de connaissances : <base>/index.json + <base>/files/<doc>, sauvegardées sous knowledge/
+const REPORTS_DIR = path.join(GATEWAY_DIR, "data", "reports"); // définitions de la tuile Rapport (sans secrets), sauvegardées sous reports/
+const SHEETS_DIR = path.join(GATEWAY_DIR, "data", "sheets"); // classeurs de la tuile Tableur : <id>.json, sauvegardés sous sheets/
 const SKIP_DIRS = new Set([".git", ".venv", "venv", "node_modules", "__pycache__"]);
 const SKIP_FILES = new Set([".deps-installed"]);
 function collectUserDirs() {
@@ -181,6 +193,15 @@ function restoreSounds(entries) { // sounds/<fichier> : nom à plat, extension a
     fs.writeFileSync(path.join(SOUNDS_DIR, m[1]), Buffer.from(data), { mode: 0o600 });
   }
 }
+function restoreExcel(entries) { // excel/<fichier> : nom à plat, extension de tableur seulement ; les fichiers présents mais absents de la sauvegarde sont gardés
+  const fs = require("node:fs");
+  for (const [name, data] of Object.entries(entries)) {
+    const m = /^excel\/([^/\\]+\.(xlsx|xltx|ods|ots|csv))$/i.exec(name);
+    if (!m || m[1].startsWith(".")) continue;
+    fs.mkdirSync(EXCEL_DIR, { recursive: true });
+    fs.writeFileSync(path.join(EXCEL_DIR, m[1]), Buffer.from(data), { mode: 0o600 });
+  }
+}
 function restoreKnowledge(entries) { // knowledge/<base>/index.json | files/<nom> ; remplace les bases actuelles seulement si la sauvegarde en contient
   const fs = require("node:fs");
   const items = Object.entries(entries).filter(([n]) => /^knowledge\/[^/\\.][^/\\]*\/(index\.json|files\/[^/\\]+)$/.test(n));
@@ -191,6 +212,17 @@ function restoreKnowledge(entries) { // knowledge/<base>/index.json | files/<nom
     if (!dest.startsWith(KNOWLEDGE_DIR + path.sep)) continue;
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, Buffer.from(data), { mode: 0o600 });
+  }
+}
+function restoreSheets(entries) { // sheets/<id>.json et reports/<id>.json ; remplace le dossier seulement si la sauvegarde en contient
+  const fs = require("node:fs");
+  for (const [prefix, dir] of [["sheets", SHEETS_DIR], ["reports", REPORTS_DIR]]) {
+    const re = new RegExp(`^${prefix}/[A-Za-z0-9_-]{1,64}\\.json$`);
+    const items = Object.entries(entries).filter(([n]) => re.test(n));
+    if (!items.length) continue;
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    for (const [name, data] of items) fs.writeFileSync(path.join(dir, name.slice(prefix.length + 1)), Buffer.from(data), { mode: 0o600 });
   }
 }
 function restoreUserDirs(entries) { // écrit mcps/<nom>/… et skills/<nom>/… ; chemins validés (pas de .. ni de chemin absolu)
@@ -228,6 +260,9 @@ function zipData() {
   Object.assign(files, collectUserDirs());
   for (const f of MCP_CFG_FILES) { const p = path.join(ADD_ON_DIR, f); if (fs.existsSync(p)) files[`mcpcfg/${f}`] = new Uint8Array(fs.readFileSync(p)); }
   if (fs.existsSync(SOUNDS_DIR)) for (const f of fs.readdirSync(SOUNDS_DIR)) { const p = path.join(SOUNDS_DIR, f); if (fs.statSync(p).isFile()) files[`sounds/${f}`] = new Uint8Array(fs.readFileSync(p)); }
+  if (fs.existsSync(EXCEL_DIR)) for (const f of fs.readdirSync(EXCEL_DIR)) { const p = path.join(EXCEL_DIR, f); if (/\.(xlsx|xltx|ods|ots|csv)$/i.test(f) && !f.startsWith(".") && fs.statSync(p).isFile()) files[`excel/${f}`] = new Uint8Array(fs.readFileSync(p)); }
+  if (fs.existsSync(SHEETS_DIR)) for (const f of fs.readdirSync(SHEETS_DIR)) { if (/^[A-Za-z0-9_-]{1,64}\.json$/.test(f)) files[`sheets/${f}`] = new Uint8Array(fs.readFileSync(path.join(SHEETS_DIR, f))); }
+  if (fs.existsSync(REPORTS_DIR)) for (const f of fs.readdirSync(REPORTS_DIR)) { if (/^[A-Za-z0-9_-]{1,64}\.json$/.test(f)) files[`reports/${f}`] = new Uint8Array(fs.readFileSync(path.join(REPORTS_DIR, f))); }
   if (fs.existsSync(KNOWLEDGE_DIR)) {
     const walkK = (abs, rel) => { for (const e of fs.readdirSync(abs, { withFileTypes: true })) { const p = path.join(abs, e.name); if (e.isDirectory()) walkK(p, `${rel}/${e.name}`); else if (e.isFile()) files[`${rel}/${e.name}`] = new Uint8Array(fs.readFileSync(p)); } };
     walkK(KNOWLEDGE_DIR, "knowledge");
@@ -254,7 +289,7 @@ async function restoreConfig(win) {
   try {
     entries = require("fflate").unzipSync(new Uint8Array(fs.readFileSync(r.filePaths[0])));
   } catch (e) { return dialog.showErrorBox(t("Restauration impossible"), t("Archive illisible : {message}", { message: e.message })); }
-  const names = [...BACKUP_FILES.filter((f) => entries[f]), ...new Set(Object.keys(entries).filter((n) => /^(mcps|skills|sounds|mcpcfg|knowledge)\//.test(n)).map((n) => n.split("/").slice(0, 2).join("/")))];
+  const names = [...BACKUP_FILES.filter((f) => entries[f]), ...new Set(Object.keys(entries).filter((n) => /^(mcps|skills|sounds|excel|mcpcfg|knowledge|sheets|reports)\//.test(n)).map((n) => n.split("/").slice(0, 2).join("/")))];
   if (!entries["backup-info.json"] || !names.length) return dialog.showErrorBox(t("Restauration impossible"), t("Ce zip n'est pas une sauvegarde du Dashboard."));
   const ok = await dialog.showMessageBox(win, { type: "warning", buttons: [t("Restaurer"), t("Annuler")], defaultId: 1, cancelId: 1, message: t("Restaurer cette sauvegarde ?"),
     detail: t("Les tuiles et la configuration actuelles seront remplacées par celles de la sauvegarde ({names}). L'état actuel est d'abord archivé dans gateway/data/backups/.", { names: names.join(", ") }) });
@@ -273,7 +308,9 @@ async function restoreConfig(win) {
     }
     restoreUserDirs(entries);
     restoreSounds(entries);
+    restoreExcel(entries);
     restoreKnowledge(entries);
+    restoreSheets(entries);
     restoreMcpCfg(entries);
     repairMcps();
     win.webContents.reloadIgnoringCache();
@@ -523,6 +560,20 @@ function setupFullscreen(win) {
 }
 
 ipcMain.on("app-quit", () => app.quit());
+// Mode débogage : informations de la machine hôte + journal de la Gateway (secrets masqués).
+ipcMain.handle("debug-collect", () => ({
+  app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node,
+  platform: `${process.platform} ${process.arch}`, os: require("node:os").release(), uptimeS: Math.round(process.uptime()),
+  memory: process.memoryUsage(), gpu: app.getGPUFeatureStatus(), gatewayPid: gateway?.pid ?? null, gatewayLog: maskSecrets(gatewayLog),
+}));
+ipcMain.handle("debug-save", async (e, text) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  const stampName = `dashboard-debug-${stamp()}.json`;
+  const r = await dialog.showSaveDialog(w, { title: t("Enregistrer le rapport de débogage"), defaultPath: path.join(app.getPath("documents"), stampName), filters: [{ name: "JSON", extensions: ["json"] }] });
+  if (r.canceled || !r.filePath) return null;
+  require("node:fs").writeFileSync(r.filePath, maskSecrets(String(text)), { mode: 0o600 });
+  return r.filePath;
+});
 ipcMain.on("backup-save", (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) backupConfig(w); });
 ipcMain.on("backup-restore", (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) restoreConfig(w); });
 

@@ -2,6 +2,51 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
+<!-- FILE: gateway/chat.py sha256=fc0fd42fe276e4f35b44c045c4d007fbe1906e6e97ade708a486302c1f40586c -->
+```python
+"""Tuile Chat : conversation avec le LLM actif (local embarqué ou API), éventuellement appuyée sur un MCP en LECTURE SEULE.
+
+- Sans MCP : le LLM répond seul (aucun outil, aucun appel réseau autre que le moteur choisi).
+- Avec MCP : la dernière question est exécutée par `mcp_chat.run` (outils en lecture seule, retours nettoyés par
+  `injection_guard.sanitize`, réponse rejetée si le modèle n'a rien lu) ; l'historique récent est joint comme contexte.
+"""
+import asyncio
+
+import injection_guard
+import llm_activity
+import mcp_chat
+from runner import SkillError, _chat
+
+MAX_TURNS = 12          # messages d'historique renvoyés au modèle
+MAX_CHARS = 6000        # taille maximale d'un message conservé
+SYSTEM = ("Tu es l'assistant du Dashboard. Réponds en français (ou dans la langue de l'utilisateur), "
+          "de façon concise et exacte ; si tu ne sais pas, dis-le sans inventer.")
+
+
+def clean_history(raw) -> list[dict]:
+    """Ne garde que des messages user/assistant textuels, bornés (l'interface n'est pas fiable)."""
+    out = []
+    for m in raw if isinstance(raw, list) else []:
+        if isinstance(m, dict) and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str) and m["content"].strip():
+            out.append({"role": m["role"], "content": m["content"][:MAX_CHARS]})
+    return out[-MAX_TURNS:]
+
+
+async def reply(messages, mcp: str | None = None) -> dict:
+    history = clean_history(messages)
+    if not history or history[-1]["role"] != "user":
+        raise SkillError("aucune question à traiter")
+    if mcp:
+        context = "\n".join(f"{'Utilisateur' if m['role'] == 'user' else 'Assistant'} : {m['content'][:600]}" for m in history[:-1][-4:])
+        request = (f"Conversation précédente (contexte) :\n{context}\n\n" if context else "") + "Question : " + history[-1]["content"]
+        res = await mcp_chat.run(mcp, request, allow_write=False, limit=10)
+        return {"answer": res["answer"], "mcp": mcp, "steps": [{"tool": s["tool"], "error": s["error"]} for s in res.get("steps", [])]}
+    llm_activity.origin.set("chat")
+    msg = await asyncio.to_thread(_chat, [{"role": "system", "content": SYSTEM + injection_guard.SYSTEM_RULE}] + history, [])
+    return {"answer": (msg.get("content") or "").strip(), "mcp": None, "steps": []}
+
+```
+
 <!-- FILE: gateway/download_model.py sha256=f4852173ffe6c278ff4d7bfbe4f00de7fdfd3f3f152de6a088d75e8026fcf6c5 -->
 ```python
 """Télécharge un GGUF dans gateway/models/ (reprise possible).
@@ -41,6 +86,63 @@ with urllib.request.urlopen(req) as r, open(tmp, "ab" if done and r.status == 20
             last = pct
 tmp.rename(DEST)
 print("OK", DEST, file=sys.stderr)
+
+```
+
+<!-- FILE: gateway/excel_store.py sha256=94001b17b766cec9c2777edfb1dd86d4fe3d87666f58aeeaecb5d623609d4b3a -->
+```python
+"""Dossier Excel du Dashboard : classeurs (.xlsx, .xltx, .ods, .ots, .csv) rangés dans data/excel/, sauvegardés et restaurés avec les réglages."""
+import base64
+import re
+from pathlib import Path
+
+DIR = Path(__file__).parent / "data" / "excel"
+EXTS = {".xlsx", ".xltx", ".ods", ".ots", ".csv"}
+MAX_BYTES = 25_000_000
+
+
+def _safe(name: str) -> Path:
+    name = Path(str(name)).name
+    stem = re.sub(r"[^\w.\- ()]", "_", Path(name).stem).strip(" ._")[:80]
+    ext = Path(name).suffix.lower()
+    if not stem or ext not in EXTS:
+        raise ValueError("format non pris en charge (xlsx, xltx, ods, ots, csv)")
+    return DIR / f"{stem}{ext}"
+
+
+def list_files() -> list[dict]:
+    if not DIR.is_dir():
+        return []
+    out = []
+    for p in sorted(DIR.iterdir(), key=lambda x: x.name.lower()):
+        if p.is_file() and p.suffix.lower() in EXTS and not p.name.startswith("."):
+            st = p.stat()
+            out.append({"name": p.name, "size": st.st_size, "mtime": int(st.st_mtime)})
+    return out
+
+
+def save(name: str, b64: str) -> dict:
+    raw = base64.b64decode(b64, validate=False)
+    if not raw or len(raw) > MAX_BYTES:
+        raise ValueError("fichier vide ou trop lourd (25 Mo maximum)")
+    p = _safe(name)
+    DIR.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name("." + p.name + ".tmp")
+    tmp.write_bytes(raw)
+    tmp.replace(p)
+    return {"name": p.name, "size": len(raw)}
+
+
+def get(name: str) -> dict:
+    p = _safe(name)
+    if not p.is_file():
+        raise ValueError("fichier introuvable")
+    return {"name": p.name, "data": base64.b64encode(p.read_bytes()).decode()}
+
+
+def remove(name: str) -> dict:
+    _safe(name).unlink(missing_ok=True)
+    return {"ok": True}
 
 ```
 
@@ -2974,7 +3076,7 @@ def one4all_params(env: dict | None = None) -> StdioServerParameters:
 
 ```
 
-<!-- FILE: gateway/mcp_runtime.py sha256=cf381c98b9a46c820b9d3fbf338fa0bd489bed0f13c6b6df67e88107a6a09dc0 -->
+<!-- FILE: gateway/mcp_runtime.py sha256=6f8a0961a7e4a266ae09928088c8edfcb56c97945e69cb6e34ef094dc3b16bdb -->
 ```python
 """Secrets des MCP : jamais en clair dans le projet, uniquement dans le coffre chiffré (vault.enc).
 
@@ -3064,6 +3166,8 @@ def _label(sid: str) -> str:
         return f"MCP (tuile {p[1]}) · {f(p[2])}"
     if p[0] == "mcpx":
         return f"MCP · variable {':'.join(p[1:])}"
+    if p[0] == "rpt" and len(p) == 3:
+        return f"Rapport {p[1]} · en-tête {p[2]}"
     if p[0] == "llm" and len(p) == 2:
         return f"LLM · clé API {p[1]}"
     if p[0] == "llm" and p[1] == "url":
@@ -3526,6 +3630,135 @@ async def _events(period: str, start: str | None, end: str | None, force: bool) 
 
 ```
 
+<!-- FILE: gateway/report_data.py sha256=66148edd8240285b118eb8a31568b25d5b93e26adf727dfa7515c210524c7eb3 -->
+```python
+"""Sources de données de la tuile Rapport : API HTTP (JSON / CSV) ou outil MCP en lecture seule.
+
+Les valeurs secrètes des en-têtes (jetons, clés) vivent dans le coffre sous `rpt:<id>:<en-tête>` : le fichier du rapport
+ne garde que les NOMS des en-têtes secrets. Coffre verrouillé = VaultError (423), comme pour les MCP."""
+import csv
+import io
+import json
+import os
+import re
+
+import httpx
+from mcp import ClientSession
+from mcp.client.stdio import stdio_client
+
+import mcp_chat
+import mcp_runtime
+from mcp_paths import one4all_params
+from vault import VaultError
+
+MAX_BYTES = 5_000_000
+_NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_HEADER = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+
+
+class SourceError(Exception):
+    pass
+
+
+def _secret_id(rid: str, name: str) -> str:
+    if not _NAME.match(rid) or not _HEADER.match(name):
+        raise SourceError("identifiant ou nom d'en-tête invalide")
+    return f"rpt:{rid}:{name}"
+
+
+def set_secret(rid: str, name: str, value: str) -> dict:
+    sid = _secret_id(rid, name)
+    if value:
+        mcp_runtime.put(sid, value)
+    else:
+        mcp_runtime.delete(sid)
+    return {"ok": True}
+
+
+def secret_names(rid: str) -> list[str]:
+    """Noms d'en-têtes dont un secret existe (sans déverrouiller, sans les valeurs)."""
+    return [i.split(":", 2)[2] for i in mcp_runtime.ids(f"rpt:{rid}:")]
+
+
+def _rows_of_csv(text: str) -> list[dict]:
+    sample = text[:4096]
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+    except csv.Error:
+        dialect = csv.excel
+    return [dict(r) for r in csv.DictReader(io.StringIO(text), dialect=dialect)][:20000]
+
+
+def fetch_http(rid: str, src: dict):
+    url = str(src.get("url", "")).strip()
+    if not re.match(r"^https?://", url, re.I):
+        raise SourceError("l'adresse doit commencer par http:// ou https://")
+    method = "POST" if str(src.get("method", "GET")).upper() == "POST" else "GET"
+    headers = {str(k): str(v) for k, v in (src.get("headers") or {}).items() if _HEADER.match(str(k))}
+    for name in src.get("secret_headers") or []:
+        value = mcp_runtime.get(_secret_id(rid, name))  # VaultError si verrouillé
+        if value:
+            headers[name] = value
+    body = src.get("body") or None
+    try:
+        with httpx.Client(timeout=20, follow_redirects=True) as c, c.stream(
+            method, url, headers=headers, content=body.encode() if isinstance(body, str) else None) as r:
+            raw = b""
+            for chunk in r.iter_bytes():
+                raw += chunk
+                if len(raw) > MAX_BYTES:
+                    raise SourceError("réponse trop volumineuse (5 Mo max)")
+            if r.status_code >= 400:
+                raise SourceError(f"HTTP {r.status_code} : {raw[:200].decode('utf-8', 'replace')}")
+    except httpx.HTTPError as e:
+        raise SourceError(f"requête impossible : {e}") from e
+    text = raw.decode("utf-8-sig", "replace")
+    try:
+        return json.loads(text)
+    except ValueError:
+        rows = _rows_of_csv(text)
+        if not rows:
+            raise SourceError("réponse ni JSON ni CSV") from None
+        return rows
+
+
+async def _call_tool(tool: str, args: dict):
+    if not mcp_chat.is_read_only(tool):
+        raise SourceError(f"outil « {tool} » refusé : seuls les outils en lecture seule sont autorisés")
+    try:
+        params = one4all_params()
+    except FileNotFoundError as e:
+        raise SourceError(str(e)) from e
+    async with stdio_client(params, errlog=open(os.devnull, "w")) as (r, w):
+        async with ClientSession(r, w) as session:
+            await session.initialize()
+            res = await session.call_tool(tool, args)
+    if res.isError:
+        raise SourceError(f"{tool} a échoué")
+    if res.structuredContent:
+        sc = res.structuredContent
+        return sc.get("result", sc) if isinstance(sc, dict) and list(sc) == ["result"] else sc
+    text = "".join(getattr(c, "text", "") for c in res.content)
+    try:
+        return json.loads(text)
+    except ValueError:
+        return {"text": text}
+
+
+async def fetch(rid: str, src: dict):
+    kind = src.get("kind")
+    if kind == "http":
+        import asyncio
+        return await asyncio.to_thread(fetch_http, rid, src)
+    if kind == "mcp":
+        args = src.get("args") or {}
+        if not isinstance(args, dict):
+            raise SourceError("arguments invalides")
+        return await _call_tool(str(src.get("tool", "")), args)
+    raise SourceError("type de source inconnu")
+
+```
+
 <!-- FILE: gateway/requirements.txt sha256=5ef47a81d122ccc9b640710c3ea86de63c8d1e7e651b5a1a1584ac2522d1574c -->
 ```
 mcp>=1.0,<2
@@ -3858,7 +4091,7 @@ async def _run_skill(name: str) -> dict:
 
 ```
 
-<!-- FILE: gateway/server.py sha256=273af52c8e6e6348a078d9b633dd5ae4762cb90ab6454568cb77e40c35a0acc7 -->
+<!-- FILE: gateway/server.py sha256=408903052800cff00cd72c1525961b2194c9a010e39bf5c706ce2b89d3ff852a -->
 ```python
 """Gateway MCP : expose les Skills avec chargement progressif du contexte."""
 import json
@@ -3884,6 +4117,7 @@ import llm
 import llm_activity
 import gpu_stats
 import llm_config
+import chat
 import mcp_chat
 import mcp_credentials
 import mcp_runtime
@@ -3895,7 +4129,9 @@ import mailclient
 import skill_prompts
 import skill_generator
 import sounds
+import excel_store
 import knowledge
+import report_data
 from runner import SkillError, get_detail, parse_skill, run_skill
 
 SKILLS_DIR = Path(__file__).parent / "skills"
@@ -3985,6 +4221,86 @@ _register_store("/api/workspaces", "workspaces.json", "dict")  # espaces de trav
 _register_store("/api/background", "background.json", "dict")  # dégradé de fond : couleurs + angle
 
 
+SHEETS_DIR = DATA_DIR / "sheets"
+_SHEET_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+@mcp.custom_route("/api/sheets/{sheet_id}", methods=["GET", "PUT", "DELETE", "OPTIONS"])
+async def api_sheet(request: Request) -> JSONResponse:
+    """Classeur de la tuile Tableur : un fichier JSON par tuile dans data/sheets/ (écriture atomique, 8 Mo max)."""
+    if request.method == "OPTIONS":
+        resp = JSONResponse({})
+        resp.headers["Access-Control-Allow-Methods"] = "GET, PUT, DELETE, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        return _cors(resp)
+    sid = request.path_params["sheet_id"]
+    if not _SHEET_ID.match(sid):
+        return _cors(JSONResponse({"error": "identifiant invalide"}, status_code=400))
+    file = SHEETS_DIR / f"{sid}.json"
+    if request.method == "PUT":
+        raw = await request.body()
+        if len(raw) > 8_000_000:
+            return _cors(JSONResponse({"error": "classeur trop volumineux (8 Mo max)"}, status_code=413))
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or not isinstance(data.get("sheets"), list):
+            return _cors(JSONResponse({"error": "classeur invalide"}, status_code=400))
+        SHEETS_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = file.with_suffix(".tmp")
+        tmp.write_bytes(raw)
+        tmp.replace(file)
+        return _cors(JSONResponse({"ok": True}))
+    if request.method == "DELETE":
+        file.unlink(missing_ok=True)
+        return _cors(JSONResponse({"ok": True}))
+    return _cors(JSONResponse(json.loads(file.read_text(encoding="utf-8")) if file.is_file() else None))
+
+
+REPORTS_DIR = DATA_DIR / "reports"
+
+
+@mcp.custom_route("/api/reports/{rid}", methods=["GET", "PUT", "DELETE", "OPTIONS"])
+async def api_report(request: Request) -> JSONResponse:
+    """Définition d'une tuile Rapport (blocs, sources sans secrets, mise en page) : data/reports/<id>.json."""
+    if request.method == "OPTIONS":
+        resp = JSONResponse({})
+        resp.headers["Access-Control-Allow-Methods"] = "GET, PUT, DELETE, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        return _cors(resp)
+    rid = request.path_params["rid"]
+    if not _SHEET_ID.match(rid):
+        return _cors(JSONResponse({"error": "identifiant invalide"}, status_code=400))
+    file = REPORTS_DIR / f"{rid}.json"
+    if request.method == "PUT":
+        raw = await request.body()
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = None
+        if len(raw) > 2_000_000 or not isinstance(data, dict) or not isinstance(data.get("blocks"), list):
+            return _cors(JSONResponse({"error": "rapport invalide ou trop volumineux"}, status_code=400))
+        REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = file.with_suffix(".tmp")
+        tmp.write_bytes(raw)
+        tmp.replace(file)
+        return _cors(JSONResponse({"ok": True}))
+    if request.method == "DELETE":
+        file.unlink(missing_ok=True)
+        return _cors(JSONResponse({"ok": True}))
+    return _cors(JSONResponse(json.loads(file.read_text(encoding="utf-8")) if file.is_file() else None))
+
+
+def _report_fetch(r, b):
+    try:
+        return {"data": asyncio.run(report_data.fetch(str(b.get("id", "")), b.get("source") or {}))}
+    except report_data.SourceError as e:
+        raise SkillError(str(e)) from e
+
+
+
+
 @mcp.custom_route("/api/mcps/catalog", methods=["GET"])
 async def api_mcps_catalog(request: Request) -> JSONResponse:
     return _cors(JSONResponse(mcp_catalog.catalog()))
@@ -4062,10 +4378,18 @@ def _secure_route(path: str, methods: list[str], handler) -> None:  # noqa: C901
             return _cors(JSONResponse({"error": f"requête invalide : {e}"}, status_code=400))
 
 
+_secure_route("/api/reports/fetch", ["POST"], _report_fetch)
+_secure_route("/api/reports/secret", ["POST"], lambda r, b: report_data.set_secret(str(b["id"]), str(b["name"]), str(b.get("value", ""))))
+_secure_route("/api/reports/secrets", ["POST"], lambda r, b: {"names": report_data.secret_names(str(b["id"]))})
+
 _secure_route("/api/sounds", ["GET"], lambda r, b: sounds.list_sounds())
 _secure_route("/api/sounds/add", ["POST"], lambda r, b: sounds.add(b["name"], b["data"]))
 _secure_route("/api/sounds/get", ["GET"], lambda r, b: sounds.get(r.query_params.get("name", "")))
 _secure_route("/api/sounds/remove", ["POST"], lambda r, b: sounds.remove(b["name"]))
+_secure_route("/api/excel", ["GET"], lambda r, b: excel_store.list_files())
+_secure_route("/api/excel/save", ["POST"], lambda r, b: excel_store.save(b["name"], b["data"]))
+_secure_route("/api/excel/get", ["GET"], lambda r, b: excel_store.get(r.query_params.get("name", "")))
+_secure_route("/api/excel/remove", ["POST"], lambda r, b: excel_store.remove(b["name"]))
 # Bases de connaissances (documents indexés en BM25, persistantes dans data/knowledge/)
 _secure_route("/api/knowledge", ["GET"], lambda r, b: {"bases": knowledge.list_bases(), "capabilities": knowledge.capabilities()})
 _secure_route("/api/knowledge/create", ["POST"], lambda r, b: knowledge.create(b["name"]))
@@ -4160,6 +4484,8 @@ _secure_route("/api/mcps/repair", ["POST"], lambda r, b: mcp_manager.repair())
 
 _secure_route("/api/mcps/{name}/rewrite", ["POST"],
               _async_handler(lambda r, b: mcp_chat.rewrite(r.path_params["name"], b["request"])))
+_secure_route("/api/chat", ["POST"],
+              _async_handler(lambda r, b: (_require_unlocked_mcp(b["mcp"]) if b.get("mcp") else None, chat.reply(b.get("messages"), b.get("mcp") or None))[1]))
 _secure_route("/api/mcps/{name}/run", ["POST"],
               _async_handler(lambda r, b: (_require_unlocked_mcp(r.path_params["name"]), mcp_chat.run(r.path_params["name"], b["request"], bool(b.get("allow_write")), max(1, min(int(b.get("limit", 10)), 200)), b.get("tile"), max(0, float(b.get("max_age", 0)))))[1]))
 

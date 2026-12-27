@@ -60,7 +60,7 @@ html[data-theme="zenith"] :is(.primary, .llmp-save, .creds button[type="submit"]
 html[data-theme="zenith"] button:disabled { opacity: .45; }
 
 /* ---- panneaux flottants, menu « + », nuancier ---- */
-html[data-theme="zenith"] :is(.add-panel, .pal-pop, .bgp, .llmp) {
+html[data-theme="zenith"] :is(.add-panel, .pal-pop, .spal, .unlock-box, .bgp, .llmp) {
   background: var(--zn-card); color: var(--zn-fg); border: 1px solid var(--zn-border-2); border-radius: 12px; backdrop-filter: none; -webkit-backdrop-filter: none;
   box-shadow: 0 12px 40px rgba(0, 0, 0, .65); animation: none;
 }
@@ -99,3 +99,6 @@ html[data-theme="zenith"] { --sb-bg: var(--zn-card); --sb-fg: var(--zn-fg); --sb
 /* ---- menu « + » en mode fusion ---- */
 html[data-theme="zenith"] { --sbf-fill: var(--zn-card); }
 html[data-theme="zenith"] .sbf { --sbf-lc: #3a4a8f; --sbf-gc: rgba(67, 97, 238, .35); --sbf-gr: 6px; }
+
+/* fenêtres flottantes (Ctrl+K, coffre) : fond et texte du thème */
+html[data-theme="zenith"] :is(.spal, .unlock-box) { --tile-fg: var(--zn-fg); }

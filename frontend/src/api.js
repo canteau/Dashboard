@@ -1,5 +1,5 @@
 // En dev, le proxy Vite sert /api ; en prod (file:// dans Electron) on vise la Gateway directement.
-export const API = import.meta.env.DEV ? "" : "http://127.0.0.1:8000";
+export const API = import.meta.env?.DEV ? "" : "http://127.0.0.1:8000";
 
 export const getSkills = () => fetch(`${API}/api/skills`).then((r) => r.json());
 export const getLayout = () => fetch(`${API}/api/layout`).then((r) => r.json());
@@ -54,11 +54,18 @@ async function secureCall(path, method = "GET", body) {
   return data;
 }
 export const secureGet = (path) => secureCall(path);
+export const securePost = (path, body) => secureCall(path, "POST", body);
 export const soundsApi = {
   list: () => secureCall("/api/sounds"),
   add: (name, data) => secureCall("/api/sounds/add", "POST", { name, data }),
   get: (name) => secureCall(`/api/sounds/get?name=${encodeURIComponent(name)}`),
   remove: (name) => secureCall("/api/sounds/remove", "POST", { name }),
+};
+export const excelApi = {
+  list: () => secureCall("/api/excel"),
+  save: (name, data) => secureCall("/api/excel/save", "POST", { name, data }),
+  get: (name) => secureCall(`/api/excel/get?name=${encodeURIComponent(name)}`),
+  remove: (name) => secureCall("/api/excel/remove", "POST", { name }),
 };
 const vaultCall = (path, method, body) => secureCall(`/api/vault/${path}`, method, body);
 const q = (id) => `?id=${encodeURIComponent(id)}`;
@@ -166,3 +173,9 @@ export const getScreens = () => fetch(`${API}/api/screens`).then((r) => r.json()
 export const saveScreens = (s) => put("/api/screens", s);
 export const getWorkspaces = () => fetch(`${API}/api/workspaces`).then((r) => r.json());
 export const saveWorkspaces = (ws) => put("/api/workspaces", ws);
+
+// Tuile Chat : conversation avec le LLM actif (mcp = nom d'un MCP en lecture seule, ou vide)
+export const chatApi = {
+  send: (messages, mcp) => secureCall("/api/chat", "POST", { messages, mcp: mcp || "" }),
+  mcps: () => fetch(`${API}/api/mcps/catalog`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+};

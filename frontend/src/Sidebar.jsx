@@ -4,6 +4,7 @@ import { getMcps, getSkills, skillGen, vault } from "./api.js";
 import useLlm from "./useLlm.js";
 import { sleepEnabled, setSleepEnabled } from "./sleep.js";
 import { useI18n } from "./i18n.jsx";
+import { useDebug, start as startDebug, stop as stopDebug } from "./debug.js";
 import { setNotifyPrefs, useNotifyPrefs } from "./notify.js";
 
 // Menu unique, en capsule à droite. Réduit : pastille « + ». Clic : la capsule grandit (haut et bas) et montre une colonne d'icônes.
@@ -22,6 +23,9 @@ const P = { // icônes : tracés SVG 20x20, trait seul (couleur = thème)
   term: "M3 5h14v10H3zM6 8.5l2.5 2L6 12.5M10 13h4", mail: "M3 5h14v10H3zM3 6l7 5 7-5", note: "M5 3h10v14H5zM8 7h4M8 10h4M8 13h2",
   calc: "M5 3h10v14H5zM7.5 6h5M8 9.5h.01M10 9.5h.01M12 9.5h.01M8 12.5h.01M10 12.5h.01M12 12.5h.01", wx: "M6 14a3 3 0 010-6 4 4 0 017.5-1A3.5 3.5 0 0114 14z",
   app: "M4 4h5v5H4zM11 4h5v5h-5zM4 11h5v5H4zM11 11h5v5h-5z", health: "M3 10h3l2-5 3 10 2-5h4", vault: "M5 9V7a5 5 0 0110 0v2M4 9h12v8H4z",
+  sheet: "M3 4h14v12H3zM3 8h14M3 12h14M8 4v12M13 4v12",
+  chat: "M4 4h12v9H9l-4 3v-3H4z",
+  report: "M3 17h14M5 17V10M9 17V5M13 17V8M17 17V12",
   doc: "M5 3h7l3 3v11H5zM12 3v3h3M8 10h4M8 13h4",
   skill: "M10 3v4M10 13v4M3 10h4M13 10h4M6 6l2 2M12 12l2 2M14 6l-2 2M8 12l-2 2", help: "M10 17a7 7 0 100-14 7 7 0 000 14zM8 8a2 2 0 114 0c0 1.5-2 1.5-2 3M10 14h.01",
   bell: "M6 14V9a4 4 0 118 0v5l1.5 2h-11zM8.5 17.5a1.5 1.5 0 003 0", clock: "M10 17a7 7 0 100-14 7 7 0 000 14zM10 6v4l3 2", ticket: "M3 6h14v3a1.5 1.5 0 000 3v3H3v-3a1.5 1.5 0 000-3zM11 6v9",
@@ -42,6 +46,7 @@ const OVERVIEW = {
 export default function Sidebar(p) {
   const { registry, openIds, workspaces, actions: a, display: dsp, screens, screenActions: sa } = p;
   const { t, pref, lang, setPref } = useI18n();
+  const dbg = useDebug();
   const llm = useLlm();
   const np = useNotifyPrefs();
   const [open, setOpen] = useState(false); // toujours réduit en « + » au démarrage
@@ -199,6 +204,8 @@ export default function Sidebar(p) {
           {row("bk-save", "save", t("Sauvegarder la configuration…"), () => window.dashboard.backup.save(), false, { title: t("Zip : tuiles, registre, thème, coffre chiffré, MCP ajoutés, skills générés") })}
           {row("bk-restore", "save", t("Restaurer une sauvegarde…"), () => window.dashboard.backup.restore(), false, { title: t("L'état actuel est d'abord archivé") })}
         </>}
+        {sec(t("Diagnostic"))}
+        {row("dbg", "gear", t("Mode débogage"), () => (dbg.on ? stopDebug() : startDebug()), dbg.on, { toggle: true, sw: true, title: t("Enregistre console, erreurs et appels réseau ; à la désactivation, une fenêtre propose d'enregistrer le rapport complet") })}
         {sec("LLM")}
         {row("cfg-llm", "llm", t("Moteur LLM…"), () => { window.dispatchEvent(new Event("open-llm-panel")); close(); }, false, { title: t("Moteur, modèle local, accélération GPU, threads, actualisation") })}
         {sec("Language")}
@@ -251,6 +258,9 @@ export default function Sidebar(p) {
         {row("vault", "vault", vaultExists ? t("Coffre de secrets") : t("Créer le coffre de secrets"), () => { a.vault(); close(); }, openIds.has("vault"), { title: t("Mots de passe et secrets chiffrés") })}
         {row("note", "note", t("Note post-it"), () => { a.note(); close(); }, false, { title: t("Post-it (une nouvelle note à chaque clic)") })}
         {row("calc", "calc", t("Calculatrice"), () => { a.calc(); close(); }, false, { title: t("Calculatrice (clavier géré)") })}
+        {row("sheet", "sheet", t("Tableur"), () => { a.sheet(); close(); }, false, { title: t("Tableur : formules, graphiques, import / export Excel et LibreOffice (une nouvelle tuile à chaque clic)") })}
+        {row("chat", "chat", t("Chat LLM"), () => { a.chat(); close(); }, false, { title: t("Chat LLM : discuter avec le modèle actif, avec ou sans MCP en lecture seule (une nouvelle tuile à chaque clic)") })}
+        {row("report", "report", t("Rapport"), () => { a.report(); close(); }, false, { title: t("Rapport : indicateurs et graphiques alimentés par une API, un MCP, une feuille ou du JSON (une nouvelle tuile à chaque clic)") })}
         {row("mail", "mail", t("Client mail"), () => { a.mail(); close(); }, false, { title: t("Client mail IMAP/POP3 + SMTP : lire, écrire, supprimer, déplacer… (une nouvelle tuile à chaque clic)") })}
         {row("wx", "wx", t("Météo"), () => { a.weather(); close(); }, false, { title: t("Météo : image, ville et température (°C / °F) d'après le MCP météo, une nouvelle tuile à chaque clic") })}
         {row("clock", "clock", t("Horloge"), () => { a.clock(); close(); }, false, { title: t("Horloge : l'heure d'une ville au choix, en numérique ou sur cadran (une nouvelle tuile à chaque clic)") })}

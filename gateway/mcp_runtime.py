@@ -86,6 +86,8 @@ def _label(sid: str) -> str:
         return f"MCP (tuile {p[1]}) · {f(p[2])}"
     if p[0] == "mcpx":
         return f"MCP · variable {':'.join(p[1:])}"
+    if p[0] == "rpt" and len(p) == 3:
+        return f"Rapport {p[1]} · en-tête {p[2]}"
     if p[0] == "llm" and len(p) == 2:
         return f"LLM · clé API {p[1]}"
     if p[0] == "llm" and p[1] == "url":

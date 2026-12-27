@@ -61,7 +61,7 @@ html[data-theme="ember"] :is(.primary, .llmp-save, .creds button[type="submit"],
 html[data-theme="ember"] button:disabled { opacity: .45; }
 
 /* ---- panneaux flottants, menu « + », nuancier ---- */
-html[data-theme="ember"] :is(.add-panel, .pal-pop, .bgp, .llmp) {
+html[data-theme="ember"] :is(.add-panel, .pal-pop, .spal, .unlock-box, .bgp, .llmp) {
   background: var(--em-card); color: var(--em-fg); border: 1px solid var(--em-border-2); border-radius: 12px; backdrop-filter: none; -webkit-backdrop-filter: none;
   box-shadow: 0 12px 40px rgba(0, 0, 0, .65); animation: none;
 }
@@ -107,7 +107,7 @@ html[data-theme="ember"] .item { border-left: 3px solid var(--em-primary); borde
 html[data-theme="ember"] .status.on { color: var(--em-ok); } html[data-theme="ember"] .status.off { color: var(--em-bad); }
 html[data-theme="ember"] .ext-link { color: var(--em-primary); }
 html[data-theme="ember"] :is(.add-panel h3, .pal-label) { color: var(--em-primary); text-transform: uppercase; letter-spacing: .12em; font-size: .8em; }
-html[data-theme="ember"] :is(.add-panel, .pal-pop, .bgp, .llmp) { border-radius: 6px; }
+html[data-theme="ember"] :is(.add-panel, .pal-pop, .spal, .unlock-box, .bgp, .llmp) { border-radius: 6px; }
 html[data-theme="ember"] .add-bubble { background: linear-gradient(145deg, #ffcb2e, #ff7a1a); color: #1a1300; box-shadow: 0 6px 20px rgba(255, 122, 26, .4); }
 html[data-theme="ember"] .add-bubble:hover { background: linear-gradient(145deg, #ffd84d, #ff8c3a); }
 html[data-theme="ember"] :is(.vault-lock .primary, .mail button.primary) { background: var(--em-primary); color: #1a1300; }
@@ -178,3 +178,5 @@ html[data-theme="ember"] { --sb-bg: var(--em-card); --sb-fg: var(--em-fg); --sb-
 html[data-theme="ember"] { --sbf-fill: var(--em-card); }
 html[data-theme="ember"] .sbf { animation: sbf-ember 2.8s ease-in-out infinite alternate; }
 html[data-theme="ember"] .sbf .sbf-title b { background: linear-gradient(145deg, #ffcb2e, #ff7a1a); color: #1a1300; }
+
+html[data-theme="ember"] :is(.spal, .unlock-box) { --tile-fg: var(--em-fg); }
