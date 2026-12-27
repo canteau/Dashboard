@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { chatApi } from "./api.js";
+import { chatApi, getMcps } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 
 const DataChart = lazy(() => import("./DataChart.jsx"));
@@ -15,10 +15,15 @@ export default function ChatTile({ chat, onChat, demo }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [mcps, setMcps] = useState([]);
+  const [down, setDown] = useState([]); // MCP rouges (coffre verrouillé, programme absent) : non proposés
   const end = useRef(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  useEffect(() => { if (!demo) chatApi.mcps().then((l) => setMcps(Array.isArray(l) ? l : [])); }, [demo]);
+  useEffect(() => {
+    if (demo) return;
+    chatApi.mcps().then((l) => setMcps(Array.isArray(l) ? l : []));
+    getMcps().then((all) => setDown(all.filter((m) => m.status !== "up").map((m) => m.name))).catch(() => {});
+  }, [demo]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages.length, busy]);
 
   const send = async () => {
@@ -43,7 +48,7 @@ export default function ChatTile({ chat, onChat, demo }) {
           <select value={mcp} onChange={(e) => onChat({ ...chat, messages, mcp: e.target.value })}>
             <option value="*">{t("Tous les MCP accessibles (auto)")}</option>
             <option value="">{t("LLM seul")}</option>
-            {mcps.map((m) => <option key={m} value={m}>{t("MCP (lecture seule) :")} {m}</option>)}
+            {mcps.map((m) => <option key={m} value={m} disabled={down.includes(m)}>{t("MCP (lecture seule) :")} {m}{down.includes(m) ? ` (${t("indisponible")})` : ""}</option>)}
           </select>
         </label>
         <button type="button" disabled={!messages.length || busy} onClick={() => { setErr(""); onChat({ ...chat, messages: [] }); }}>{t("Nouvelle conversation")}</button>

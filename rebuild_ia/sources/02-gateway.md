@@ -2114,21 +2114,44 @@ def get_provider() -> MailProvider:
 
 ```
 
-<!-- FILE: gateway/mcp_catalog.py sha256=837690702c214abd9a0958dc308ca20b82b9515ca5659a1fb787380c4a6c84f9 -->
+<!-- FILE: gateway/mcp_catalog.py sha256=7cd939d46d567aa13940800e3fadbcc234e54e30130e5747ff20f55c5184fe86 -->
 ```python
 """Catalogue et état des MCP de mcp-one4all (copie projet) : nom, actif/inactif, outils."""
 import asyncio
 import json
+import shutil
 import time
 
 from mcp import ClientSession
 from mcp.client.stdio import stdio_client
 
+import mcp_runtime
 from mcp_paths import ADD_ON, one4all_params
+from vault import vault
 
 CACHE_TTL = 60  # secondes : lister les outils relance l'agrégateur (lent), on évite de le refaire à chaque ouverture
 _cache: dict = {"at": 0.0, "data": None}
 _lock = asyncio.Lock()
+
+
+# Programmes du poste dont un MCP dépend (au moins un des deux) : absents = MCP non utilisable, donc rouge.
+REQUIRES = {"containers": ("docker", "kubectl")}
+
+
+def unavailable() -> dict[str, str]:
+    """MCP inutilisables maintenant (nom -> raison) : bloqués par le coffre verrouillé, ou programme requis absent du poste."""
+    out = {}
+    if not vault.is_unlocked():
+        out.update({n: "coffre verrouillé" for n in mcp_runtime.locked_mcps()})
+    for n, exes in REQUIRES.items():
+        if not any(shutil.which(e) for e in exes):
+            out[n] = "programme requis absent : " + " / ".join(exes)
+    return out
+
+
+def invalidate() -> None:
+    """Le déverrouillage/verrouillage du coffre change l'état des MCP : la liste est relue au prochain appel."""
+    _cache.update(at=0.0, data=None)
 
 
 def catalog() -> list[str]:
@@ -2149,12 +2172,14 @@ async def _fetch() -> list[dict]:
             await session.initialize()
             tools = (await session.list_tools()).tools
     out = []
+    blocked = unavailable()
     for n in names:
         mine = [t for t in tools if t.name.startswith(n + "_")]
         out.append({
             "name": n,
-            # actif = le MCP a démarré et expose des outils ; 0 outil = enfant en panne
-            "status": "up" if mine else "down",
+            # actif = le MCP a démarré, expose des outils et a ce qu'il lui faut (coffre, programme) ; sinon rouge
+            "status": "up" if mine and n not in blocked else "down",
+            "reason": blocked.get(n, ""),
             "tools": [{"name": t.name, "description": t.description or "", "input_schema": t.inputSchema} for t in mine],
         })
     return out
@@ -2176,7 +2201,7 @@ async def get_mcps(refresh: bool = False) -> list[dict]:
 
 ```
 
-<!-- FILE: gateway/mcp_chat.py sha256=72a826a80939c3f18281d19b745249ac2ee10f1713e1249741fec5209bddd8e5 -->
+<!-- FILE: gateway/mcp_chat.py sha256=dbc647bf71f5d22696cd1f2c03def2ac4b03a5b62b58f5f452877372022486f3 -->
 ```python
 """Demande en langage naturel sur un MCP : reformulation fidèle (sans fautes) puis exécution par le LLM local.
 
@@ -2392,7 +2417,12 @@ MAX_IMAGES, MAX_IMAGE_CHARS = 4, 2_000_000
 
 
 async def _tools_of(session: ClientSession, mcp: str):
-    tools = [t for t in (await session.list_tools()).tools if mcp == ALL or t.name.startswith(mcp + "_")]
+    import mcp_catalog
+    bad = tuple(n + "_" for n in mcp_catalog.unavailable())  # MCP rouges (coffre verrouillé, programme absent) : jamais proposés au modèle
+    if mcp != ALL and mcp in mcp_catalog.unavailable():
+        raise SkillError(f"MCP indisponible : {mcp} ({mcp_catalog.unavailable()[mcp]})")
+    tools = [t for t in (await session.list_tools()).tools
+             if (mcp == ALL and not t.name.startswith(bad)) or (mcp != ALL and t.name.startswith(mcp + "_"))]
     if not tools:
         raise SkillError(f"MCP inactif ou inconnu : {mcp}")
     return tools
@@ -4121,7 +4151,7 @@ async def _run_skill(name: str) -> dict:
 
 ```
 
-<!-- FILE: gateway/server.py sha256=e723f506929f25096a7fec362e820205145b7fd5034de9593dad1cc9cdb97eb7 -->
+<!-- FILE: gateway/server.py sha256=32ea7be60e147d6353c4309c2681817343223b4007d54004b3d49350ca8688f6 -->
 ```python
 """Gateway MCP : expose les Skills avec chargement progressif du contexte."""
 import json
@@ -4445,9 +4475,9 @@ def _require_unlocked_mcp(name: str) -> None:
 
 
 _secure_route("/api/vault/status", ["GET"], _vault_status)
-_secure_route("/api/vault/setup", ["POST"], lambda r, b: vault.setup(b["password"]))
-_secure_route("/api/vault/unlock", ["POST"], lambda r, b: vault.unlock(b["password"]))
-_secure_route("/api/vault/lock", ["POST"], lambda r, b: vault.lock())
+_secure_route("/api/vault/setup", ["POST"], lambda r, b: (vault.setup(b["password"]), mcp_catalog.invalidate())[0])
+_secure_route("/api/vault/unlock", ["POST"], lambda r, b: (vault.unlock(b["password"]), mcp_catalog.invalidate())[0])
+_secure_route("/api/vault/lock", ["POST"], lambda r, b: (vault.lock(), mcp_catalog.invalidate())[0])
 _secure_route("/api/vault/entries", ["GET"], lambda r, b: vault.list())
 _secure_route("/api/vault/entries/add", ["POST"], lambda r, b: vault.add(b))
 _secure_route("/api/vault/entry", ["GET"], lambda r, b: vault.get(r.query_params.get("id", "")))

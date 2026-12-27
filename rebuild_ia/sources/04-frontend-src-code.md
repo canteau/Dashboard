@@ -1061,10 +1061,10 @@ export default function ChartWizard({ initial, range, sheetName, ev, si, onSave,
 
 ```
 
-<!-- FILE: frontend/src/ChatTile.jsx sha256=e0b6841c4091e58493db99664f593a144d038d2601573f980a617b823fd22dc0 -->
+<!-- FILE: frontend/src/ChatTile.jsx sha256=a054cb82a576fd4a265c7d5abc1bc8cc0e7b27bdf1aee527724937e5107fa3a3 -->
 ```jsx
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { chatApi } from "./api.js";
+import { chatApi, getMcps } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 
 const DataChart = lazy(() => import("./DataChart.jsx"));
@@ -1080,10 +1080,15 @@ export default function ChatTile({ chat, onChat, demo }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [mcps, setMcps] = useState([]);
+  const [down, setDown] = useState([]); // MCP rouges (coffre verrouillé, programme absent) : non proposés
   const end = useRef(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  useEffect(() => { if (!demo) chatApi.mcps().then((l) => setMcps(Array.isArray(l) ? l : [])); }, [demo]);
+  useEffect(() => {
+    if (demo) return;
+    chatApi.mcps().then((l) => setMcps(Array.isArray(l) ? l : []));
+    getMcps().then((all) => setDown(all.filter((m) => m.status !== "up").map((m) => m.name))).catch(() => {});
+  }, [demo]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages.length, busy]);
 
   const send = async () => {
@@ -1108,7 +1113,7 @@ export default function ChatTile({ chat, onChat, demo }) {
           <select value={mcp} onChange={(e) => onChat({ ...chat, messages, mcp: e.target.value })}>
             <option value="*">{t("Tous les MCP accessibles (auto)")}</option>
             <option value="">{t("LLM seul")}</option>
-            {mcps.map((m) => <option key={m} value={m}>{t("MCP (lecture seule) :")} {m}</option>)}
+            {mcps.map((m) => <option key={m} value={m} disabled={down.includes(m)}>{t("MCP (lecture seule) :")} {m}{down.includes(m) ? ` (${t("indisponible")})` : ""}</option>)}
           </select>
         </label>
         <button type="button" disabled={!messages.length || busy} onClick={() => { setErr(""); onChat({ ...chat, messages: [] }); }}>{t("Nouvelle conversation")}</button>
@@ -4542,7 +4547,7 @@ void cmp; void parseLiteral; void parseCsv; void toCsv;
 
 ```
 
-<!-- FILE: frontend/src/Sidebar.jsx sha256=ab46d9b7308c3098a8f7f6ffb72153b4d1f3e6b41d8bfabc79e5265dcdf4f467 -->
+<!-- FILE: frontend/src/Sidebar.jsx sha256=16f54e53639bec7b3d1e9f0fe1fd6d572dae069b665e7c645d1a44992691b6b8 -->
 ```jsx
 import Flag from "./Flag.jsx";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -4634,9 +4639,19 @@ export default function Sidebar(p) {
     const loadSkills = () => getSkills().then(setSkills).catch(() => setSkills([]));
     loadSkills();
     window.addEventListener("skills-changed", loadSkills);
-    getMcps().then((all) => setStatus(Object.fromEntries(all.map((m) => [m.name, m.status === "up" ? "on" : "off"])))).catch(() => {});
+    loadStatus();
     return () => window.removeEventListener("skills-changed", loadSkills);
   }, [open]);
+
+  // État des MCP (vert/rouge) : lu dès le démarrage (la liste relance l'agrégateur, lent) et relu tant que la Gateway ne répond pas
+  const loadStatus = (refresh = false) => getMcps(refresh).then((all) => { setStatus(Object.fromEntries(all.map((m) => [m.name, m.status === "up" ? "on" : "off"]))); return true; }).catch(() => false);
+  useEffect(() => {
+    let stop = false, timer;
+    const go = async (n) => { if (stop) return; if (!(await loadStatus()) && n < 20) timer = setTimeout(() => go(n + 1), 5000); };
+    go(0);
+    window.addEventListener("vault-changed", () => loadStatus(true));
+    return () => { stop = true; clearTimeout(timer); };
+  }, []);
 
   const addUrl = (e) => {
     e.preventDefault();
@@ -7917,7 +7932,7 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/locales/en/g4.js sha256=05b2761d0e95c05c66a941d68ba465ba6714799c9fc8207aa6f884582f821bc1 -->
+<!-- FILE: frontend/src/locales/en/g4.js sha256=3565a35037ae3b889d1e9fc8af6a6fca528230a073eb1e1021d4be17f06d1606 -->
 ```javascript
 export default {
   // Recherche globale et TOTP
@@ -8386,6 +8401,7 @@ export default {
   "Historique d'annulation vidé": "Undo history cleared",
   "Mémoire critique : risque de plantage, allège le classeur": "Critical memory: crash risk, lighten the workbook",
   "Mémoire élevée : classeur volumineux": "High memory: large workbook",
+  "indisponible": "unavailable",
   "Tous les MCP accessibles (auto)": "All accessible MCPs (auto)",
   "MCP (auto)": "MCP (auto)",
   "Données lues ({n} lignes) : tableau et graphique": "Data read ({n} rows): table and chart",

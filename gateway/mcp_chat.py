@@ -212,7 +212,12 @@ MAX_IMAGES, MAX_IMAGE_CHARS = 4, 2_000_000
 
 
 async def _tools_of(session: ClientSession, mcp: str):
-    tools = [t for t in (await session.list_tools()).tools if mcp == ALL or t.name.startswith(mcp + "_")]
+    import mcp_catalog
+    bad = tuple(n + "_" for n in mcp_catalog.unavailable())  # MCP rouges (coffre verrouillé, programme absent) : jamais proposés au modèle
+    if mcp != ALL and mcp in mcp_catalog.unavailable():
+        raise SkillError(f"MCP indisponible : {mcp} ({mcp_catalog.unavailable()[mcp]})")
+    tools = [t for t in (await session.list_tools()).tools
+             if (mcp == ALL and not t.name.startswith(bad)) or (mcp != ALL and t.name.startswith(mcp + "_"))]
     if not tools:
         raise SkillError(f"MCP inactif ou inconnu : {mcp}")
     return tools

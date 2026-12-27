@@ -88,9 +88,19 @@ export default function Sidebar(p) {
     const loadSkills = () => getSkills().then(setSkills).catch(() => setSkills([]));
     loadSkills();
     window.addEventListener("skills-changed", loadSkills);
-    getMcps().then((all) => setStatus(Object.fromEntries(all.map((m) => [m.name, m.status === "up" ? "on" : "off"])))).catch(() => {});
+    loadStatus();
     return () => window.removeEventListener("skills-changed", loadSkills);
   }, [open]);
+
+  // État des MCP (vert/rouge) : lu dès le démarrage (la liste relance l'agrégateur, lent) et relu tant que la Gateway ne répond pas
+  const loadStatus = (refresh = false) => getMcps(refresh).then((all) => { setStatus(Object.fromEntries(all.map((m) => [m.name, m.status === "up" ? "on" : "off"]))); return true; }).catch(() => false);
+  useEffect(() => {
+    let stop = false, timer;
+    const go = async (n) => { if (stop) return; if (!(await loadStatus()) && n < 20) timer = setTimeout(() => go(n + 1), 5000); };
+    go(0);
+    window.addEventListener("vault-changed", () => loadStatus(true));
+    return () => { stop = true; clearTimeout(timer); };
+  }, []);
 
   const addUrl = (e) => {
     e.preventDefault();

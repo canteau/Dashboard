@@ -320,9 +320,9 @@ def _require_unlocked_mcp(name: str) -> None:
 
 
 _secure_route("/api/vault/status", ["GET"], _vault_status)
-_secure_route("/api/vault/setup", ["POST"], lambda r, b: vault.setup(b["password"]))
-_secure_route("/api/vault/unlock", ["POST"], lambda r, b: vault.unlock(b["password"]))
-_secure_route("/api/vault/lock", ["POST"], lambda r, b: vault.lock())
+_secure_route("/api/vault/setup", ["POST"], lambda r, b: (vault.setup(b["password"]), mcp_catalog.invalidate())[0])
+_secure_route("/api/vault/unlock", ["POST"], lambda r, b: (vault.unlock(b["password"]), mcp_catalog.invalidate())[0])
+_secure_route("/api/vault/lock", ["POST"], lambda r, b: (vault.lock(), mcp_catalog.invalidate())[0])
 _secure_route("/api/vault/entries", ["GET"], lambda r, b: vault.list())
 _secure_route("/api/vault/entries/add", ["POST"], lambda r, b: vault.add(b))
 _secure_route("/api/vault/entry", ["GET"], lambda r, b: vault.get(r.query_params.get("id", "")))

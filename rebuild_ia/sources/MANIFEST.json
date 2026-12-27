@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 6,
-  "sha256": "d5d1d767be9218f02ebda081a83a2b2fede85055e910e5a94a09329966486fcc"
+  "sha256": "6d7ff4be0be7debf12dc50067f10057f5d85815ef89e542bc291bc2c893cbbbb"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -206,13 +206,13 @@
  },
  "gateway/mcp_catalog.py": {
   "zone": "02-gateway",
-  "bytes": 2146,
-  "sha256": "837690702c214abd9a0958dc308ca20b82b9515ca5659a1fb787380c4a6c84f9"
+  "bytes": 3128,
+  "sha256": "7cd939d46d567aa13940800e3fadbcc234e54e30130e5747ff20f55c5184fe86"
  },
  "gateway/mcp_chat.py": {
   "zone": "02-gateway",
-  "bytes": 17986,
-  "sha256": "72a826a80939c3f18281d19b745249ac2ee10f1713e1249741fec5209bddd8e5"
+  "bytes": 18360,
+  "sha256": "dbc647bf71f5d22696cd1f2c03def2ac4b03a5b62b58f5f452877372022486f3"
  },
  "gateway/mcp_credentials.py": {
   "zone": "02-gateway",
@@ -271,8 +271,8 @@
  },
  "gateway/server.py": {
   "zone": "02-gateway",
-  "bytes": 27770,
-  "sha256": "e723f506929f25096a7fec362e820205145b7fd5034de9593dad1cc9cdb97eb7"
+  "bytes": 27863,
+  "sha256": "32ea7be60e147d6353c4309c2681817343223b4007d54004b3d49350ca8688f6"
  },
  "gateway/skill_generator.py": {
   "zone": "02-gateway",
@@ -446,8 +446,8 @@
  },
  "frontend/src/ChatTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 4746,
-  "sha256": "e0b6841c4091e58493db99664f593a144d038d2601573f980a617b823fd22dc0"
+  "bytes": 5071,
+  "sha256": "a054cb82a576fd4a265c7d5abc1bc8cc0e7b27bdf1aee527724937e5107fa3a3"
  },
  "frontend/src/ClockTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -556,8 +556,8 @@
  },
  "frontend/src/Sidebar.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 32109,
-  "sha256": "ab46d9b7308c3098a8f7f6ffb72153b4d1f3e6b41d8bfabc79e5265dcdf4f467"
+  "bytes": 32659,
+  "sha256": "16f54e53639bec7b3d1e9f0fe1fd6d572dae069b665e7c645d1a44992691b6b8"
  },
  "frontend/src/SkillGenTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -696,8 +696,8 @@
  },
  "frontend/src/locales/en/g4.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 43648,
-  "sha256": "05b2761d0e95c05c66a941d68ba465ba6714799c9fc8207aa6f884582f821bc1"
+  "bytes": 43681,
+  "sha256": "3565a35037ae3b889d1e9fc8af6a6fca528230a073eb1e1021d4be17f06d1606"
  },
  "frontend/src/locales/en/index.js": {
   "zone": "04-frontend-src-code",

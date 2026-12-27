@@ -465,6 +465,7 @@ export default {
   "Historique d'annulation vidé": "Undo history cleared",
   "Mémoire critique : risque de plantage, allège le classeur": "Critical memory: crash risk, lighten the workbook",
   "Mémoire élevée : classeur volumineux": "High memory: large workbook",
+  "indisponible": "unavailable",
   "Tous les MCP accessibles (auto)": "All accessible MCPs (auto)",
   "MCP (auto)": "MCP (auto)",
   "Données lues ({n} lignes) : tableau et graphique": "Data read ({n} rows): table and chart",
