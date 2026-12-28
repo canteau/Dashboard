@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 7,
-  "sha256": "a60a8c791b9362219fcdc36c9ab4d8a1a09226397978f053a91c3db817d9ad5c"
+  "sha256": "4a4d96cd7b7e3beb5389359d789b089841ffe8086b1a91b2d4a52a816ace9c4a"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -106,8 +106,8 @@
  },
  "packaging/windows/README.md": {
   "zone": "01-racine-et-packaging",
-  "bytes": 4578,
-  "sha256": "bb24007bb9e10ce54f24734d4bce36cfe75d018a00845e9ddb519cd5e9d9eb48"
+  "bytes": 4589,
+  "sha256": "cc0bcc7e1d0cc675567566fd7a8615f002a441a40b26fa40b11360fc04da3395"
  },
  "packaging/windows/build-msi.ps1": {
   "zone": "01-racine-et-packaging",
@@ -131,8 +131,8 @@
  },
  "packaging/windows/dashboard.wxs": {
   "zone": "01-racine-et-packaging",
-  "bytes": 9865,
-  "sha256": "0f4ff843dbb2d5cf778a009f5c1691ede1ed8a950113abc4e01d4aa3707c533d"
+  "bytes": 9957,
+  "sha256": "4a53c3e292ddb5cfdc7d1953a0c75202444ef30a7d5d5c94d3b4f41ecd2a9ae3"
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",

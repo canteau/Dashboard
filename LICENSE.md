@@ -1,7 +1,6 @@
 # Licence Dashboard / Dashboard License
 
-Version 1.0 — à faire relire par un juriste avant toute diffusion commerciale.
-*Draft 1.0 — to be reviewed by legal counsel before any commercial distribution.*
+Version 1.0
 
 Titulaire des droits / Licensor : **Canteau Cyril** — Contact : **canteau.cyril@free.fr**
 

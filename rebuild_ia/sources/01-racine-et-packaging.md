@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=a60a8c791b9362219fcdc36c9ab4d8a1a09226397978f053a91c3db817d9ad5c -->
+<!-- FILE: VERSION sha256=4a4d96cd7b7e3beb5389359d789b089841ffe8086b1a91b2d4a52a816ace9c4a -->
 ```
-0.4.12
+0.4.13
 
 ```
 
@@ -1159,7 +1159,7 @@ esac
 
 ```
 
-<!-- FILE: packaging/windows/README.md sha256=bb24007bb9e10ce54f24734d4bce36cfe75d018a00845e9ddb519cd5e9d9eb48 -->
+<!-- FILE: packaging/windows/README.md sha256=cc0bcc7e1d0cc675567566fd7a8615f002a441a40b26fa40b11360fc04da3395 -->
 ````markdown
 # MSI Windows du Dashboard
 
@@ -1172,7 +1172,7 @@ Construit par la CI GitHub (WiX) et **testé sous Windows 11 x64** (installation
 | Système | Windows 11 Professionnel, version **26H2**, build **26300.10251**, français (fr-FR), x64 |
 | Image d'origine | `Win11_26H2_Pro_fr-fr_x64.iso` |
 | Machine | machine virtuelle (UEFI Secure Boot, TPM 2.0 émulé), 6 vCPU, 8 Go de RAM, disque NVMe virtuel, réseau en mode utilisateur (NAT), carte graphique VGA émulée (pas de GPU : le LLM local tourne sur le processeur) |
-| Compte | utilisateur standard (installation par utilisateur, sans droits d'administrateur) |
+| Compte | compte administrateur (ou mot de passe admin : invite UAC, installation par machine) |
 | MSI essayés | de 0.2.7 à 0.3.9 (installation, premier lancement, mise à jour, pastilles des MCP, coffre) ; le 0.4.0 (réglage Réseau) est monté pour validation |
 | Non couvert | Windows 10, autres versions de Windows 11, accélération Vulkan sous Windows, proxy d'entreprise réel |
 
@@ -1206,7 +1206,7 @@ Options : `-Version X.Y.Z`, `-NoBuild` (réutilise `frontend\dist`). Avant : `cd
 
 ## Ce que fait l'installation
 
-- **Par utilisateur**, sans droits administrateur : `%LOCALAPPDATA%\Programs\Dashboard` (l'application y écrit ses données).
+- **Par machine** (UAC) : `C:\Dashboard` par défaut, dossier au choix (autre lecteur possible) ; l'application y écrit ses données.
 - Raccourcis **Menu Démarrer** et **Bureau** (icône `dashboard.ico`) → `dashboard.cmd`.
 - **Python embarqué** : le MSI livre Python 3.12.8 (embeddable python.org, SHA-256 vérifié, `python312._pth` retiré) + pip dans
   `python\` ; les venv (`gateway\.venv`, `mcp-one4all\Add-on-Mcp-Rag\.venv`) sont fabriqués APRÈS l'installation par `first-run.ps1` (copie du runtime dans `.venv\Scripts`, marqueur `.embedded`).
@@ -1559,19 +1559,19 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=0f4ff843dbb2d5cf778a009f5c1691ede1ed8a950113abc4e01d4aa3707c533d -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=4a53c3e292ddb5cfdc7d1953a0c75202444ef30a7d5d5c94d3b4f41ecd2a9ae3 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   MSI du Dashboard (WiX Toolset v4+). Construit par packaging/windows/build-msi.ps1, qui fournit :
     -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>   -d LicenseRtf=<licence.rtf>
-  Installation PAR UTILISATEUR dans %LOCALAPPDATA%\Programs\Dashboard : l'application ecrit ses donnees (tuiles, coffre,
+  Installation PAR MACHINE (invite UAC) dans un dossier modifiable par les utilisateurs (C:\Dashboard par defaut, hors Program Files) : l'application ecrit ses donnees (tuiles, coffre,
   reglages, modeles) dans son propre dossier, il doit donc etre modifiable sans droits administrateur.
   Les environnements Python et le modele LLM sont crees au premier lancement par first-run.ps1 (voir dashboard.cmd).
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="Dashboard" Manufacturer="Canteau Cyril" Version="$(Version)" UpgradeCode="aa11bc25-97c7-4883-9670-7b30bfb760a4"
-           Scope="perUser" Language="1036" Codepage="1252" InstallerVersion="500">
+           Scope="perMachine" Language="1036" Codepage="1252" InstallerVersion="500">
     <SummaryInformation Description="Dashboard - tableau de bord modulaire (skills, MCP, LLM local)" />
     <MajorUpgrade DowngradeErrorMessage="Une version plus recente du Dashboard est deja installee." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
@@ -1579,15 +1579,13 @@ exit 0
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
 
     <!-- Dossier d'installation CHOISI par l'utilisateur (assistant WixUI_InstallDir, ex. D:\Dashboard) ; en silencieux : msiexec /i ... INSTALLFOLDER=D:\Dashboard.
-         Par defaut %LOCALAPPDATA%\Programs\Dashboard. Tout (donnees, venv, modeles, caches pip/temp) vit dans ce dossier : rien d'autre dans le profil que les raccourcis et 3 cles HKCU. -->
-    <StandardDirectory Id="LocalAppDataFolder">
-      <Directory Id="ProgramsFolder" Name="Programs">
-        <Directory Id="INSTALLFOLDER" Name="Dashboard" />
-      </Directory>
+         Par defaut C:\Dashboard (PAR MACHINE : un MSI par utilisateur ne peut pas creer le dossier Config.Msi a la racine d'un autre lecteur, erreur 5). Tout (donnees, venv, modeles, caches pip/temp) vit dans ce dossier : rien d'autre dans le profil que les raccourcis et 3 cles HKLM. -->
+    <StandardDirectory Id="WindowsVolumeFolder">
+      <Directory Id="INSTALLFOLDER" Name="Dashboard" />
     </StandardDirectory>
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <!-- Mise a jour (dossier deja memorise) : l'ecran « Dossier de destination » est saute (licence -> pret a installer) ; premiere installation : il est propose -->
-    <Property Id="INSTALLDIRSAVED"><RegistrySearch Id="RsInstallDirSaved" Root="HKCU" Key="Software\Dashboard" Name="InstallDir" Type="raw" /></Property>
+    <Property Id="INSTALLDIRSAVED"><RegistrySearch Id="RsInstallDirSaved" Root="HKLM" Key="Software\Dashboard" Name="InstallDir" Type="raw" /></Property>
     <UI>
       <Publish Dialog="LicenseAgreementDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="5" Condition="LicenseAccepted = &quot;1&quot; AND INSTALLDIRSAVED" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg" Order="5" Condition="NOT Installed AND INSTALLDIRSAVED" />
@@ -1599,9 +1597,9 @@ exit 0
 
     <!-- Chemins des environnements Python, relus a la desinstallation pour les supprimer (le reste du dossier est efface par uninstall-clean.cmd) -->
     <!-- Dossier choisi a l'installation precedente : relu ici, donc une mise a jour reste sur le meme lecteur (sans cela elle reviendrait au dossier par defaut) -->
-    <Property Id="INSTALLFOLDER"><RegistrySearch Id="RsInstallDir" Root="HKCU" Key="Software\Dashboard" Name="InstallDir" Type="directory" /></Property>
-    <Property Id="GWVENV"><RegistrySearch Id="RsGwVenv" Root="HKCU" Key="Software\Dashboard" Name="GatewayVenv" Type="raw" /></Property>
-    <Property Id="MCPVENV"><RegistrySearch Id="RsMcpVenv" Root="HKCU" Key="Software\Dashboard" Name="McpVenv" Type="raw" /></Property>
+    <Property Id="INSTALLFOLDER"><RegistrySearch Id="RsInstallDir" Root="HKLM" Key="Software\Dashboard" Name="InstallDir" Type="directory" /></Property>
+    <Property Id="GWVENV"><RegistrySearch Id="RsGwVenv" Root="HKLM" Key="Software\Dashboard" Name="GatewayVenv" Type="raw" /></Property>
+    <Property Id="MCPVENV"><RegistrySearch Id="RsMcpVenv" Root="HKLM" Key="Software\Dashboard" Name="McpVenv" Type="raw" /></Property>
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
       <Files Include="$(StageDir)\**" />
@@ -1616,12 +1614,12 @@ exit 0
         <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Dashboard" Description="Tableau de bord modulaire (skills, MCP, LLM local)"
                   Target="[INSTALLFOLDER]frontend\node_modules\electron\dist\electron.exe" Arguments="&quot;[INSTALLFOLDER]frontend&quot;" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
         <RemoveFolder Id="RmAppMenu" Directory="AppMenuFolder" On="uninstall" />
-        <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\Dashboard" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
       </Component>
       <Component Id="Cleanup" Directory="INSTALLFOLDER" Guid="*">
-        <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="GatewayVenv" Type="string" Value="[INSTALLFOLDER]gateway\.venv" KeyPath="yes" />
-        <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" />
-        <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="McpVenv" Type="string" Value="[INSTALLFOLDER]mcp-one4all\Add-on-Mcp-Rag\.venv" />
+        <RegistryValue Root="HKLM" Key="Software\Dashboard" Name="GatewayVenv" Type="string" Value="[INSTALLFOLDER]gateway\.venv" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\Dashboard" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" />
+        <RegistryValue Root="HKLM" Key="Software\Dashboard" Name="McpVenv" Type="string" Value="[INSTALLFOLDER]mcp-one4all\Add-on-Mcp-Rag\.venv" />
       </Component>
     </ComponentGroup>
 
