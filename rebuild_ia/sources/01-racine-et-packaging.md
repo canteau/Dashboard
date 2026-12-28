@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=af4c36d9a91d5ba8a48924341b144f7b26517678c00c9ed377d1a2493f46b04e -->
+<!-- FILE: VERSION sha256=529684c650a5335731228b9f9f7dc66438a6e00a1afef8d3e7086baee7698292 -->
 ```
-0.4.19
+0.4.20
 
 ```
 
@@ -1660,7 +1660,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/first-run.ps1 sha256=042acd569080bb39f13fbaf9476b14c2524b31516ca0983469c4247f67702608 -->
+<!-- FILE: packaging/windows/first-run.ps1 sha256=4a87abd5ea1dd0a95d91d91812b165e3216e7003f0b5eb23b04578531ef6e2c0 -->
 ```powershell
 # Premier lancement du Dashboard sous Windows (equivalent du postinst Linux) : dependances des 2 environnements Python
 # (interpreteur EMBARQUE par le MSI dans gateway\.venv et mcp-one4all\Add-on-Mcp-Rag\.venv), modele LLM local 1.5B. Rejouable : ne refait que ce qui manque ; refait les dependances si VERSION change.
@@ -1672,6 +1672,12 @@ param([Parameter(Mandatory = $true)][string]$Dir, [switch]$Silent)
 $ErrorActionPreference = "Stop"
 if ($Silent) { try { Start-Transcript -Path (Join-Path $Dir "first-run.log") -Force | Out-Null } catch { } }
 function Say($m) { Write-Host "[dashboard] $m" }
+# Etat lu par l'interface (page « Preparation en cours » d'Electron) : <dossier>\setup-status.json {state: running|done|error, step, total, label, pct, error}
+function Write-Status([string]$state, [string]$label = "", [int]$pct = 0, [string]$err = "", [int]$step = 0) {
+  try { (@{ state = $state; step = $step; total = 3; label = $label; pct = $pct; error = $err; ts = [int][double]::Parse((Get-Date -UFormat %s)) } | ConvertTo-Json -Compress) | Set-Content (Join-Path $Dir "setup-status.json") -Encoding ascii } catch { }
+}
+trap { Write-Status "error" "" 0 ("$($_.Exception.Message)" -replace '[\r\n]+', ' ') $script:StepNo; Write-Host "ERREUR : $($_.Exception.Message)" -ForegroundColor Red; try { Stop-Transcript | Out-Null } catch { }; exit 1 }
+Write-Status "running" "Demarrage" 0 "" 0
 # Les avertissements de pip/Python vont sur stderr : sous PowerShell 5.1 avec $ErrorActionPreference = "Stop" ils deviennent des erreurs rouges
 # (NativeCommandError) et interrompent l'installation. On les coupe a la source, puis chaque commande native passe par Invoke-Step.
 $env:PIP_DISABLE_PIP_VERSION_CHECK = "1"; $env:PIP_NO_WARN_SCRIPT_LOCATION = "1"; $env:PYTHONWARNINGS = "ignore"; $env:PYTHONUTF8 = "1"
@@ -1687,7 +1693,9 @@ if ($px) { $env:HTTP_PROXY = $px; $env:HTTPS_PROXY = $px; $env:NO_PROXY = "127.0
 $script:StepNo = 0; $script:StepMax = 3
 function Set-Step([int]$n, [string]$label, [int]$pct = 0) {
   $script:StepNo = $n
-  Write-Progress -Id 1 -Activity "Installation du Dashboard (premier lancement)" -Status "Etape $n/$($script:StepMax) : $label" -PercentComplete ([Math]::Min(100, [Math]::Max(0, [int](($n - 1) * 100 / $script:StepMax + $pct / $script:StepMax))))
+  $all = [Math]::Min(100, [Math]::Max(0, [int](($n - 1) * 100 / $script:StepMax + $pct / $script:StepMax)))
+  Write-Progress -Id 1 -Activity "Installation du Dashboard (premier lancement)" -Status "Etape $n/$($script:StepMax) : $label" -PercentComplete $all
+  Write-Status "running" $label $all "" $n
 }
 # Lance une commande native, affiche sa progression (paquets pip, pourcentage de telechargement) et renvoie son code de sortie.
 function Invoke-Step([string]$label, [string]$exe, [string[]]$arguments) {
@@ -1725,13 +1733,13 @@ $done = (Test-Path $marker) -and ((Get-Content $marker -ErrorAction SilentlyCont
 # Un .gguf tronque (telechargement coupe) est remis en .part : le telechargement le reprend au lieu de le croire present.
 if (Test-Path $gwPy) { Push-Location $gw; try { & $gwPy -c "import llm; llm.repair_partial()" 2>$null | Out-Null } catch {} finally { Pop-Location } }
 $haveModel = (Get-ChildItem $modelDir -Filter *.gguf -ErrorAction SilentlyContinue | Select-Object -First 1) -ne $null
-if ($done -and (Test-Path $gwPy) -and (Test-Path $mcpPy) -and ($haveModel -or $env:DASHBOARD_SKIP_MODEL -eq "1")) { exit 0 }
+if ($done -and (Test-Path $gwPy) -and (Test-Path $mcpPy) -and ($haveModel -or $env:DASHBOARD_SKIP_MODEL -eq "1")) { Write-Status "done" "" 100; exit 0 }
 
 # Python embarque : le MSI livre le runtime (python\, avec pip) ; les « venv » sont fabriques ICI, apres l'installation (copie du runtime + marqueur .embedded).
 $runtime = Join-Path $Dir "python"
 foreach ($v in @(@($gwPy, (Join-Path $gw ".venv")), @($mcpPy, (Join-Path $addon ".venv")))) {
   if (-not (Test-Path $v[0])) {
-    if (-not (Test-Path (Join-Path $runtime "python.exe"))) { Write-Host "Python embarque introuvable : $runtime (installation endommagee : reinstalle le MSI)" -ForegroundColor Red; exit 1 }
+    if (-not (Test-Path (Join-Path $runtime "python.exe"))) { Write-Host "Python embarque introuvable : $runtime (installation endommagee : reinstalle le MSI)" -ForegroundColor Red; Write-Status "error" "" 0 "Python embarque introuvable (reinstalle le MSI)"; exit 1 }
     Say "Creation de l'environnement Python : $($v[1])"
     New-Item -ItemType Directory -Force (Join-Path $v[1] "Scripts") | Out-Null
     Copy-Item (Join-Path $runtime "*") (Join-Path $v[1] "Scripts") -Recurse -Force
@@ -1844,6 +1852,7 @@ elseif (-not $haveModel) {
 
 Set-Content $marker $version -Encoding ascii
 Write-Progress -Id 1 -Activity "Installation du Dashboard" -Completed
+Write-Status "done" "" 100 "" 3
 Say "Installation terminee : tout est pret (environnements Python, MCP, modele LLM). Le Dashboard peut etre lance."
 if ($Silent) { Start-Sleep -Seconds 4 }
 if ($Silent) { try { Stop-Transcript | Out-Null } catch { } }

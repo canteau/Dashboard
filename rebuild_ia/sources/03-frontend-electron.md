@@ -2,7 +2,7 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
-<!-- FILE: frontend/electron/i18n-main.cjs sha256=da16ef739e3f55e15187f0d5b643eef3c0c33755f6f9902fece5653b9e8c14af -->
+<!-- FILE: frontend/electron/i18n-main.cjs sha256=01fed92f21e33c34b365f2d33a68dd22a2b0873ea0fd21b1341609643cb7069c -->
 ```javascript
 // i18n du processus principal (menus, boîtes de dialogue). Même principe que src/i18n.jsx : la CLÉ est le texte français.
 // Langue par défaut : celle du système (français si elle commence par « fr », sinon anglais) ; setLang() la change à chaud
@@ -87,6 +87,11 @@ const EN = {
   "Choisir l'application à lancer": "Choose the application to launch",
   "Erreur : {message}": "Error: {message}",
   "Gateway injoignable": "Gateway unreachable",
+  "Préparation du Dashboard en cours (première fois seulement)…": "Preparing the Dashboard (first time only)…",
+  "Réessayer": "Retry",
+  "Échec de la préparation": "Setup failed",
+  "Étape {n}/{total} : {label} ({pct} %)": "Step {n}/{total}: {label} ({pct} %)",
+  "Démarrage…": "Starting…",
 };
 
 let lang = String(app.getLocale() || "fr").toLowerCase().startsWith("fr") ? "fr" : "en";
@@ -101,12 +106,13 @@ module.exports = { t, setLang, getLang };
 
 ```
 
-<!-- FILE: frontend/electron/main.cjs sha256=ebadc5468cef4be4f775e0198fdebf68f81c84940c9e130697cb5adfd877bb16 -->
+<!-- FILE: frontend/electron/main.cjs sha256=dd7fcdb40394f60f83a93e0b4525ab5652878fc96a7e78d9613ab12bdb6e3e3f -->
 ```javascript
 // Processus principal : démarre la Gateway Python, attend qu'elle réponde, ouvre la fenêtre.
 const { app, BrowserWindow, Menu, screen, session, ipcMain, shell, dialog, Notification } = require("electron");
 const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
+const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const { t, setLang, getLang } = require("./i18n-main.cjs");
@@ -237,6 +243,45 @@ ipcMain.on("notify", (_e, title, body) => {
   n.on("click", () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
   n.show();
 });
+
+// Windows : préparation du premier lancement (environnements Python, modèle LLM) faite par first-run.ps1, qui écrit setup-status.json.
+// Tant qu'elle n'est pas terminée, la fenêtre affiche une page de progression (étape, %, erreur + « Réessayer ») au lieu d'un écran blanc.
+const APP_ROOT = path.join(GATEWAY_DIR, "..");
+const SETUP_STATUS = path.join(APP_ROOT, "setup-status.json");
+const readSetup = () => { try { return JSON.parse(fs.readFileSync(SETUP_STATUS, "utf8").replace(/^\uFEFF/, "")); } catch { return null; } };
+const setupDone = () => {
+  const py = path.join(GATEWAY_DIR, ".venv", "Scripts", "python.exe");
+  try {
+    const ver = fs.readFileSync(path.join(APP_ROOT, "VERSION"), "utf8").trim();
+    return fs.existsSync(py) && fs.readFileSync(path.join(APP_ROOT, ".setup-done"), "utf8").trim() === ver;
+  } catch { return false; }
+};
+let setupProc = null;
+function runSetup() {
+  if (setupProc) return;
+  try { fs.writeFileSync(SETUP_STATUS, JSON.stringify({ state: "running", step: 0, total: 3, label: "", pct: 0, error: "" })); } catch { /* lecture seule */ }
+  setupProc = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(APP_ROOT, "first-run.ps1"), "-Dir", APP_ROOT, "-Silent"], { windowsHide: true, stdio: "ignore" });
+  const end = () => { setupProc = null; };
+  setupProc.on("exit", end); setupProc.on("error", (e) => { end(); try { fs.writeFileSync(SETUP_STATUS, JSON.stringify({ state: "error", error: String(e.message) })); } catch { /* ignore */ } });
+}
+const SETUP_PAGE = (title, retry) => "data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#16181d;color:#e8e6e3;font:15px Segoe UI,sans-serif"><div style="width:min(560px,86vw)"><h2 style="margin:0 0 6px;color:#f5b400">Dashboard</h2><div id="t" style="margin-bottom:18px">${title}</div><div style="height:10px;background:#2a2d35;border-radius:6px;overflow:hidden"><div id="b" style="height:100%;width:0;background:#f5b400;transition:width .5s"></div></div><div id="s" style="margin-top:12px;opacity:.8"></div><pre id="e" style="color:#ff8a80;white-space:pre-wrap"></pre><button id="r" style="display:none;margin-top:10px;padding:8px 18px;border:0;border-radius:6px;background:#f5b400;cursor:pointer" onclick="window.dashboard.setupRetry()">${retry}</button></div><script>window.__setup=(o)=>{document.getElementById("b").style.width=o.pct+"%";document.getElementById("s").textContent=o.text;document.getElementById("e").textContent=o.error||"";document.getElementById("r").style.display=o.error?"inline-block":"none"}</script>`);
+async function ensureSetup(win) {
+  if (process.platform !== "win32" || process.env.VITE_DEV_URL || !fs.existsSync(path.join(APP_ROOT, "first-run.ps1"))) return;
+  if (setupDone()) return;
+  const st = readSetup();
+  const fresh = st && st.state === "running" && Date.now() - fs.statSync(SETUP_STATUS).mtimeMs < 5 * 60 * 1000;
+  if (!fresh) runSetup();  // aucun traitement en cours (ex. l'installation MSI) : on le lance nous-mêmes
+  win.loadURL(SETUP_PAGE(t("Préparation du Dashboard en cours (première fois seulement)…"), t("Réessayer")));
+  ipcMain.on("setup-retry", () => runSetup());
+  while (!setupDone()) {
+    const s = readSetup() || {};
+    const err = s.state === "error" && !setupProc ? (s.error || t("Échec de la préparation")) : "";
+    const text = err ? "" : s.label ? t("Étape {n}/{total} : {label} ({pct} %)", { n: s.step || 1, total: s.total || 3, label: s.label, pct: s.pct || 0 }) : t("Démarrage…");
+    if (!win.isDestroyed()) win.webContents.executeJavaScript(`window.__setup&&window.__setup(${JSON.stringify({ pct: s.pct || 0, text, error: err })})`).catch(() => {});
+    else return;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
 
 function waitForGateway(retries = 60) {
   return new Promise((resolve, reject) => {
@@ -719,10 +764,12 @@ app.on("second-instance", () => {
 app.whenReady().then(async () => {
   if (!SINGLE) return;
   persistWebSession();
-  startGateway();
   const win = new BrowserWindow({ width: 1200, height: 800, webPreferences: { preload: path.join(__dirname, "preload.cjs"), additionalArguments: [`--dashboard-token=${TOKEN}`], contextIsolation: true, nodeIntegration: false, webviewTag: true } });
   buildMenu(win);
   setupFullscreen(win);
+  await ensureSetup(win);
+  if (win.isDestroyed()) return;
+  startGateway();
   try {
     await waitForGateway();
   } catch (e) {
@@ -762,12 +809,13 @@ process.on("unhandledRejection", (e) => console.error("[electron] promesse rejet
 
 ```
 
-<!-- FILE: frontend/electron/preload.cjs sha256=ac96c1abd39869b9e37427bc670be97ea95dd94faba0d36e01f0ec32c9856ee2 -->
+<!-- FILE: frontend/electron/preload.cjs sha256=5a125c23d2b9848f27360e32d55f8f73b6ec65b8dc9a8dcb900995f27cd3881c -->
 ```javascript
 // Expose à la page principale : le jeton du coffre et les commandes du menu (pas aux <webview>, sans ce preload).
 const { contextBridge, ipcRenderer } = require("electron");
 const arg = process.argv.find((a) => a.startsWith("--dashboard-token="));
 contextBridge.exposeInMainWorld("dashboard", {
+  setupRetry: () => ipcRenderer.send("setup-retry"), // page « Préparation en cours » (Windows)
   token: arg ? arg.split("=")[1] : "",
   setTheme: (name) => ipcRenderer.send("theme-changed", name), // pour cocher le thème actif dans le menu
   setTransp: (on, level) => ipcRenderer.send("transp-changed", !!on, level),

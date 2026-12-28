@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 7,
-  "sha256": "af4c36d9a91d5ba8a48924341b144f7b26517678c00c9ed377d1a2493f46b04e"
+  "sha256": "529684c650a5335731228b9f9f7dc66438a6e00a1afef8d3e7086baee7698292"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -136,8 +136,8 @@
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
-  "bytes": 15977,
-  "sha256": "042acd569080bb39f13fbaf9476b14c2524b31516ca0983469c4247f67702608"
+  "bytes": 16963,
+  "sha256": "4a87abd5ea1dd0a95d91d91812b165e3216e7003f0b5eb23b04578531ef6e2c0"
  },
  "packaging/windows/uninstall-clean.cmd": {
   "zone": "01-racine-et-packaging",
@@ -366,18 +366,18 @@
  },
  "frontend/electron/i18n-main.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 5658,
-  "sha256": "da16ef739e3f55e15187f0d5b643eef3c0c33755f6f9902fece5653b9e8c14af"
+  "bytes": 5965,
+  "sha256": "01fed92f21e33c34b365f2d33a68dd22a2b0873ea0fd21b1341609643cb7069c"
  },
  "frontend/electron/main.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 41507,
-  "sha256": "ebadc5468cef4be4f775e0198fdebf68f81c84940c9e130697cb5adfd877bb16"
+  "bytes": 45477,
+  "sha256": "dd7fcdb40394f60f83a93e0b4525ab5652878fc96a7e78d9613ab12bdb6e3e3f"
  },
  "frontend/electron/preload.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 3301,
-  "sha256": "ac96c1abd39869b9e37427bc670be97ea95dd94faba0d36e01f0ec32c9856ee2"
+  "bytes": 3400,
+  "sha256": "5a125c23d2b9848f27360e32d55f8f73b6ec65b8dc9a8dcb900995f27cd3881c"
  },
  "frontend/index.html": {
   "zone": "03-frontend-electron",

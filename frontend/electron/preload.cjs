@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const arg = process.argv.find((a) => a.startsWith("--dashboard-token="));
 contextBridge.exposeInMainWorld("dashboard", {
+  setupRetry: () => ipcRenderer.send("setup-retry"), // page « Préparation en cours » (Windows)
   token: arg ? arg.split("=")[1] : "",
   setTheme: (name) => ipcRenderer.send("theme-changed", name), // pour cocher le thème actif dans le menu
   setTransp: (on, level) => ipcRenderer.send("transp-changed", !!on, level),

@@ -81,6 +81,11 @@ const EN = {
   "Choisir l'application à lancer": "Choose the application to launch",
   "Erreur : {message}": "Error: {message}",
   "Gateway injoignable": "Gateway unreachable",
+  "Préparation du Dashboard en cours (première fois seulement)…": "Preparing the Dashboard (first time only)…",
+  "Réessayer": "Retry",
+  "Échec de la préparation": "Setup failed",
+  "Étape {n}/{total} : {label} ({pct} %)": "Step {n}/{total}: {label} ({pct} %)",
+  "Démarrage…": "Starting…",
 };
 
 let lang = String(app.getLocale() || "fr").toLowerCase().startsWith("fr") ? "fr" : "en";
