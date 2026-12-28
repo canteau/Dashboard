@@ -206,7 +206,7 @@ export default function Sidebar(p) {
           {row("th-sleep", "palette", t("Mode sommeil des autres écrans"), () => { const v = !sleepOn; setSleepEnabled(v); setSleepOn(v); }, sleepOn, { toggle: true, sw: true, title: t("ON : quand la fenêtre est masquée (réduite, autre écran ou bureau), les tuiles suspendent leurs actualisations et les animations. OFF : comportement d'avant.") })}
           {row("th-transp", "palette", t("Transparence des tuiles"), () => dsp.setTransp({ ...dsp.transp, on: !dsp.transp.on }), dsp.transp.on, { toggle: true, sw: true })}
           {dsp.transp.on && <label className="sb-range"><span>{t("Seuil de transparence")} : {dsp.transp.level} %</span>
-            <input type="range" min="5" max="90" step="5" value={dsp.transp.level} onChange={(e) => dsp.setTransp({ on: true, level: +e.target.value })} /></label>}
+            <input type="range" min="5" max="15" step="5" value={dsp.transp.level} onChange={(e) => dsp.setTransp({ on: true, level: +e.target.value })} /></label>}
           {row("bgpanel", "palette", t("Fond : nuancier et angle…"), () => { window.dispatchEvent(new Event("open-bg-panel")); close(); }, false, { title: t("Couleurs et sens du dégradé du fond") })}
         </>}
         {window.dashboard?.backup && <>

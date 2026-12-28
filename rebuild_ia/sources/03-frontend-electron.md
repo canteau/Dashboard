@@ -106,7 +106,7 @@ module.exports = { t, setLang, getLang };
 
 ```
 
-<!-- FILE: frontend/electron/main.cjs sha256=8093f4fdc760ba913006d1fd4f545ad276f17cdd38676d7aa9fa46e0f2c7002a -->
+<!-- FILE: frontend/electron/main.cjs sha256=a24f0e48daf5ac97dfde0576c336043f1340d40d60b2db0adc3bb3f83516294e -->
 ```javascript
 // Processus principal : démarre la Gateway Python, attend qu'elle réponde, ouvre la fenêtre.
 const { app, BrowserWindow, Menu, screen, session, ipcMain, shell, dialog, Notification } = require("electron");
@@ -605,7 +605,7 @@ let fusionOn = false; // menu « + » fusionné (icônes de sections + fenêtre 
 let llmLocal = { model: "3b", gpu: false }; // réglage du LLM embarqué (miroir de la Gateway, pour cocher le menu)
 let ecoOn = false; // mode économique
 let uiLang = getLang(), langPref = "auto"; // langue effective du menu + préférence (auto | fr | en) annoncées par la page
-let transpOn = true, transpLevel = 25; // transparence des tuiles : active ? + niveau (% de transparence)
+let transpOn = false, transpLevel = 25; // transparence des tuiles : active ? + niveau (% de transparence)
 const TRANSP_LEVELS = [10, 25, 40, 55, 70, 85];
 const THEMES = [["glass", "Liquid Glass (clair, verre dépoli)"], ["zenith", "Zenith (sombre, cartes plates)"], ["lightning", "Lightning (fond vert-bleu, gros panneaux arrondis, menus bleu nuit)"], ["mint", "Menthe (clair, panneaux plats, teal/indigo)"], ["ember", "Braise (charbon, ambre/orange)"]];
 
@@ -706,7 +706,7 @@ function writeWindowPrefs(p) {
   try { fs.mkdirSync(path.dirname(WINDOW_FILE), { recursive: true }); fs.writeFileSync(WINDOW_FILE, JSON.stringify({ ...readWindowPrefs(), ...p }), { mode: 0o600 }); } catch {}
 }
 function setupFullscreen(win) {
-  let timer = null, lastTop = 0, closing = false, reveal = readWindowPrefs().menubar !== false; // reveal = menu du haut réaffiché quand la souris touche le haut (sinon jamais affiché en plein écran)
+  let timer = null, lastTop = 0, closing = false, reveal = readWindowPrefs().menubar === true; // reveal = menu du haut réaffiché quand la souris touche le haut (sinon jamais affiché en plein écran)
   win.on("close", () => { closing = true; }); // la fermeture quitte parfois le plein écran : ne pas effacer le choix
   const tick = () => {
     if (win.isDestroyed() || !reveal) return;
@@ -728,7 +728,7 @@ function setupFullscreen(win) {
   ipcMain.handle("menubar-set", (_e, on) => { reveal = !!on; writeWindowPrefs({ menubar: reveal }); if (win.isFullScreen() && !reveal) win.setMenuBarVisibility(false); return reveal; });
   ipcMain.handle("fullscreen-get", () => win.isFullScreen());
   ipcMain.handle("fullscreen-set", (_e, on) => { win.setFullScreen(!!on); return !!on; });
-  if (readWindowPrefs().fullscreen) win.setFullScreen(true);
+  if (readWindowPrefs().fullscreen !== false) win.setFullScreen(true); // 1er lancement : plein écran sans menu
 }
 
 ipcMain.on("app-quit", () => app.quit());

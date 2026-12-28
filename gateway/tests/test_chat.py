@@ -22,6 +22,12 @@ class ChatTests(unittest.TestCase):
         self.assertTrue(all(m["role"] == "user" and len(m["content"]) == chat.MAX_CHARS for m in out))
         self.assertEqual(chat.clean_history("n'importe quoi"), [])
 
+    def test_politesses_sans_outil(self):
+        for q in ("tu fonctionnes", "Tu fonctionnes ?", "ça marche ?", "bonjour", "merci"):
+            self.assertTrue(chat.is_smalltalk(q), q)
+        for q in ("liste mes conteneurs docker", "tu fonctionnes avec jira ?", "mes mails non lus"):
+            self.assertFalse(chat.is_smalltalk(q), q)
+
     def test_question_obligatoire(self):
         for msgs in (None, [], [{"role": "assistant", "content": "a"}]):
             with self.assertRaises(SkillError):

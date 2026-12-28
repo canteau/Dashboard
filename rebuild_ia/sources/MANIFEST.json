@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 7,
-  "sha256": "1ece31542d46b34b96534cab74913ae6cb027827955a0b3b9f4b9ed54f274710"
+  "sha256": "98194de76f0122504651a397c0d6bab4870adda3e16505848aec71bbc011b3e7"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -146,8 +146,8 @@
  },
  "gateway/chat.py": {
   "zone": "02-gateway",
-  "bytes": 2610,
-  "sha256": "68448f0cc8c5e210133349669038051cae740bda12639783b3b93933e8301214"
+  "bytes": 3219,
+  "sha256": "6443d12c94477b2077fdd7912d5d0c582f83486f30e6d242a36a112ae2b43954"
  },
  "gateway/download_model.py": {
   "zone": "02-gateway",
@@ -371,8 +371,8 @@
  },
  "frontend/electron/main.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 45775,
-  "sha256": "8093f4fdc760ba913006d1fd4f545ad276f17cdd38676d7aa9fa46e0f2c7002a"
+  "bytes": 45827,
+  "sha256": "a24f0e48daf5ac97dfde0576c336043f1340d40d60b2db0adc3bb3f83516294e"
  },
  "frontend/electron/preload.cjs": {
   "zone": "03-frontend-electron",
@@ -421,8 +421,8 @@
  },
  "frontend/src/App.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 32301,
-  "sha256": "b4988aa64074d6b17e32e190b98189970c5b9d42928bb9ddecd9eea06b2a3431"
+  "bytes": 32322,
+  "sha256": "5cbacc60a315b544d798491ddcc7d09b4c6d239472cc40257a94e09cb9e5b3a0"
  },
  "frontend/src/BackgroundPanel.jsx": {
   "zone": "04-frontend-src-code",
@@ -567,7 +567,7 @@
  "frontend/src/Sidebar.jsx": {
   "zone": "04-frontend-src-code",
   "bytes": 32914,
-  "sha256": "f5074e60ec0e09cd5569777fd745def71f173e6a2a3e278715fb969b6e3400ed"
+  "sha256": "9d50ac1845653e3c25387f317a37ae0b4a869842ef7922cb022d6b102e3d6240"
  },
  "frontend/src/SkillGenTile.jsx": {
   "zone": "04-frontend-src-code",

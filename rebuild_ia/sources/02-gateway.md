@@ -2,7 +2,7 @@
 
 Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer à l'identique au chemin indiqué (relatif à la racine du projet).
 
-<!-- FILE: gateway/chat.py sha256=68448f0cc8c5e210133349669038051cae740bda12639783b3b93933e8301214 -->
+<!-- FILE: gateway/chat.py sha256=6443d12c94477b2077fdd7912d5d0c582f83486f30e6d242a36a112ae2b43954 -->
 ```python
 """Tuile Chat : conversation avec le LLM actif (local embarqué ou API), éventuellement appuyée sur un MCP en LECTURE SEULE.
 
@@ -11,6 +11,7 @@ Généré par `build_sources_bundle.py`. Chaque bloc = un fichier, à recréer �
   `injection_guard.sanitize`, réponse rejetée si le modèle n'a rien lu) ; l'historique récent est joint comme contexte.
 """
 import asyncio
+import re
 
 import injection_guard
 import llm_activity
@@ -22,6 +23,16 @@ MAX_ROWS = 50           # lignes de données conservées sous une réponse
 MAX_CHARS = 6000        # taille maximale d'un message conservé
 SYSTEM = ("Tu es l'assistant du Dashboard. Réponds en français (ou dans la langue de l'utilisateur), "
           "de façon concise et exacte ; si tu ne sais pas, dis-le sans inventer.")
+
+# Politesses et vérifications de fonctionnement : inutile (et trompeur) de lancer un outil pour y répondre.
+SMALLTALK = re.compile(
+    r"^\W*(bonjour|salut|coucou|hello|hi|merci(?: beaucoup)?|ok|test|ça va|ca va|"
+    r"tu (?:fonctionnes?|marches?|es là|es la|m'entends|me reçois|me recois)|est-ce que (?:ça|ca) (?:marche|fonctionne)|"
+    r"(?:ça|ca) (?:marche|fonctionne)(?: bien)?|are you (?:there|working)|can you hear me)\W*$", re.I)
+
+
+def is_smalltalk(text: str) -> bool:
+    return len(text) <= 40 and bool(SMALLTALK.match(text.strip()))
 
 
 def clean_history(raw) -> list[dict]:
@@ -37,7 +48,7 @@ async def reply(messages, mcp: str | None = None) -> dict:
     history = clean_history(messages)
     if not history or history[-1]["role"] != "user":
         raise SkillError("aucune question à traiter")
-    if mcp:
+    if mcp and not is_smalltalk(history[-1]["content"]):
         context = "\n".join(f"{'Utilisateur' if m['role'] == 'user' else 'Assistant'} : {m['content'][:600]}" for m in history[:-1][-4:])
         request = (f"Conversation précédente (contexte) :\n{context}\n\n" if context else "") + "Question : " + history[-1]["content"]
         res = await mcp_chat.run(mcp, request, allow_write=False, limit=10)

@@ -50,7 +50,7 @@ export default function App() {
   const [registry, setRegistry] = useState(null); // { mcps: [noms], urls: [{id, url, title}] }
   const [bg, setBg] = useState(DEFAULT_BG); // dégradé de fond (menu « Fond » d'Electron)
   const [theme, setTheme] = useState("glass"); // « glass » (Liquid Glass), « zenith » (sombre, plat) ou « lightning » (clair, plat, indigo) : menu Thème d'Electron
-  const [transp, setTransp] = useState({ on: true, level: 25 }); // transparence des tuiles (menu Thème) : active + % de transparence
+  const [transp, setTransp] = useState({ on: false, level: 15 }); // transparence des tuiles (menu Thème) : active + % de transparence
   // Le menu LLM coche le modèle local et le GPU d'après la Gateway : resynchronisé à chaque changement de réglage LLM.
   useEffect(() => {
     const sync = () => llmApi.get().then((c) => window.dashboard?.setLlmLocal?.(c.local?.model, c.local?.gpu?.wanted)).catch(() => {});
@@ -98,7 +98,7 @@ export default function App() {
     retry(getScreens, (s) => setScreens(s && s.count ? { saved: {}, looks: {}, ...s } : { count: 1, active: 1, saved: {}, looks: {} }));
     retry(getWorkspaces, (w) => setWs(w && w.spaces ? w : { current: "", spaces: {} }));
     retry(getRegistry, async (r) => setRegistry(r && r.mcps ? { urls: [], ...r } : { mcps: await getMcpCatalog().catch(() => []), urls: [] }));
-    retry(getTheme, (t) => { if (t && (["glass", "zenith", "lightning", "mint", "ember"].includes(t.name))) setTheme(t.name); if (t) setWaves(!!t.waves); setFusion(t ? !!t.fusion : true); /* 1er lancement : menus fusionnés */ setEco(t ? t.eco !== false : true); if (t && typeof t.sleep === "boolean") setSleepEnabled(t.sleep); if (t && t.transp) setTransp({ on: t.transp.on !== false, level: Number(t.transp.level) || 25 }); themeLoaded.current = true; });
+    retry(getTheme, (t) => { if (t && (["glass", "zenith", "lightning", "mint", "ember"].includes(t.name))) setTheme(t.name); if (t) setWaves(!!t.waves); setFusion(t ? !!t.fusion : true); /* 1er lancement : menus fusionnés */ setEco(t ? t.eco !== false : true); if (t && typeof t.sleep === "boolean") setSleepEnabled(t.sleep); if (t && t.transp) setTransp({ on: !!t.transp.on, level: Math.min(15, Number(t.transp.level) || 15) }); themeLoaded.current = true; });
     retry(getBackground, (b) => { if (b && b.c1) setBg({ ...DEFAULT_BG, ...b }); bgLoaded.current = true; });
     return () => { off = true; };
   }, []);
@@ -136,7 +136,7 @@ export default function App() {
     window.dashboard?.setFusion?.(fusion);
     window.dashboard?.setTransp?.(transp.on, transp.level);
     // --to = opacité des tuiles en % ; désactivée = tuiles pleines
-    document.documentElement.style.setProperty("--to", String(transp.on ? 100 - transp.level : 100));
+    document.documentElement.style.setProperty("--to", String(transp.on ? 100 - Math.min(15, transp.level) : 100));
     document.documentElement.dataset.transp = transp.on ? "on" : "off";
     document.documentElement.dataset.eco = eco ? "on" : "off";
     window.dashboard?.setEco?.(eco);
