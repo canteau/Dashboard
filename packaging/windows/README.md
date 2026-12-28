@@ -43,7 +43,7 @@ Options : `-Version X.Y.Z`, `-NoBuild` (réutilise `frontend\dist`). Avant : `cd
 
 ## Ce que fait l'installation
 
-- **Par machine** (UAC) : `C:\Dashboard` par défaut, dossier au choix (autre lecteur possible) ; l'application y écrit ses données.
+- **Par machine** (UAC) : `%LOCALAPPDATA%\Programs\Dashboard` par défaut (comme avant), dossier au choix (autre lecteur possible) ; l'application y écrit ses données.
 - Raccourcis **Menu Démarrer** et **Bureau** (icône `dashboard.ico`) → `dashboard.cmd`.
 - **Python embarqué** : le MSI livre Python 3.12.8 (embeddable python.org, SHA-256 vérifié, `python312._pth` retiré) + pip dans
   `python\` ; les venv (`gateway\.venv`, `mcp-one4all\Add-on-Mcp-Rag\.venv`) sont fabriqués APRÈS l'installation par `first-run.ps1` (copie du runtime dans `.venv\Scripts`, marqueur `.embedded`).

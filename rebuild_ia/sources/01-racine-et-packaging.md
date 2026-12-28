@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=3ef06a0f7df0d7628ea8ab23ccb6a09baf828f624009fdc9968080c98774f6d1 -->
+<!-- FILE: VERSION sha256=c3779b1b485d4d92b85e9af9f9ba8fa3b869f9466fae6b2a971539175a72f0af -->
 ```
-0.4.15
+0.4.16
 
 ```
 
@@ -1159,7 +1159,7 @@ esac
 
 ```
 
-<!-- FILE: packaging/windows/README.md sha256=cc0bcc7e1d0cc675567566fd7a8615f002a441a40b26fa40b11360fc04da3395 -->
+<!-- FILE: packaging/windows/README.md sha256=01f8880ea1bc0f050598421bbb4ad4c9825025e5d2b3ba92ba5a1063d3985f07 -->
 ````markdown
 # MSI Windows du Dashboard
 
@@ -1206,7 +1206,7 @@ Options : `-Version X.Y.Z`, `-NoBuild` (réutilise `frontend\dist`). Avant : `cd
 
 ## Ce que fait l'installation
 
-- **Par machine** (UAC) : `C:\Dashboard` par défaut, dossier au choix (autre lecteur possible) ; l'application y écrit ses données.
+- **Par machine** (UAC) : `%LOCALAPPDATA%\Programs\Dashboard` par défaut (comme avant), dossier au choix (autre lecteur possible) ; l'application y écrit ses données.
 - Raccourcis **Menu Démarrer** et **Bureau** (icône `dashboard.ico`) → `dashboard.cmd`.
 - **Python embarqué** : le MSI livre Python 3.12.8 (embeddable python.org, SHA-256 vérifié, `python312._pth` retiré) + pip dans
   `python\` ; les venv (`gateway\.venv`, `mcp-one4all\Add-on-Mcp-Rag\.venv`) sont fabriqués APRÈS l'installation par `first-run.ps1` (copie du runtime dans `.venv\Scripts`, marqueur `.embedded`).
@@ -1559,13 +1559,13 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=fa9b2f9e43ceb27fddf8310137f5dd0192be42a99dcb1ea330398cc816bced12 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=ae4611d4b01e62efb6883f12399e1be2824ff29c0ea59af9ce422ef79c20d82b -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   MSI du Dashboard (WiX Toolset v4+). Construit par packaging/windows/build-msi.ps1, qui fournit :
     -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>   -d LicenseRtf=<licence.rtf>
-  Installation PAR MACHINE (invite UAC) dans un dossier modifiable par les utilisateurs (C:\Dashboard par defaut, hors Program Files) : l'application ecrit ses donnees (tuiles, coffre,
+  Installation PAR MACHINE (invite UAC) dans un dossier modifiable par l'utilisateur (%LOCALAPPDATA%\Programs\Dashboard par defaut, comme avant) : l'application ecrit ses donnees (tuiles, coffre,
   reglages, modeles) dans son propre dossier, il doit donc etre modifiable sans droits administrateur.
   Les environnements Python et le modele LLM sont crees au premier lancement par first-run.ps1 (voir dashboard.cmd).
 -->
@@ -1579,13 +1579,12 @@ exit 0
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
 
     <!-- Dossier d'installation CHOISI par l'utilisateur (assistant WixUI_InstallDir, ex. D:\Dashboard) ; en silencieux : msiexec /i ... INSTALLFOLDER=D:\Dashboard.
-         Par defaut C:\Dashboard (PAR MACHINE : un MSI par utilisateur ne peut pas creer le dossier Config.Msi a la racine d'un autre lecteur, erreur 5). Tout (donnees, venv, modeles, caches pip/temp) vit dans ce dossier : rien d'autre dans le profil que les raccourcis et 3 cles HKLM. -->
-    <!-- Racine ProgramFiles64Folder : exigee par WiX pour les GUID automatiques ; le chemin reel est impose ci-dessous -->
-    <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Dashboard" />
+         Par defaut %LOCALAPPDATA%\Programs\Dashboard comme avant (PAR MACHINE : un MSI par utilisateur ne peut pas creer le dossier Config.Msi a la racine d'un autre lecteur, erreur 5). Tout (donnees, venv, modeles, caches pip/temp) vit dans ce dossier : rien d'autre dans le profil que les raccourcis et 3 cles HKLM. -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Dashboard" />
+      </Directory>
     </StandardDirectory>
-    <!-- Defaut = C:\Dashboard (racine du volume Windows) quand aucun dossier n'est memorise ni fourni en ligne de commande -->
-    <SetProperty Id="INSTALLFOLDER" Value="[WindowsVolume]Dashboard" Before="CostFinalize" Sequence="first" Condition="NOT INSTALLFOLDER" />
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <!-- Mise a jour (dossier deja memorise) : l'ecran « Dossier de destination » est saute (licence -> pret a installer) ; premiere installation : il est propose -->
     <Property Id="INSTALLDIRSAVED"><RegistrySearch Id="RsInstallDirSaved" Root="HKLM" Key="Software\Dashboard" Name="InstallDir" Type="raw" /></Property>
@@ -1639,10 +1638,10 @@ exit 0
     <SetProperty Id="WixQuietExecCmdLine" Action="SetCleanAll" Before="CleanAll" Sequence="execute" Value="powershell.exe -NoProfile -NonInteractive -Command &quot;Start-Process -FilePath cmd.exe -ArgumentList '/c','&quot;&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;&quot;' -WindowStyle Hidden&quot;" />
     <CustomAction Id="CleanAll" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="immediate" Return="ignore" />
     <!-- Preparation PENDANT l'installation (environnements Python, dependances, modele LLM) : aucune console au lancement, le raccourci demarre Electron directement.
-         Action differee (apres la copie des fichiers, sous le compte de l'utilisateur) : `start /wait` ouvre une console VISIBLE qui affiche l'avancement (pip, modele LLM) et l'installation attend sa fin ; journal : first-run.log.
+         Action differee (apres la copie des fichiers, sous le compte de l'utilisateur) : PowerShell direct (une console `cmd /c start` lancee depuis le service Windows Installer echoue : code 1603 immediat, session 0 sans bureau), sans fenetre, l'installation attend sa fin ; avancement et erreurs dans first-run.log.
          Return="ignore" : sans Internet l'installation aboutit quand meme, le raccourci « reparer l'installation » (dashboard.cmd) reprend la preparation.
          [INSTALLFOLDER]. : le point evite que la barre oblique inverse finale echappe le guillemet de fin. -->
-    <SetProperty Id="FirstRun" Action="SetFirstRun" Before="FirstRun" Sequence="execute" Value="cmd.exe /c start &quot;Installation du Dashboard&quot; /wait powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent" />
+    <SetProperty Id="FirstRun" Action="SetFirstRun" Before="FirstRun" Sequence="execute" Value="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent" />
     <CustomAction Id="FirstRun" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="FirstRun" After="InstallFiles" Condition="NOT REMOVE" />
