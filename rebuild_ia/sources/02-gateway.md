@@ -4391,7 +4391,7 @@ async def _run_skill(name: str) -> dict:
 
 ```
 
-<!-- FILE: gateway/server.py sha256=3fd7eba389af655d18bf64bc43f45624808f53a0b76f4201dbcff549a87ddd3b -->
+<!-- FILE: gateway/server.py sha256=3a49f53acc414417e03e0c854b017819bf151862ceeedc10cb2ea9db8cb84841 -->
 ```python
 """Gateway MCP : expose les Skills avec chargement progressif du contexte."""
 import json
@@ -4936,9 +4936,6 @@ if __name__ == "__main__":
     if "--http" in sys.argv:
         health.watch_parent()  # lancée par Electron : s'arrête seule si Electron disparaît (pas d'orphelin)
         mcp.settings.host, mcp.settings.port = "127.0.0.1", 8000
-        import llm
-        import threading
-        threading.Thread(target=llm.verify_models, daemon=True, name="verify-models").start()  # MD5 du modèle LLM local
         mcp.run(transport="streamable-http")
     else:
         mcp.run()

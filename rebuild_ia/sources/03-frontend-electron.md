@@ -106,7 +106,7 @@ module.exports = { t, setLang, getLang };
 
 ```
 
-<!-- FILE: frontend/electron/main.cjs sha256=dd7fcdb40394f60f83a93e0b4525ab5652878fc96a7e78d9613ab12bdb6e3e3f -->
+<!-- FILE: frontend/electron/main.cjs sha256=8093f4fdc760ba913006d1fd4f545ad276f17cdd38676d7aa9fa46e0f2c7002a -->
 ```javascript
 // Processus principal : démarre la Gateway Python, attend qu'elle réponde, ouvre la fenêtre.
 const { app, BrowserWindow, Menu, screen, session, ipcMain, shell, dialog, Notification } = require("electron");
@@ -769,6 +769,7 @@ app.whenReady().then(async () => {
   setupFullscreen(win);
   await ensureSetup(win);
   if (win.isDestroyed()) return;
+  win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(`<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#16181d;color:#f5b400;font:20px Segoe UI,sans-serif">Dashboard…`));  // pas d'écran blanc pendant le démarrage de la Gateway
   startGateway();
   try {
     await waitForGateway();

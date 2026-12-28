@@ -659,6 +659,7 @@ app.whenReady().then(async () => {
   setupFullscreen(win);
   await ensureSetup(win);
   if (win.isDestroyed()) return;
+  win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(`<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#16181d;color:#f5b400;font:20px Segoe UI,sans-serif">Dashboard…`));  // pas d'écran blanc pendant le démarrage de la Gateway
   startGateway();
   try {
     await waitForGateway();
