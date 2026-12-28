@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=ab9c79e91f7231f0338e1508172237d4aecb60174944b4a1502ce1fa4fd58f64 -->
+<!-- FILE: VERSION sha256=3090ddf7b61b1cb50c979807d3ac5de9ad257e55ae15e503969357dc94d62c66 -->
 ```
-0.4.21
+0.4.22
 
 ```
 
@@ -1559,7 +1559,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=f16e0356d55ab0d981d7c0db96b855e6daf7af649eeda794456fa8b13fba3d52 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=6ee661117ac827dc2e03bf4696680756b10d56be1d1320dc83c7983d7ea01f78 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1588,10 +1588,13 @@ exit 0
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <!-- Mise a jour (dossier deja memorise) : l'ecran « Dossier de destination » est saute (licence -> pret a installer) ; premiere installation : il est propose -->
     <Property Id="INSTALLDIRSAVED"><RegistrySearch Id="RsInstallDirSaved" Root="HKLM" Key="Software\Dashboard" Name="InstallDir" Type="raw" /></Property>
-    <!-- Texte de la barre d'etat pendant FirstRun (la barre n'avance pas : preparation Python + telechargement du modele LLM, plusieurs minutes) et texte de l'ecran final -->
+    <!-- Texte de la barre d'etat : la preparation est coupee en 4 actions (Etape N/4, -Phase N de first-run.ps1) ; la barre ne bouge pas pendant chacune, mais le texte indique l'etape (textes courts : une ligne trop longue est tronquee par « ... ») et texte de l'ecran final -->
     <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Le modele de langage (LLM local, environ 1,1 Go) a ete telecharge pendant l'installation. / The local language model (LLM, about 1.1 GB) was downloaded during setup." />
     <UI>
-      <ProgressText Action="FirstRun" Message="Preparation en cours - Python, dependances et telechargement du modele de langage LLM (environ 1,1 Go) : plusieurs minutes, la barre ne bouge pas. / Setting up - Python, dependencies and downloading the LLM language model (about 1.1 GB): several minutes, the bar will not move." />
+      <ProgressText Action="FirstRun1" Message="Etape 1/4 : Python / Step 1/4: Python" />
+      <ProgressText Action="FirstRun2" Message="Etape 2/4 : Gateway / Step 2/4: Gateway" />
+      <ProgressText Action="FirstRun3" Message="Etape 3/4 : MCP / Step 3/4: MCP" />
+      <ProgressText Action="FirstRun4" Message="Etape 4/4 : modele LLM 1,1 Go / Step 4/4: LLM model 1.1 GB" />
       <Publish Dialog="LicenseAgreementDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="5" Condition="LicenseAccepted = &quot;1&quot; AND INSTALLDIRSAVED" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg" Order="5" Condition="NOT Installed AND INSTALLDIRSAVED" />
     </UI>
@@ -1646,10 +1649,19 @@ exit 0
          Action differee (apres la copie des fichiers, sous le compte de l'utilisateur) : PowerShell direct (une console `cmd /c start` lancee depuis le service Windows Installer echoue : code 1603 immediat, session 0 sans bureau), sans fenetre, l'installation attend sa fin ; avancement et erreurs dans first-run.log.
          Return="ignore" : sans Internet l'installation aboutit quand meme, le raccourci « reparer l'installation » (dashboard.cmd) reprend la preparation.
          [INSTALLFOLDER]. : le point evite que la barre oblique inverse finale echappe le guillemet de fin. -->
-    <SetProperty Id="FirstRun" Action="SetFirstRun" Before="FirstRun" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent" />
-    <CustomAction Id="FirstRun" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <SetProperty Id="FirstRun1" Action="SetFirstRun1" Before="FirstRun1" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent -Phase 1" />
+    <CustomAction Id="FirstRun1" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <SetProperty Id="FirstRun2" Action="SetFirstRun2" Before="FirstRun2" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent -Phase 2" />
+    <CustomAction Id="FirstRun2" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <SetProperty Id="FirstRun3" Action="SetFirstRun3" Before="FirstRun3" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent -Phase 3" />
+    <CustomAction Id="FirstRun3" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <SetProperty Id="FirstRun4" Action="SetFirstRun4" Before="FirstRun4" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent -Phase 4" />
+    <CustomAction Id="FirstRun4" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
-      <Custom Action="FirstRun" After="InstallFiles" Condition="NOT REMOVE" />
+      <Custom Action="FirstRun1" After="InstallFiles" Condition="NOT REMOVE" />
+      <Custom Action="FirstRun2" After="FirstRun1" Condition="NOT REMOVE" />
+      <Custom Action="FirstRun3" After="FirstRun2" Condition="NOT REMOVE" />
+      <Custom Action="FirstRun4" After="FirstRun3" Condition="NOT REMOVE" />
       <Custom Action="CloseApp" Before="InstallValidate" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
       <Custom Action="CleanAll" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
@@ -1663,21 +1675,23 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/first-run.ps1 sha256=4a87abd5ea1dd0a95d91d91812b165e3216e7003f0b5eb23b04578531ef6e2c0 -->
+<!-- FILE: packaging/windows/first-run.ps1 sha256=773d53d6a0159bce4ce0599c9ef65df2bb5bd3d194f9e46515c18c9f9441ff87 -->
 ```powershell
 # Premier lancement du Dashboard sous Windows (equivalent du postinst Linux) : dependances des 2 environnements Python
 # (interpreteur EMBARQUE par le MSI dans gateway\.venv et mcp-one4all\Add-on-Mcp-Rag\.venv), modele LLM local 1.5B. Rejouable : ne refait que ce qui manque ; refait les dependances si VERSION change.
 #   $env:DASHBOARD_SKIP_MODEL = "1"   ne telecharge pas le modele (LLM distant seul)
 #   $env:DASHBOARD_PROXY = "http://hote:port"   proxy pour pip et les telechargements (sinon : proxy Windows de l'utilisateur, detecte automatiquement)
 #   $env:DASHBOARD_VULKAN = "0|1"     Vulkan (GPU NVIDIA/AMD/Intel) : par defaut tente la compilation si un GPU est detecte (SDK Vulkan, CMake et Build Tools C++ installes par winget apres accord de l'utilisateur, sinon CPU) ; 0 = jamais, 1 = force
+#   -Phase N : (MSI) ne fait que l'etape N sur 4 (1 environnements Python, 2 Gateway, 3 MCP, 4 modele LLM) pour que l'installeur affiche « Etape N/4 » ; 0 = tout
 #   -Silent : mode installation (MSI, sans fenetre ni question) : journal dans first-run.log, Vulkan seulement si les outils sont deja la (rien telecharge par winget)
-param([Parameter(Mandatory = $true)][string]$Dir, [switch]$Silent)
+param([Parameter(Mandatory = $true)][string]$Dir, [switch]$Silent, [int]$Phase = 0)
 $ErrorActionPreference = "Stop"
-if ($Silent) { try { Start-Transcript -Path (Join-Path $Dir "first-run.log") -Force | Out-Null } catch { } }
+if ($Silent) { try { Start-Transcript -Path (Join-Path $Dir "first-run.log") -Force:($Phase -le 1) -Append:($Phase -gt 1) | Out-Null } catch { } }
+function Run-Phase([int]$n) { ($Phase -eq 0) -or ($Phase -eq $n) }
 function Say($m) { Write-Host "[dashboard] $m" }
 # Etat lu par l'interface (page « Preparation en cours » d'Electron) : <dossier>\setup-status.json {state: running|done|error, step, total, label, pct, error}
 function Write-Status([string]$state, [string]$label = "", [int]$pct = 0, [string]$err = "", [int]$step = 0) {
-  try { (@{ state = $state; step = $step; total = 3; label = $label; pct = $pct; error = $err; ts = [int][double]::Parse((Get-Date -UFormat %s)) } | ConvertTo-Json -Compress) | Set-Content (Join-Path $Dir "setup-status.json") -Encoding ascii } catch { }
+  try { (@{ state = $state; step = $step; total = 4; label = $label; pct = $pct; error = $err; ts = [int][double]::Parse((Get-Date -UFormat %s)) } | ConvertTo-Json -Compress) | Set-Content (Join-Path $Dir "setup-status.json") -Encoding ascii } catch { }
 }
 trap { Write-Status "error" "" 0 ("$($_.Exception.Message)" -replace '[\r\n]+', ' ') $script:StepNo; Write-Host "ERREUR : $($_.Exception.Message)" -ForegroundColor Red; try { Stop-Transcript | Out-Null } catch { }; exit 1 }
 Write-Status "running" "Demarrage" 0 "" 0
@@ -1693,7 +1707,7 @@ if (-not $px -and -not $env:HTTPS_PROXY) {
   try { $sp = [System.Net.WebRequest]::GetSystemWebProxy(); $u = $sp.GetProxy([Uri]"https://pypi.org"); if ($u.Host -ne "pypi.org") { $px = $u.AbsoluteUri.TrimEnd("/") } } catch { }
 }
 if ($px) { $env:HTTP_PROXY = $px; $env:HTTPS_PROXY = $px; $env:NO_PROXY = "127.0.0.1,localhost,::1"; Say "proxy utilise : $($px -replace '//[^@/]*@', '//')" }
-$script:StepNo = 0; $script:StepMax = 3
+$script:StepNo = 0; $script:StepMax = 4
 function Set-Step([int]$n, [string]$label, [int]$pct = 0) {
   $script:StepNo = $n
   $all = [Math]::Min(100, [Math]::Max(0, [int](($n - 1) * 100 / $script:StepMax + $pct / $script:StepMax)))
@@ -1738,6 +1752,8 @@ if (Test-Path $gwPy) { Push-Location $gw; try { & $gwPy -c "import llm; llm.repa
 $haveModel = (Get-ChildItem $modelDir -Filter *.gguf -ErrorAction SilentlyContinue | Select-Object -First 1) -ne $null
 if ($done -and (Test-Path $gwPy) -and (Test-Path $mcpPy) -and ($haveModel -or $env:DASHBOARD_SKIP_MODEL -eq "1")) { Write-Status "done" "" 100; exit 0 }
 
+if (Run-Phase 1) {
+Set-Step 1 "Environnements Python"
 # Python embarque : le MSI livre le runtime (python\, avec pip) ; les « venv » sont fabriques ICI, apres l'installation (copie du runtime + marqueur .embedded).
 $runtime = Join-Path $Dir "python"
 foreach ($v in @(@($gwPy, (Join-Path $gw ".venv")), @($mcpPy, (Join-Path $addon ".venv")))) {
@@ -1753,6 +1769,7 @@ foreach ($v in @(@($gwPy, (Join-Path $gw ".venv")), @($mcpPy, (Join-Path $addon 
 foreach ($v in @((Join-Path $gw ".venv\Scripts"), (Join-Path $addon ".venv\Scripts"))) {
   if (Test-Path $v) { Get-ChildItem $runtime -Filter "*140*.dll" -ErrorAction SilentlyContinue | ForEach-Object { if (-not (Test-Path (Join-Path $v $_.Name))) { Copy-Item $_.FullName $v -Force } } }
 }
+}
 # Le Python embarque n'a ni setuptools ni wheel : sans eux, un paquet livre en sources seules (ex. MouseInfo) echoue avec « BackendUnavailable: Cannot import 'setuptools.build_meta' ».
 function Add-BuildTools($py) {
   if ((Invoke-Step "Outils de construction Python" $py @("-m", "pip", "install", "--progress-bar", "off", "setuptools", "wheel")) -ne 0) { throw "pip : setuptools/wheel" }
@@ -1765,6 +1782,7 @@ $gwFp = Join-Path $Dir ".deps-gateway"; $mcpFp = Join-Path $Dir ".deps-mcp"
 function Changed($fp, $req) { (Test-Path $fp) -and ((Get-Content $fp -ErrorAction SilentlyContinue | Select-Object -First 1) -ne (Get-Fp $req)) }
 $forceGw = Changed $gwFp $gwReq; $forceMcp = Changed $mcpFp $mcpReq
 
+if (Run-Phase 1) {
 # llama.dll exige le runtime Visual C++ (msvcp140, vcruntime140_1) : absent d'un Windows neuf (« Could not find module llama.dll (or one of its dependencies) »). Livre avec le MSI (python\) ; sinon installe en silence.
 $sys32 = Join-Path $env:SystemRoot "System32"
 $vcDir = if (Test-Path (Join-Path $gw ".venv\Scripts\msvcp140.dll")) { Join-Path $gw ".venv\Scripts" } else { $sys32 }
@@ -1777,9 +1795,11 @@ if (-not ((Test-Path (Join-Path $vcDir "msvcp140.dll")) -and (Test-Path (Join-Pa
     Start-Process $vc -ArgumentList "/install", "/quiet", "/norestart" -Wait
   } catch { Write-Host "   Runtime Visual C++ non installe ($($_.Exception.Message)) : installe-le depuis https://aka.ms/vs/17/release/vc_redist.x64.exe" -ForegroundColor Yellow }
 }
+}
 
-Set-Step 1 "Gateway (dependances Python)"
-Say "1/3 Gateway : dependances Python (llama-cpp-python : roues precompilees CPU ; quelques minutes, connexion Internet requise)"
+if (Run-Phase 2) {
+Set-Step 2 "Gateway (dependances Python)"
+Say "2/4 Gateway : dependances Python (llama-cpp-python : roues precompilees CPU ; quelques minutes, connexion Internet requise)"
 if ($forceGw -or -not (Test-Imports $gwPy "mcp, httpx, jsonschema, llama_cpp, psutil, cryptography")) {
   Add-BuildTools $gwPy
   if ((Invoke-Step "Gateway : dependances Python" $gwPy @("-m", "pip", "install", "--progress-bar", "off", "--no-build-isolation", "--prefer-binary", "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cpu", "-r", (Join-Path $gw "requirements.txt"))) -ne 0) { throw "pip : dependances de la Gateway" }
@@ -1833,30 +1853,35 @@ if ($wantVk) {
     }
   }
 }
+}
 
-Set-Step 2 "MCP (dependances Python)"
-Say "2/3 MCP (mcp-one4all) : dependances Python"
+if (Run-Phase 3) {
+Set-Step 3 "MCP (dependances Python)"
+Say "3/4 MCP (mcp-one4all) : dependances Python"
 if ($forceMcp -or -not (Test-Imports $mcpPy "fastmcp")) {
   Add-BuildTools $mcpPy
   if ((Invoke-Step "MCP : dependances Python" $mcpPy @("-m", "pip", "install", "--progress-bar", "off", "--no-build-isolation", "-r", (Join-Path $addon "requirements-fastmcp4.lock.txt"))) -ne 0) { throw "pip : dependances des MCP" }
   Set-Content $mcpFp (Get-Fp $mcpReq) -Encoding ascii
 } else { Say "   deja installees"; if (-not (Test-Path $mcpFp)) { Set-Content $mcpFp (Get-Fp $mcpReq) -Encoding ascii } }
+}
 
+if (Run-Phase 4) {
+Set-Step 4 "Modele de langage LLM"
 New-Item -ItemType Directory -Force (Join-Path $gw "data"), $modelDir | Out-Null
 $llm = Join-Path $gw "data\llm.json"
 if (-not (Test-Path $llm)) { Set-Content $llm "{`n  `"provider`": `"local`",`n  `"local_model`": `"1.5b`"`n}`n" -Encoding ascii }
 
-if ($env:DASHBOARD_SKIP_MODEL -eq "1") { Say "3/3 Modele LLM : ignore (DASHBOARD_SKIP_MODEL=1) - a telecharger depuis le menu LLM" }
+if ($env:DASHBOARD_SKIP_MODEL -eq "1") { Say "4/4 Modele LLM : ignore (DASHBOARD_SKIP_MODEL=1) - a telecharger depuis le menu LLM" }
 elseif (-not $haveModel) {
-  Set-Step 3 "Telechargement du modele LLM (~1,1 Go)"
-  Say "3/3 Modele LLM local Qwen 2.5 1.5B (~1,1 Go) : telechargement, reprise automatique si interrompu"
+  Say "4/4 Modele LLM local Qwen 2.5 1.5B (~1,1 Go) : telechargement, reprise automatique si interrompu"
   Push-Location $gw; try { if ((Invoke-Step "Modele LLM Qwen 2.5 1.5B" $gwPy @("download_model.py", "1.5b")) -ne 0) { throw "telechargement du modele" } } finally { Pop-Location }
-} else { Say "3/3 Modele LLM : deja present" }
+} else { Say "4/4 Modele LLM : deja present" }
 
 Set-Content $marker $version -Encoding ascii
 Write-Progress -Id 1 -Activity "Installation du Dashboard" -Completed
-Write-Status "done" "" 100 "" 3
+Write-Status "done" "" 100 "" 4
 Say "Installation terminee : tout est pret (environnements Python, MCP, modele LLM). Le Dashboard peut etre lance."
+}
 if ($Silent) { Start-Sleep -Seconds 4 }
 if ($Silent) { try { Stop-Transcript | Out-Null } catch { } }
 exit 0

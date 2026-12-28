@@ -25,10 +25,13 @@
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <!-- Mise a jour (dossier deja memorise) : l'ecran « Dossier de destination » est saute (licence -> pret a installer) ; premiere installation : il est propose -->
     <Property Id="INSTALLDIRSAVED"><RegistrySearch Id="RsInstallDirSaved" Root="HKLM" Key="Software\Dashboard" Name="InstallDir" Type="raw" /></Property>
-    <!-- Texte de la barre d'etat pendant FirstRun (la barre n'avance pas : preparation Python + telechargement du modele LLM, plusieurs minutes) et texte de l'ecran final -->
+    <!-- Texte de la barre d'etat : la preparation est coupee en 4 actions (Etape N/4, -Phase N de first-run.ps1) ; la barre ne bouge pas pendant chacune, mais le texte indique l'etape (textes courts : une ligne trop longue est tronquee par « ... ») et texte de l'ecran final -->
     <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Le modele de langage (LLM local, environ 1,1 Go) a ete telecharge pendant l'installation. / The local language model (LLM, about 1.1 GB) was downloaded during setup." />
     <UI>
-      <ProgressText Action="FirstRun" Message="Preparation en cours - Python, dependances et telechargement du modele de langage LLM (environ 1,1 Go) : plusieurs minutes, la barre ne bouge pas. / Setting up - Python, dependencies and downloading the LLM language model (about 1.1 GB): several minutes, the bar will not move." />
+      <ProgressText Action="FirstRun1" Message="Etape 1/4 : Python / Step 1/4: Python" />
+      <ProgressText Action="FirstRun2" Message="Etape 2/4 : Gateway / Step 2/4: Gateway" />
+      <ProgressText Action="FirstRun3" Message="Etape 3/4 : MCP / Step 3/4: MCP" />
+      <ProgressText Action="FirstRun4" Message="Etape 4/4 : modele LLM 1,1 Go / Step 4/4: LLM model 1.1 GB" />
       <Publish Dialog="LicenseAgreementDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="5" Condition="LicenseAccepted = &quot;1&quot; AND INSTALLDIRSAVED" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg" Order="5" Condition="NOT Installed AND INSTALLDIRSAVED" />
     </UI>
@@ -83,10 +86,19 @@
          Action differee (apres la copie des fichiers, sous le compte de l'utilisateur) : PowerShell direct (une console `cmd /c start` lancee depuis le service Windows Installer echoue : code 1603 immediat, session 0 sans bureau), sans fenetre, l'installation attend sa fin ; avancement et erreurs dans first-run.log.
          Return="ignore" : sans Internet l'installation aboutit quand meme, le raccourci « reparer l'installation » (dashboard.cmd) reprend la preparation.
          [INSTALLFOLDER]. : le point evite que la barre oblique inverse finale echappe le guillemet de fin. -->
-    <SetProperty Id="FirstRun" Action="SetFirstRun" Before="FirstRun" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent" />
-    <CustomAction Id="FirstRun" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <SetProperty Id="FirstRun1" Action="SetFirstRun1" Before="FirstRun1" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent -Phase 1" />
+    <CustomAction Id="FirstRun1" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <SetProperty Id="FirstRun2" Action="SetFirstRun2" Before="FirstRun2" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent -Phase 2" />
+    <CustomAction Id="FirstRun2" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <SetProperty Id="FirstRun3" Action="SetFirstRun3" Before="FirstRun3" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent -Phase 3" />
+    <CustomAction Id="FirstRun3" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <SetProperty Id="FirstRun4" Action="SetFirstRun4" Before="FirstRun4" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent -Phase 4" />
+    <CustomAction Id="FirstRun4" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
-      <Custom Action="FirstRun" After="InstallFiles" Condition="NOT REMOVE" />
+      <Custom Action="FirstRun1" After="InstallFiles" Condition="NOT REMOVE" />
+      <Custom Action="FirstRun2" After="FirstRun1" Condition="NOT REMOVE" />
+      <Custom Action="FirstRun3" After="FirstRun2" Condition="NOT REMOVE" />
+      <Custom Action="FirstRun4" After="FirstRun3" Condition="NOT REMOVE" />
       <Custom Action="CloseApp" Before="InstallValidate" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
       <Custom Action="CleanAll" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
