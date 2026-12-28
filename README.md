@@ -16,7 +16,7 @@ La façon la plus simple est le paquet `.deb`. Téléchargez-le dans la page « 
 sudo apt install ./dashboard_<version>_amd64.deb
 ```
 
-L'installation crée les environnements Python, télécharge le modèle léger et place une icône « Dashboard » sur votre Bureau. Pour la première ouverture, GNOME peut demander de « autoriser le lancement » : faites un clic droit sur l'icône et choisissez cette option. Vous pouvez aussi taper `dashboard` dans un terminal, ou chercher « Dashboard » dans le menu des applications.
+L'installation crée les environnements Python, télécharge le modèle léger (environ 1,1 Go) et place une icône « Dashboard » sur votre Bureau. **La première installation est lente, car le modèle LLM doit être téléchargé** : l'installeur affiche l'étape en cours (1/4 à 4/4) ; une mise à jour ne le retélécharge pas. Pour la première ouverture, GNOME peut demander de « autoriser le lancement » : faites un clic droit sur l'icône et choisissez cette option. Vous pouvez aussi taper `dashboard` dans un terminal, ou chercher « Dashboard » dans le menu des applications.
 
 Si vous partez du code source, depuis le dossier du projet :
 
@@ -31,7 +31,7 @@ Si vous partez du code source, depuis le dossier du projet :
 
 Téléchargez le fichier `Dashboard-<version>-x64.msi` dans la page « Releases », puis double-cliquez dessus. L'installation se fait pour votre utilisateur seulement, sans droits d'administrateur. Elle crée deux raccourcis « Dashboard », l'un dans le menu Démarrer et l'autre sur le Bureau.
 
-Au premier lancement, une fenêtre de commandes s'ouvre : elle installe les dépendances Python et télécharge le modèle léger. Cette étape dure quelques minutes et demande Internet. Les lancements suivants sont immédiats.
+**La première installation est lente, car le modèle LLM (environ 1,1 Go) doit être téléchargé** : l'installeur prépare Python, la Gateway, les MCP puis le modèle (étapes 1/4 à 4/4), ce qui demande Internet et peut durer plusieurs minutes. Si la préparation n'est pas finie à l'ouverture, le Dashboard affiche une page de progression. Les lancements suivants sont immédiats.
 
 Le MSI a été validé sous Windows 11 Professionnel 26H2 (build 26300.10251, français, x64) ; le détail est dans `packaging/windows/README.md`.
 
