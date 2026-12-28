@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=ce5a9d8bac793d537c96e857ee8208e0e44ef680706724a624da8174121d6453 -->
+<!-- FILE: VERSION sha256=af4c36d9a91d5ba8a48924341b144f7b26517678c00c9ed377d1a2493f46b04e -->
 ```
-0.4.18
+0.4.19
 
 ```
 
@@ -1559,7 +1559,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=591e0120c4a999f5cb624ccb6c0076778e9b582bbee0a73c45d5e10ca2d04de7 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=4289b9da440368db48f0df7dfaa433d779394444c7673e73eb824223a1f8ad4c -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1630,20 +1630,20 @@ exit 0
     <!-- Desinstallation (et seulement elle, pas une mise a jour) : efface tout le dossier, donnees et modele compris -->
     <!-- Installation, mise a jour ou desinstallation : ferme obligatoirement le Dashboard (Electron, Gateway, MCP) avant de toucher aux fichiers -->
     <!-- ATTENTION : Value d'un SetProperty est un texte formate MSI : tout [crochet] est une propriete (donc pas de [void] PowerShell : la commande serait vidée) -->
-    <!-- WixQuietExec (extension WiX Util) : lance la commande sans aucune fenetre de console. CloseApp ferme le Dashboard avant toute modification :
+    <!-- WixQuietExec exige une ligne de commande qui COMMENCE par le nom de l'application entre guillemets (sinon erreur 0x80070057, action en 1603 ignoree) : chemin complet de powershell.exe. WixQuietExec (extension WiX Util) : lance la commande sans aucune fenetre de console. CloseApp ferme le Dashboard avant toute modification :
          fermeture propre de la fenetre d'Electron d'abord (6 s, elle disparait et Electron arrete la Gateway), puis arret force de la Gateway et les MCP lances depuis le dossier d'installation -->
     <!-- Fermeture native WiX : message de fermeture a la fenetre d'Electron, puis arret force s'il reste ouvert -->
     <util:CloseApplication Id="CloseElectron" Target="electron.exe" CloseMessage="yes" RebootPrompt="no" TerminateProcess="1" Timeout="8" />
-    <SetProperty Id="WixQuietExecCmdLine" Action="SetCloseApp" Before="CloseApp" Sequence="execute" Value="powershell.exe -NoProfile -NonInteractive -Command &quot;Start-Transcript -Path ($env:TEMP + '\dashboard-closeapp.log') -Force | Out-Null; $p = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '[INSTALLFOLDER]*' }); Write-Output ('dossier=[INSTALLFOLDER] processus=' + $p.Count + ' : ' + (($p | ForEach-Object { $_.Name + '#' + $_.ProcessId }) -join ', ')); $p | Where-Object { $_.Name -eq 'electron.exe' } | ForEach-Object { $g = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if ($g -and $g.MainWindowHandle -ne 0) { $null = $g.CloseMainWindow(); $null = $g.WaitForExit(6000) } }; $p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2; Stop-Transcript | Out-Null&quot;" />
+    <SetProperty Id="WixQuietExecCmdLine" Action="SetCloseApp" Before="CloseApp" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -Command &quot;Start-Transcript -Path ($env:TEMP + '\dashboard-closeapp.log') -Force | Out-Null; $p = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '[INSTALLFOLDER]*' }); Write-Output ('dossier=[INSTALLFOLDER] processus=' + $p.Count + ' : ' + (($p | ForEach-Object { $_.Name + '#' + $_.ProcessId }) -join ', ')); $p | Where-Object { $_.Name -eq 'electron.exe' } | ForEach-Object { $g = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if ($g -and $g.MainWindowHandle -ne 0) { $null = $g.CloseMainWindow(); $null = $g.WaitForExit(6000) } }; $p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2; Stop-Transcript | Out-Null&quot;" />
     <CustomAction Id="CloseApp" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="immediate" Return="ignore" />
     <!-- Start-Process detache le nettoyage (ShellExecute, sans heritage des tubes de QuietExec) : sinon l'action attendrait la fin de la suppression du dossier -->
-    <SetProperty Id="WixQuietExecCmdLine" Action="SetCleanAll" Before="CleanAll" Sequence="execute" Value="powershell.exe -NoProfile -NonInteractive -Command &quot;Start-Process -FilePath cmd.exe -ArgumentList '/c','&quot;&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;&quot;' -WindowStyle Hidden&quot;" />
+    <SetProperty Id="WixQuietExecCmdLine" Action="SetCleanAll" Before="CleanAll" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -Command &quot;Start-Process -FilePath cmd.exe -ArgumentList '/c','&quot;&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;&quot;' -WindowStyle Hidden&quot;" />
     <CustomAction Id="CleanAll" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="immediate" Return="ignore" />
     <!-- Preparation PENDANT l'installation (environnements Python, dependances, modele LLM) : aucune console au lancement, le raccourci demarre Electron directement.
          Action differee (apres la copie des fichiers, sous le compte de l'utilisateur) : PowerShell direct (une console `cmd /c start` lancee depuis le service Windows Installer echoue : code 1603 immediat, session 0 sans bureau), sans fenetre, l'installation attend sa fin ; avancement et erreurs dans first-run.log.
          Return="ignore" : sans Internet l'installation aboutit quand meme, le raccourci « reparer l'installation » (dashboard.cmd) reprend la preparation.
          [INSTALLFOLDER]. : le point evite que la barre oblique inverse finale echappe le guillemet de fin. -->
-    <SetProperty Id="FirstRun" Action="SetFirstRun" Before="FirstRun" Sequence="execute" Value="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent" />
+    <SetProperty Id="FirstRun" Action="SetFirstRun" Before="FirstRun" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent" />
     <CustomAction Id="FirstRun" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="FirstRun" After="InstallFiles" Condition="NOT REMOVE" />
