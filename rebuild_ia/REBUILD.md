@@ -138,7 +138,7 @@ Modes `system` (défaut, rien n'est touché), `manual`, `none` ; `data/network.j
 ### 4.3 LLM (`llm.py`, `llm_config.py`, `llm_activity.py`)
 
 - llama.cpp **en processus** (`llama-cpp-python`). Appels d'outils **faits à la main** au format Hermes (`<tool_call>{"name":…,"arguments":…}</tool_call>` / `<tool_response>`) : le function-calling natif est peu fiable avec un 3B.
-- Modèles : `3b` (`qwen2.5-3b-instruct-q4_k_m.gguf`) et `1.5b` ; `download_model.py [1.5b]` les télécharge dans `gateway/models/`.
+- Modèles : `3b` (`qwen2.5-3b-instruct-q4_k_m.gguf`) et `1.5b` ; `download_model.py [1.5b]` les télécharge dans `gateway/models/`. Après téléchargement, `write_md5` écrit `<modèle>.gguf.md5` (« md5 taille ») ; `verify_models()` (fil `verify-models` au démarrage de `server.py --http`) compare taille et MD5 : ok, empreinte créée si absente, ou modèle corrompu supprimé (retéléchargement par le menu LLM).
 - Réglages persistés dans `data/llm.json` : `provider` (`local|openai|…`), `base_url`, `model`, `saved`, `drafts`, `api_keys` (**jamais relues côté front**, seulement un indice masqué), `local_fallback`, `local_model`, `local_gpu` (Vulkan), `local_threads` (0 = auto = cœurs−2, borné 1..cœurs, `LLM_THREADS` prioritaire, rechargement à chaud), `refresh_default` (min, 30 par défaut, 0 = manuel).
 - LLM distant en échec → **repli sur le LLM local** si `local_fallback` ; l'état (`active`, `fallback`, `down`, `local.gpu`) est exposé par `GET /api/llm`.
 - `llm_activity` : journal des appels (moteur, durée, erreur, origine via `ContextVar origin`) → tuile « Activité LLM ».

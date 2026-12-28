@@ -98,6 +98,47 @@ def repair_partial() -> list[str]:
     return fixed
 
 
+def _md5(path: Path) -> str:
+    import hashlib
+    h = hashlib.md5()  # simple contrôle d'intégrité du fichier local, pas de sécurité
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 22):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def write_md5(path: Path) -> None:
+    """Empreinte du modèle (fichier voisin `<modèle>.md5` : « md5 taille ») : écrite à la fin du téléchargement."""
+    path.with_name(path.name + ".md5").write_text(f"{_md5(path)} {path.stat().st_size}\n", encoding="utf-8")
+
+
+def verify_models() -> dict[str, str]:
+    """Contrôle chaque modèle présent au démarrage : « ok », « cree » (ancien modèle sans empreinte : elle est créée) ou « corrompu » (fichier supprimé :
+    le menu LLM propose de le retélécharger). Taille d'abord (instantané), puis MD5 (quelques secondes pour 1 à 2 Go)."""
+    out = {}
+    for k, m in MODELS.items():
+        f = MODELS_DIR / m["file"]
+        sig = f.with_name(f.name + ".md5")
+        if not f.is_file():
+            continue
+        try:
+            if not sig.is_file():
+                write_md5(f)
+                out[k] = "cree"
+                continue
+            want_md5, _, want_size = sig.read_text(encoding="utf-8").strip().partition(" ")
+            if str(f.stat().st_size) != want_size or _md5(f) != want_md5:
+                f.unlink()
+                sig.unlink()
+                out[k] = "corrompu"
+                print(f"[llm] modèle {m['file']} corrompu (empreinte différente) : supprimé", file=sys.stderr, flush=True)
+            else:
+                out[k] = "ok"
+        except OSError as e:
+            print(f"[llm] contrôle de {m['file']} impossible : {e}", file=sys.stderr, flush=True)
+    return out
+
+
 # ---- Téléchargement des modèles (fil d'arrière-plan, reprise possible) ----
 download_state = {"key": "", "done": 0, "total": 0, "error": "", "running": False}
 
@@ -129,6 +170,7 @@ def download(key: str) -> None:
             if download_state["total"] and download_state["done"] < download_state["total"]:
                 raise OSError("téléchargement interrompu, relancez-le pour le reprendre")
             tmp.rename(dest)
+            write_md5(dest)
         except Exception as e:  # noqa: BLE001 - affiché dans le panneau
             download_state["error"] = str(e)
         finally:

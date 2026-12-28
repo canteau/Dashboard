@@ -541,6 +541,9 @@ if __name__ == "__main__":
     if "--http" in sys.argv:
         health.watch_parent()  # lancée par Electron : s'arrête seule si Electron disparaît (pas d'orphelin)
         mcp.settings.host, mcp.settings.port = "127.0.0.1", 8000
+        import llm
+        import threading
+        threading.Thread(target=llm.verify_models, daemon=True, name="verify-models").start()  # MD5 du modèle LLM local
         mcp.run(transport="streamable-http")
     else:
         mcp.run()

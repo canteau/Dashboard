@@ -17,6 +17,9 @@ DEST = llm.MODELS_DIR / llm.MODELS[key]["file"]
 
 llm.repair_partial()
 if DEST.is_file():
+    llm.verify_models()
+    if not DEST.is_file():
+        sys.exit("modèle corrompu, supprimé : relancer pour le télécharger")
     print("déjà présent", DEST, file=sys.stderr)
     sys.exit(0)
 DEST.parent.mkdir(exist_ok=True)
@@ -37,4 +40,5 @@ with urllib.request.urlopen(req) as r, open(tmp, "ab" if done and r.status == 20
 if total and got < total:
     sys.exit(f"téléchargement interrompu ({got >> 20} / {total >> 20} Mo) : relancer pour reprendre")
 tmp.rename(DEST)
+llm.write_md5(DEST)
 print("OK", DEST, file=sys.stderr)

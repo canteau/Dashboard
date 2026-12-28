@@ -50,7 +50,7 @@ async def reply(messages, mcp: str | None = None) -> dict:
 
 ```
 
-<!-- FILE: gateway/download_model.py sha256=843cfc4b11bc7d952313981287b7aa997e04f3b2ec6506af0e54383c5c0d2881 -->
+<!-- FILE: gateway/download_model.py sha256=cfd4d4265c4ffdbf79a373bf14fc65ca309021368908e13af087cd731e383f6a -->
 ```python
 """Télécharge un GGUF dans gateway/models/ (reprise possible).
 
@@ -71,6 +71,9 @@ DEST = llm.MODELS_DIR / llm.MODELS[key]["file"]
 
 llm.repair_partial()
 if DEST.is_file():
+    llm.verify_models()
+    if not DEST.is_file():
+        sys.exit("modèle corrompu, supprimé : relancer pour le télécharger")
     print("déjà présent", DEST, file=sys.stderr)
     sys.exit(0)
 DEST.parent.mkdir(exist_ok=True)
@@ -91,6 +94,7 @@ with urllib.request.urlopen(req) as r, open(tmp, "ab" if done and r.status == 20
 if total and got < total:
     sys.exit(f"téléchargement interrompu ({got >> 20} / {total >> 20} Mo) : relancer pour reprendre")
 tmp.rename(DEST)
+llm.write_md5(DEST)
 print("OK", DEST, file=sys.stderr)
 
 ```
@@ -879,7 +883,7 @@ def capabilities() -> dict:
 
 ```
 
-<!-- FILE: gateway/llm.py sha256=2005de8df85d6b30f48f1f34ceeb9393d629b21decf42538fae950db01a22ec9 -->
+<!-- FILE: gateway/llm.py sha256=41af02cfedb51a20f57840ade50d7f0a41e18088ce6de7f13d15551c84d942f7 -->
 ````python
 """LLM local embarqué (llama.cpp en processus). Aucun service externe requis.
 
@@ -981,6 +985,47 @@ def repair_partial() -> list[str]:
     return fixed
 
 
+def _md5(path: Path) -> str:
+    import hashlib
+    h = hashlib.md5()  # simple contrôle d'intégrité du fichier local, pas de sécurité
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 22):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def write_md5(path: Path) -> None:
+    """Empreinte du modèle (fichier voisin `<modèle>.md5` : « md5 taille ») : écrite à la fin du téléchargement."""
+    path.with_name(path.name + ".md5").write_text(f"{_md5(path)} {path.stat().st_size}\n", encoding="utf-8")
+
+
+def verify_models() -> dict[str, str]:
+    """Contrôle chaque modèle présent au démarrage : « ok », « cree » (ancien modèle sans empreinte : elle est créée) ou « corrompu » (fichier supprimé :
+    le menu LLM propose de le retélécharger). Taille d'abord (instantané), puis MD5 (quelques secondes pour 1 à 2 Go)."""
+    out = {}
+    for k, m in MODELS.items():
+        f = MODELS_DIR / m["file"]
+        sig = f.with_name(f.name + ".md5")
+        if not f.is_file():
+            continue
+        try:
+            if not sig.is_file():
+                write_md5(f)
+                out[k] = "cree"
+                continue
+            want_md5, _, want_size = sig.read_text(encoding="utf-8").strip().partition(" ")
+            if str(f.stat().st_size) != want_size or _md5(f) != want_md5:
+                f.unlink()
+                sig.unlink()
+                out[k] = "corrompu"
+                print(f"[llm] modèle {m['file']} corrompu (empreinte différente) : supprimé", file=sys.stderr, flush=True)
+            else:
+                out[k] = "ok"
+        except OSError as e:
+            print(f"[llm] contrôle de {m['file']} impossible : {e}", file=sys.stderr, flush=True)
+    return out
+
+
 # ---- Téléchargement des modèles (fil d'arrière-plan, reprise possible) ----
 download_state = {"key": "", "done": 0, "total": 0, "error": "", "running": False}
 
@@ -1012,6 +1057,7 @@ def download(key: str) -> None:
             if download_state["total"] and download_state["done"] < download_state["total"]:
                 raise OSError("téléchargement interrompu, relancez-le pour le reprendre")
             tmp.rename(dest)
+            write_md5(dest)
         except Exception as e:  # noqa: BLE001 - affiché dans le panneau
             download_state["error"] = str(e)
         finally:
@@ -4345,7 +4391,7 @@ async def _run_skill(name: str) -> dict:
 
 ```
 
-<!-- FILE: gateway/server.py sha256=3a49f53acc414417e03e0c854b017819bf151862ceeedc10cb2ea9db8cb84841 -->
+<!-- FILE: gateway/server.py sha256=3fd7eba389af655d18bf64bc43f45624808f53a0b76f4201dbcff549a87ddd3b -->
 ```python
 """Gateway MCP : expose les Skills avec chargement progressif du contexte."""
 import json
@@ -4890,6 +4936,9 @@ if __name__ == "__main__":
     if "--http" in sys.argv:
         health.watch_parent()  # lancée par Electron : s'arrête seule si Electron disparaît (pas d'orphelin)
         mcp.settings.host, mcp.settings.port = "127.0.0.1", 8000
+        import llm
+        import threading
+        threading.Thread(target=llm.verify_models, daemon=True, name="verify-models").start()  # MD5 du modèle LLM local
         mcp.run(transport="streamable-http")
     else:
         mcp.run()

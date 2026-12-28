@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 7,
-  "sha256": "07ce142af9edc6149ac02398590e3b03438b8ba179170bbab93716a3a9707d7b"
+  "sha256": "a60a8c791b9362219fcdc36c9ab4d8a1a09226397978f053a91c3db817d9ad5c"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -151,8 +151,8 @@
  },
  "gateway/download_model.py": {
   "zone": "02-gateway",
-  "bytes": 1583,
-  "sha256": "843cfc4b11bc7d952313981287b7aa997e04f3b2ec6506af0e54383c5c0d2881"
+  "bytes": 1735,
+  "sha256": "cfd4d4265c4ffdbf79a373bf14fc65ca309021368908e13af087cd731e383f6a"
  },
  "gateway/excel_store.py": {
   "zone": "02-gateway",
@@ -181,8 +181,8 @@
  },
  "gateway/llm.py": {
   "zone": "02-gateway",
-  "bytes": 9007,
-  "sha256": "2005de8df85d6b30f48f1f34ceeb9393d629b21decf42538fae950db01a22ec9"
+  "bytes": 10787,
+  "sha256": "41af02cfedb51a20f57840ade50d7f0a41e18088ce6de7f13d15551c84d942f7"
  },
  "gateway/llm_activity.py": {
   "zone": "02-gateway",
@@ -276,8 +276,8 @@
  },
  "gateway/server.py": {
   "zone": "02-gateway",
-  "bytes": 28312,
-  "sha256": "3a49f53acc414417e03e0c854b017819bf151862ceeedc10cb2ea9db8cb84841"
+  "bytes": 28478,
+  "sha256": "3fd7eba389af655d18bf64bc43f45624808f53a0b76f4201dbcff549a87ddd3b"
  },
  "gateway/skill_generator.py": {
   "zone": "02-gateway",
