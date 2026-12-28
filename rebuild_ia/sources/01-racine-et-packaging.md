@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=1c43c7b1a49f08db663e5ab8b3fc9e3ff84743543ce0b5e2a5fc3c2d33c574e6 -->
+<!-- FILE: VERSION sha256=1f979b9c4243b652f0c2caea91c392779120eca0fb28f518f7c8daed590cb9fd -->
 ```
-0.4.9
+0.4.10
 
 ```
 
@@ -1559,7 +1559,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=366b96e357a22f1b5739ac055624db34983c280fb44b1b6ad0c5b47ea048dd97 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=87162e2d732dc22090684611a378880cdd6bb5c494f12a611dad0637d9fe6f29 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1587,6 +1587,12 @@ exit 0
       </Directory>
     </StandardDirectory>
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <!-- Mise a jour (dossier deja memorise) : l'ecran « Dossier de destination » est saute (licence -> pret a installer) ; premiere installation : il est propose -->
+    <Property Id="INSTALLDIRSAVED"><RegistrySearch Id="RsInstallDirSaved" Root="HKCU" Key="Software\Dashboard" Name="InstallDir" Type="raw" /></Property>
+    <UI>
+      <Publish Dialog="LicenseAgreementDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="5" Condition="LicenseAccepted = &quot;1&quot; AND INSTALLDIRSAVED" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg" Order="5" Condition="NOT Installed AND INSTALLDIRSAVED" />
+    </UI>
     <WixVariable Id="WixUILicenseRtf" Value="$(LicenseRtf)" />
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="AppMenuFolder" Name="Dashboard" />
