@@ -3,12 +3,17 @@
 #   $env:DASHBOARD_SKIP_MODEL = "1"   ne telecharge pas le modele (LLM distant seul)
 #   $env:DASHBOARD_PROXY = "http://hote:port"   proxy pour pip et les telechargements (sinon : proxy Windows de l'utilisateur, detecte automatiquement)
 #   $env:DASHBOARD_VULKAN = "0|1"     Vulkan (GPU NVIDIA/AMD/Intel) : par defaut tente la compilation si un GPU est detecte (SDK Vulkan, CMake et Build Tools C++ installes par winget apres accord de l'utilisateur, sinon CPU) ; 0 = jamais, 1 = force
-param([Parameter(Mandatory = $true)][string]$Dir)
+#   -Silent : mode installation (MSI, sans fenetre ni question) : journal dans first-run.log, Vulkan seulement si les outils sont deja la (rien telecharge par winget)
+param([Parameter(Mandatory = $true)][string]$Dir, [switch]$Silent)
 $ErrorActionPreference = "Stop"
+if ($Silent) { try { Start-Transcript -Path (Join-Path $Dir "first-run.log") -Force | Out-Null } catch { } }
 function Say($m) { Write-Host "[dashboard] $m" }
 # Les avertissements de pip/Python vont sur stderr : sous PowerShell 5.1 avec $ErrorActionPreference = "Stop" ils deviennent des erreurs rouges
 # (NativeCommandError) et interrompent l'installation. On les coupe a la source, puis chaque commande native passe par Invoke-Step.
 $env:PIP_DISABLE_PIP_VERSION_CHECK = "1"; $env:PIP_NO_WARN_SCRIPT_LOCATION = "1"; $env:PYTHONWARNINGS = "ignore"; $env:PYTHONUTF8 = "1"
+# Caches pip et fichiers temporaires dans le dossier d'installation (autre lecteur possible) : rien n'est ecrit dans le profil utilisateur (C:).
+$cache = Join-Path $Dir ".cache"; New-Item -ItemType Directory -Force (Join-Path $cache "tmp") | Out-Null
+$env:PIP_CACHE_DIR = Join-Path $cache "pip"; $env:TEMP = Join-Path $cache "tmp"; $env:TMP = $env:TEMP
 # Proxy : variable DASHBOARD_PROXY, sinon proxy systeme de l'utilisateur (pip ne lit que les variables d'environnement).
 $px = $env:DASHBOARD_PROXY
 if (-not $px -and -not $env:HTTPS_PROXY) {
@@ -121,7 +126,8 @@ if ($wantVk) {
   $missing = (-not $env:VULKAN_SDK -or -not (Get-Command cmake -ErrorAction SilentlyContinue) -or -not $hasBuild)
   # Consentement demande AVANT l'interface (cette etape precede le demarrage d'Electron) ; refus = LLM sur CPU, sans rien telecharger. DASHBOARD_VULKAN=1 = accord d'avance.
   $accept = $true
-  if ($missing -and $env:DASHBOARD_VULKAN -ne "1" -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+  if ($missing -and $Silent -and $env:DASHBOARD_VULKAN -ne "1") { $accept = $false; Say "   outils Vulkan absents : LLM sur CPU (pas de question pendant l'installation ; relance dashboard.cmd pour proposer le GPU)" }
+  elseif ($missing -and $env:DASHBOARD_VULKAN -ne "1" -and (Get-Command winget -ErrorAction SilentlyContinue)) {
     Write-Host ""
     Write-Host "GPU detecte : $(($gpus | ForEach-Object { $_.Name }) -join ', ')" -ForegroundColor Cyan
     Write-Host "Pour accelerer le LLM avec ce GPU, il faut telecharger et installer (plusieurs Go, quelques minutes) : SDK Vulkan, CMake, Build Tools C++."
@@ -174,5 +180,7 @@ elseif (-not $haveModel) {
 
 Set-Content $marker $version -Encoding ascii
 Write-Progress -Id 1 -Activity "Installation du Dashboard" -Completed
-Say "Installation terminee."
+Say "Installation terminee : tout est pret (environnements Python, MCP, modele LLM). Le Dashboard peut etre lance."
+if ($Silent) { Start-Sleep -Seconds 4 }
+if ($Silent) { try { Stop-Transcript | Out-Null } catch { } }
 exit 0

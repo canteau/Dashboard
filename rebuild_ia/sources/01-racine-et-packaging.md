@@ -1159,7 +1159,7 @@ esac
 
 ```
 
-<!-- FILE: packaging/windows/README.md sha256=2390cc8edcdc10846e84a4c0b392e6ae1a91deceb8cc01e8e808df6862eb6111 -->
+<!-- FILE: packaging/windows/README.md sha256=bb24007bb9e10ce54f24734d4bce36cfe75d018a00845e9ddb519cd5e9d9eb48 -->
 ````markdown
 # MSI Windows du Dashboard
 
@@ -1197,6 +1197,7 @@ les dépendances du front et le binaire **Electron pour Windows** dans un dossie
 winget install OpenJS.NodeJS.LTS Microsoft.DotNet.SDK.8
 dotnet tool install --global wix
 wix extension add --global WixToolset.Util.wixext
+wix extension add --global WixToolset.UI.wixext
 .\packaging\windows\build-msi.ps1 -Bump patch      # → dist-msi\Dashboard-<version>-x64.msi
 ```
 
@@ -1228,7 +1229,7 @@ signer le MSI avec `signtool` si besoin.
 
 ````
 
-<!-- FILE: packaging/windows/build-msi.ps1 sha256=96bedff1a90aea2c39aa5534b47bfe693ee1953f071c2a76c53de603c03c219d -->
+<!-- FILE: packaging/windows/build-msi.ps1 sha256=77aaf0f4a7fd81b5a468d35d0c85d691d0845983ce37f0f4924d34a122be7f3a -->
 ```powershell
 # Construit le MSI Windows du Dashboard : dist-msi\Dashboard-<version>-x64.msi
 #
@@ -1240,6 +1241,7 @@ signer le MSI avec `signtool` si besoin.
 # A lancer SOUS WINDOWS (x64) depuis le dossier du projet, avec : Node.js 18+ (npm), .NET SDK 6+ et WiX v4 :
 #   winget install OpenJS.NodeJS.LTS Microsoft.DotNet.SDK.8      puis      dotnet tool install --global wix
 #   wix extension add --global WixToolset.Util.wixext
+#   wix extension add --global WixToolset.UI.wixext
 # Le paquet embarque : Gateway (sans donnees ni venv), MCP (sans identifiants), front compile, Electron + node-pty (binaires Windows).
 # JAMAIS embarques : gateway\data, modeles, venv, configs MCP reelles, skills generes et MCP ajoutes par l'utilisateur.
 # Python 3.12 EMBARQUE (python.org, SHA-256 verifie) dans python\ ; first-run.ps1 fabrique les venv (gateway\.venv, mcp-one4all\Add-on-Mcp-Rag\.venv) apres installation, puis installe les dependances puis telecharge le modele 1.5B.
@@ -1344,7 +1346,17 @@ if ($perso) { Die ("donnees personnelles dans le paquet : " + ($perso.Path -join
 $Out = Join-Path $Root "dist-msi"; New-Item -ItemType Directory -Force $Out | Out-Null
 $Msi = Join-Path $Out "Dashboard-$ver-x64.msi"
 Write-Host "[msi] assemblage WiX"
-wix build -arch x64 -ext WixToolset.Util.wixext -d "Version=$ver" -d "StageDir=$Stage" -d "IconFile=$Root\packaging\windows\dashboard.ico" -o $Msi packaging\windows\dashboard.wxs
+# Licence affichee par l'assistant : LICENSE.md converti en RTF minimal (UTF-16 \uN, accents conserves)
+$lic = Join-Path $Root "dist-msi\licence.rtf"
+$rtf = New-Object System.Text.StringBuilder
+[void]$rtf.Append("{\rtf1\ansi\deff0{\fonttbl{\f0 Segoe UI;}}\f0\fs18 ")
+foreach ($c in (Get-Content (Join-Path $Root "LICENSE.md") -Encoding UTF8 -Raw).ToCharArray()) {
+  if ($c -eq "\") { [void]$rtf.Append("\\") } elseif ($c -eq "{") { [void]$rtf.Append("\{") } elseif ($c -eq "}") { [void]$rtf.Append("\}") }
+  elseif ($c -eq "`n") { [void]$rtf.Append("\par`n") } elseif ($c -eq "`r") { } elseif ([int]$c -gt 126) { [void]$rtf.Append("\u" + [int][int16][char]$c + "?") } else { [void]$rtf.Append($c) }
+}
+[void]$rtf.Append("}")
+Set-Content -Path $lic -Value $rtf.ToString() -Encoding ASCII
+wix build -arch x64 -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext -d "LicenseRtf=$lic" -d "Version=$ver" -d "StageDir=$Stage" -d "IconFile=$Root\packaging\windows\dashboard.ico" -o $Msi packaging\windows\dashboard.wxs
 if ($LASTEXITCODE -ne 0) { Die "wix build" }
 Write-Host "[msi] OK : $Msi ($([math]::Round((Get-Item $Msi).Length / 1MB)) Mo)"
 Write-Host "      installer : msiexec /i `"$Msi`"   (ou double-clic ; par utilisateur, sans droits administrateur)"
@@ -1547,17 +1559,17 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=6397eb96a74e925e19252551a6d5bb85ea1a03ecdeb3f6a4bb55c0ceb8d35ab2 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=3fb7364254f206e749c51f6bfd4ab5709dd50a8bface7a5e26541fae0b22be5d -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   MSI du Dashboard (WiX Toolset v4+). Construit par packaging/windows/build-msi.ps1, qui fournit :
-    -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>
+    -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>   -d LicenseRtf=<licence.rtf>
   Installation PAR UTILISATEUR dans %LOCALAPPDATA%\Programs\Dashboard : l'application ecrit ses donnees (tuiles, coffre,
   reglages, modeles) dans son propre dossier, il doit donc etre modifiable sans droits administrateur.
   Les environnements Python et le modele LLM sont crees au premier lancement par first-run.ps1 (voir dashboard.cmd).
 -->
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="Dashboard" Manufacturer="Canteau Cyril" Version="$(Version)" UpgradeCode="aa11bc25-97c7-4883-9670-7b30bfb760a4"
            Scope="perUser" Language="1036" Codepage="1252" InstallerVersion="500">
     <SummaryInformation Description="Dashboard - tableau de bord modulaire (skills, MCP, LLM local)" />
@@ -1567,11 +1579,15 @@ exit 0
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
     <Property Id="ARPNOMODIFY" Value="1" />
 
+    <!-- Dossier d'installation CHOISI par l'utilisateur (assistant WixUI_InstallDir, ex. D:\Dashboard) ; en silencieux : msiexec /i ... INSTALLFOLDER=D:\Dashboard.
+         Par defaut %LOCALAPPDATA%\Programs\Dashboard. Tout (donnees, venv, modeles, caches pip/temp) vit dans ce dossier : rien d'autre dans le profil que les raccourcis et 3 cles HKCU. -->
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsFolder" Name="Programs">
         <Directory Id="INSTALLFOLDER" Name="Dashboard" />
       </Directory>
     </StandardDirectory>
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(LicenseRtf)" />
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="AppMenuFolder" Name="Dashboard" />
     </StandardDirectory>
@@ -1587,9 +1603,11 @@ exit 0
     <ComponentGroup Id="Integration">
       <Component Id="Shortcuts" Directory="AppMenuFolder" Guid="*">
         <Shortcut Id="MenuShortcut" Name="Dashboard" Description="Tableau de bord modulaire (skills, MCP, LLM local)"
+                  Target="[INSTALLFOLDER]frontend\node_modules\electron\dist\electron.exe" Arguments="&quot;[INSTALLFOLDER]frontend&quot;" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <Shortcut Id="RepairShortcut" Name="Dashboard (reparer l'installation)" Description="Relance la preparation (Python, dependances, modele LLM) dans une console"
                   Target="[INSTALLFOLDER]dashboard.cmd" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
         <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Dashboard" Description="Tableau de bord modulaire (skills, MCP, LLM local)"
-                  Target="[INSTALLFOLDER]dashboard.cmd" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+                  Target="[INSTALLFOLDER]frontend\node_modules\electron\dist\electron.exe" Arguments="&quot;[INSTALLFOLDER]frontend&quot;" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
         <RemoveFolder Id="RmAppMenu" Directory="AppMenuFolder" On="uninstall" />
         <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
       </Component>
@@ -1611,7 +1629,14 @@ exit 0
     <!-- Start-Process detache le nettoyage (ShellExecute, sans heritage des tubes de QuietExec) : sinon l'action attendrait la fin de la suppression du dossier -->
     <SetProperty Id="WixQuietExecCmdLine" Action="SetCleanAll" Before="CleanAll" Sequence="execute" Value="powershell.exe -NoProfile -NonInteractive -Command &quot;Start-Process -FilePath cmd.exe -ArgumentList '/c','&quot;&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;&quot;' -WindowStyle Hidden&quot;" />
     <CustomAction Id="CleanAll" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="immediate" Return="ignore" />
+    <!-- Preparation PENDANT l'installation (environnements Python, dependances, modele LLM) : aucune console au lancement, le raccourci demarre Electron directement.
+         Action differee (apres la copie des fichiers, sous le compte de l'utilisateur) : `start /wait` ouvre une console VISIBLE qui affiche l'avancement (pip, modele LLM) et l'installation attend sa fin ; journal : first-run.log.
+         Return="ignore" : sans Internet l'installation aboutit quand meme, le raccourci « reparer l'installation » (dashboard.cmd) reprend la preparation.
+         [INSTALLFOLDER]. : le point evite que la barre oblique inverse finale echappe le guillemet de fin. -->
+    <SetProperty Id="FirstRun" Action="SetFirstRun" Before="FirstRun" Sequence="execute" Value="cmd.exe /c start &quot;Installation du Dashboard&quot; /wait powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent" />
+    <CustomAction Id="FirstRun" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
+      <Custom Action="FirstRun" After="InstallFiles" Condition="NOT REMOVE" />
       <Custom Action="CloseApp" Before="InstallValidate" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
       <Custom Action="CleanAll" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
@@ -1625,19 +1650,24 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/first-run.ps1 sha256=d537f3a72a97aebedbf921a383c14943672f2d8ef47ada2797f3e53c0ed43ab7 -->
+<!-- FILE: packaging/windows/first-run.ps1 sha256=042acd569080bb39f13fbaf9476b14c2524b31516ca0983469c4247f67702608 -->
 ```powershell
 # Premier lancement du Dashboard sous Windows (equivalent du postinst Linux) : dependances des 2 environnements Python
 # (interpreteur EMBARQUE par le MSI dans gateway\.venv et mcp-one4all\Add-on-Mcp-Rag\.venv), modele LLM local 1.5B. Rejouable : ne refait que ce qui manque ; refait les dependances si VERSION change.
 #   $env:DASHBOARD_SKIP_MODEL = "1"   ne telecharge pas le modele (LLM distant seul)
 #   $env:DASHBOARD_PROXY = "http://hote:port"   proxy pour pip et les telechargements (sinon : proxy Windows de l'utilisateur, detecte automatiquement)
 #   $env:DASHBOARD_VULKAN = "0|1"     Vulkan (GPU NVIDIA/AMD/Intel) : par defaut tente la compilation si un GPU est detecte (SDK Vulkan, CMake et Build Tools C++ installes par winget apres accord de l'utilisateur, sinon CPU) ; 0 = jamais, 1 = force
-param([Parameter(Mandatory = $true)][string]$Dir)
+#   -Silent : mode installation (MSI, sans fenetre ni question) : journal dans first-run.log, Vulkan seulement si les outils sont deja la (rien telecharge par winget)
+param([Parameter(Mandatory = $true)][string]$Dir, [switch]$Silent)
 $ErrorActionPreference = "Stop"
+if ($Silent) { try { Start-Transcript -Path (Join-Path $Dir "first-run.log") -Force | Out-Null } catch { } }
 function Say($m) { Write-Host "[dashboard] $m" }
 # Les avertissements de pip/Python vont sur stderr : sous PowerShell 5.1 avec $ErrorActionPreference = "Stop" ils deviennent des erreurs rouges
 # (NativeCommandError) et interrompent l'installation. On les coupe a la source, puis chaque commande native passe par Invoke-Step.
 $env:PIP_DISABLE_PIP_VERSION_CHECK = "1"; $env:PIP_NO_WARN_SCRIPT_LOCATION = "1"; $env:PYTHONWARNINGS = "ignore"; $env:PYTHONUTF8 = "1"
+# Caches pip et fichiers temporaires dans le dossier d'installation (autre lecteur possible) : rien n'est ecrit dans le profil utilisateur (C:).
+$cache = Join-Path $Dir ".cache"; New-Item -ItemType Directory -Force (Join-Path $cache "tmp") | Out-Null
+$env:PIP_CACHE_DIR = Join-Path $cache "pip"; $env:TEMP = Join-Path $cache "tmp"; $env:TMP = $env:TEMP
 # Proxy : variable DASHBOARD_PROXY, sinon proxy systeme de l'utilisateur (pip ne lit que les variables d'environnement).
 $px = $env:DASHBOARD_PROXY
 if (-not $px -and -not $env:HTTPS_PROXY) {
@@ -1750,7 +1780,8 @@ if ($wantVk) {
   $missing = (-not $env:VULKAN_SDK -or -not (Get-Command cmake -ErrorAction SilentlyContinue) -or -not $hasBuild)
   # Consentement demande AVANT l'interface (cette etape precede le demarrage d'Electron) ; refus = LLM sur CPU, sans rien telecharger. DASHBOARD_VULKAN=1 = accord d'avance.
   $accept = $true
-  if ($missing -and $env:DASHBOARD_VULKAN -ne "1" -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+  if ($missing -and $Silent -and $env:DASHBOARD_VULKAN -ne "1") { $accept = $false; Say "   outils Vulkan absents : LLM sur CPU (pas de question pendant l'installation ; relance dashboard.cmd pour proposer le GPU)" }
+  elseif ($missing -and $env:DASHBOARD_VULKAN -ne "1" -and (Get-Command winget -ErrorAction SilentlyContinue)) {
     Write-Host ""
     Write-Host "GPU detecte : $(($gpus | ForEach-Object { $_.Name }) -join ', ')" -ForegroundColor Cyan
     Write-Host "Pour accelerer le LLM avec ce GPU, il faut telecharger et installer (plusieurs Go, quelques minutes) : SDK Vulkan, CMake, Build Tools C++."
@@ -1803,7 +1834,9 @@ elseif (-not $haveModel) {
 
 Set-Content $marker $version -Encoding ascii
 Write-Progress -Id 1 -Activity "Installation du Dashboard" -Completed
-Say "Installation terminee."
+Say "Installation terminee : tout est pret (environnements Python, MCP, modele LLM). Le Dashboard peut etre lance."
+if ($Silent) { Start-Sleep -Seconds 4 }
+if ($Silent) { try { Stop-Transcript | Out-Null } catch { } }
 exit 0
 
 ```

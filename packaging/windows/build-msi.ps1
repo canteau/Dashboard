@@ -8,6 +8,7 @@
 # A lancer SOUS WINDOWS (x64) depuis le dossier du projet, avec : Node.js 18+ (npm), .NET SDK 6+ et WiX v4 :
 #   winget install OpenJS.NodeJS.LTS Microsoft.DotNet.SDK.8      puis      dotnet tool install --global wix
 #   wix extension add --global WixToolset.Util.wixext
+#   wix extension add --global WixToolset.UI.wixext
 # Le paquet embarque : Gateway (sans donnees ni venv), MCP (sans identifiants), front compile, Electron + node-pty (binaires Windows).
 # JAMAIS embarques : gateway\data, modeles, venv, configs MCP reelles, skills generes et MCP ajoutes par l'utilisateur.
 # Python 3.12 EMBARQUE (python.org, SHA-256 verifie) dans python\ ; first-run.ps1 fabrique les venv (gateway\.venv, mcp-one4all\Add-on-Mcp-Rag\.venv) apres installation, puis installe les dependances puis telecharge le modele 1.5B.
@@ -112,7 +113,17 @@ if ($perso) { Die ("donnees personnelles dans le paquet : " + ($perso.Path -join
 $Out = Join-Path $Root "dist-msi"; New-Item -ItemType Directory -Force $Out | Out-Null
 $Msi = Join-Path $Out "Dashboard-$ver-x64.msi"
 Write-Host "[msi] assemblage WiX"
-wix build -arch x64 -ext WixToolset.Util.wixext -d "Version=$ver" -d "StageDir=$Stage" -d "IconFile=$Root\packaging\windows\dashboard.ico" -o $Msi packaging\windows\dashboard.wxs
+# Licence affichee par l'assistant : LICENSE.md converti en RTF minimal (UTF-16 \uN, accents conserves)
+$lic = Join-Path $Root "dist-msi\licence.rtf"
+$rtf = New-Object System.Text.StringBuilder
+[void]$rtf.Append("{\rtf1\ansi\deff0{\fonttbl{\f0 Segoe UI;}}\f0\fs18 ")
+foreach ($c in (Get-Content (Join-Path $Root "LICENSE.md") -Encoding UTF8 -Raw).ToCharArray()) {
+  if ($c -eq "\") { [void]$rtf.Append("\\") } elseif ($c -eq "{") { [void]$rtf.Append("\{") } elseif ($c -eq "}") { [void]$rtf.Append("\}") }
+  elseif ($c -eq "`n") { [void]$rtf.Append("\par`n") } elseif ($c -eq "`r") { } elseif ([int]$c -gt 126) { [void]$rtf.Append("\u" + [int][int16][char]$c + "?") } else { [void]$rtf.Append($c) }
+}
+[void]$rtf.Append("}")
+Set-Content -Path $lic -Value $rtf.ToString() -Encoding ASCII
+wix build -arch x64 -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext -d "LicenseRtf=$lic" -d "Version=$ver" -d "StageDir=$Stage" -d "IconFile=$Root\packaging\windows\dashboard.ico" -o $Msi packaging\windows\dashboard.wxs
 if ($LASTEXITCODE -ne 0) { Die "wix build" }
 Write-Host "[msi] OK : $Msi ($([math]::Round((Get-Item $Msi).Length / 1MB)) Mo)"
 Write-Host "      installer : msiexec /i `"$Msi`"   (ou double-clic ; par utilisateur, sans droits administrateur)"

@@ -34,6 +34,7 @@ les dépendances du front et le binaire **Electron pour Windows** dans un dossie
 winget install OpenJS.NodeJS.LTS Microsoft.DotNet.SDK.8
 dotnet tool install --global wix
 wix extension add --global WixToolset.Util.wixext
+wix extension add --global WixToolset.UI.wixext
 .\packaging\windows\build-msi.ps1 -Bump patch      # → dist-msi\Dashboard-<version>-x64.msi
 ```
 

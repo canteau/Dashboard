@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   MSI du Dashboard (WiX Toolset v4+). Construit par packaging/windows/build-msi.ps1, qui fournit :
-    -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>
+    -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>   -d LicenseRtf=<licence.rtf>
   Installation PAR UTILISATEUR dans %LOCALAPPDATA%\Programs\Dashboard : l'application ecrit ses donnees (tuiles, coffre,
   reglages, modeles) dans son propre dossier, il doit donc etre modifiable sans droits administrateur.
   Les environnements Python et le modele LLM sont crees au premier lancement par first-run.ps1 (voir dashboard.cmd).
 -->
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="Dashboard" Manufacturer="Canteau Cyril" Version="$(Version)" UpgradeCode="aa11bc25-97c7-4883-9670-7b30bfb760a4"
            Scope="perUser" Language="1036" Codepage="1252" InstallerVersion="500">
     <SummaryInformation Description="Dashboard - tableau de bord modulaire (skills, MCP, LLM local)" />
@@ -16,11 +16,15 @@
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
     <Property Id="ARPNOMODIFY" Value="1" />
 
+    <!-- Dossier d'installation CHOISI par l'utilisateur (assistant WixUI_InstallDir, ex. D:\Dashboard) ; en silencieux : msiexec /i ... INSTALLFOLDER=D:\Dashboard.
+         Par defaut %LOCALAPPDATA%\Programs\Dashboard. Tout (donnees, venv, modeles, caches pip/temp) vit dans ce dossier : rien d'autre dans le profil que les raccourcis et 3 cles HKCU. -->
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsFolder" Name="Programs">
         <Directory Id="INSTALLFOLDER" Name="Dashboard" />
       </Directory>
     </StandardDirectory>
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(LicenseRtf)" />
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="AppMenuFolder" Name="Dashboard" />
     </StandardDirectory>
@@ -36,9 +40,11 @@
     <ComponentGroup Id="Integration">
       <Component Id="Shortcuts" Directory="AppMenuFolder" Guid="*">
         <Shortcut Id="MenuShortcut" Name="Dashboard" Description="Tableau de bord modulaire (skills, MCP, LLM local)"
+                  Target="[INSTALLFOLDER]frontend\node_modules\electron\dist\electron.exe" Arguments="&quot;[INSTALLFOLDER]frontend&quot;" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <Shortcut Id="RepairShortcut" Name="Dashboard (reparer l'installation)" Description="Relance la preparation (Python, dependances, modele LLM) dans une console"
                   Target="[INSTALLFOLDER]dashboard.cmd" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
         <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Dashboard" Description="Tableau de bord modulaire (skills, MCP, LLM local)"
-                  Target="[INSTALLFOLDER]dashboard.cmd" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+                  Target="[INSTALLFOLDER]frontend\node_modules\electron\dist\electron.exe" Arguments="&quot;[INSTALLFOLDER]frontend&quot;" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
         <RemoveFolder Id="RmAppMenu" Directory="AppMenuFolder" On="uninstall" />
         <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
       </Component>
@@ -60,7 +66,14 @@
     <!-- Start-Process detache le nettoyage (ShellExecute, sans heritage des tubes de QuietExec) : sinon l'action attendrait la fin de la suppression du dossier -->
     <SetProperty Id="WixQuietExecCmdLine" Action="SetCleanAll" Before="CleanAll" Sequence="execute" Value="powershell.exe -NoProfile -NonInteractive -Command &quot;Start-Process -FilePath cmd.exe -ArgumentList '/c','&quot;&quot;[INSTALLFOLDER]uninstall-clean.cmd&quot;&quot;' -WindowStyle Hidden&quot;" />
     <CustomAction Id="CleanAll" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="immediate" Return="ignore" />
+    <!-- Preparation PENDANT l'installation (environnements Python, dependances, modele LLM) : aucune console au lancement, le raccourci demarre Electron directement.
+         Action differee (apres la copie des fichiers, sous le compte de l'utilisateur) : `start /wait` ouvre une console VISIBLE qui affiche l'avancement (pip, modele LLM) et l'installation attend sa fin ; journal : first-run.log.
+         Return="ignore" : sans Internet l'installation aboutit quand meme, le raccourci « reparer l'installation » (dashboard.cmd) reprend la preparation.
+         [INSTALLFOLDER]. : le point evite que la barre oblique inverse finale echappe le guillemet de fin. -->
+    <SetProperty Id="FirstRun" Action="SetFirstRun" Before="FirstRun" Sequence="execute" Value="cmd.exe /c start &quot;Installation du Dashboard&quot; /wait powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]first-run.ps1&quot; -Dir &quot;[INSTALLFOLDER].&quot; -Silent" />
+    <CustomAction Id="FirstRun" DllEntry="WixQuietExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Execute="deferred" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
+      <Custom Action="FirstRun" After="InstallFiles" Condition="NOT REMOVE" />
       <Custom Action="CloseApp" Before="InstallValidate" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
       <Custom Action="CleanAll" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
