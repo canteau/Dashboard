@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=1f979b9c4243b652f0c2caea91c392779120eca0fb28f518f7c8daed590cb9fd -->
+<!-- FILE: VERSION sha256=07ce142af9edc6149ac02398590e3b03438b8ba179170bbab93716a3a9707d7b -->
 ```
-0.4.10
+0.4.11
 
 ```
 
@@ -1559,7 +1559,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=87162e2d732dc22090684611a378880cdd6bb5c494f12a611dad0637d9fe6f29 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=0f4ff843dbb2d5cf778a009f5c1691ede1ed8a950113abc4e01d4aa3707c533d -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1577,7 +1577,6 @@ exit 0
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="AppIcon" SourceFile="$(IconFile)" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
-    <Property Id="ARPNOMODIFY" Value="1" />
 
     <!-- Dossier d'installation CHOISI par l'utilisateur (assistant WixUI_InstallDir, ex. D:\Dashboard) ; en silencieux : msiexec /i ... INSTALLFOLDER=D:\Dashboard.
          Par defaut %LOCALAPPDATA%\Programs\Dashboard. Tout (donnees, venv, modeles, caches pip/temp) vit dans ce dossier : rien d'autre dans le profil que les raccourcis et 3 cles HKCU. -->

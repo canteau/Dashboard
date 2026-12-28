@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 7,
-  "sha256": "1f979b9c4243b652f0c2caea91c392779120eca0fb28f518f7c8daed590cb9fd"
+  "sha256": "07ce142af9edc6149ac02398590e3b03438b8ba179170bbab93716a3a9707d7b"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -131,8 +131,8 @@
  },
  "packaging/windows/dashboard.wxs": {
   "zone": "01-racine-et-packaging",
-  "bytes": 9909,
-  "sha256": "87162e2d732dc22090684611a378880cdd6bb5c494f12a611dad0637d9fe6f29"
+  "bytes": 9865,
+  "sha256": "0f4ff843dbb2d5cf778a009f5c1691ede1ed8a950113abc4e01d4aa3707c533d"
  },
  "packaging/windows/first-run.ps1": {
   "zone": "01-racine-et-packaging",
