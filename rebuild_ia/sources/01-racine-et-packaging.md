@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=4a4d96cd7b7e3beb5389359d789b089841ffe8086b1a91b2d4a52a816ace9c4a -->
+<!-- FILE: VERSION sha256=475c6465c22f0b504215629b5a7c80372f14c0ed114c9b788ed42e95a9c51489 -->
 ```
-0.4.13
+0.4.14
 
 ```
 
@@ -1559,7 +1559,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=4a53c3e292ddb5cfdc7d1953a0c75202444ef30a7d5d5c94d3b4f41ecd2a9ae3 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=8a5f391f8962eb5a9c458ae6a665c3314eeb8e7e3cb8759a7355002055416f88 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1580,9 +1580,11 @@ exit 0
 
     <!-- Dossier d'installation CHOISI par l'utilisateur (assistant WixUI_InstallDir, ex. D:\Dashboard) ; en silencieux : msiexec /i ... INSTALLFOLDER=D:\Dashboard.
          Par defaut C:\Dashboard (PAR MACHINE : un MSI par utilisateur ne peut pas creer le dossier Config.Msi a la racine d'un autre lecteur, erreur 5). Tout (donnees, venv, modeles, caches pip/temp) vit dans ce dossier : rien d'autre dans le profil que les raccourcis et 3 cles HKLM. -->
-    <StandardDirectory Id="WindowsVolumeFolder">
+    <StandardDirectory Id="TARGETDIR">
       <Directory Id="INSTALLFOLDER" Name="Dashboard" />
     </StandardDirectory>
+    <!-- Defaut = C:\Dashboard (racine du volume Windows) quand aucun dossier n'est memorise ni fourni en ligne de commande -->
+    <SetProperty Id="INSTALLFOLDER" Value="[WindowsVolume]Dashboard" Before="CostFinalize" Sequence="first" Condition="NOT INSTALLFOLDER" />
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <!-- Mise a jour (dossier deja memorise) : l'ecran « Dossier de destination » est saute (licence -> pret a installer) ; premiere installation : il est propose -->
     <Property Id="INSTALLDIRSAVED"><RegistrySearch Id="RsInstallDirSaved" Root="HKLM" Key="Software\Dashboard" Name="InstallDir" Type="raw" /></Property>
