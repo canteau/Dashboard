@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=475c6465c22f0b504215629b5a7c80372f14c0ed114c9b788ed42e95a9c51489 -->
+<!-- FILE: VERSION sha256=3ef06a0f7df0d7628ea8ab23ccb6a09baf828f624009fdc9968080c98774f6d1 -->
 ```
-0.4.14
+0.4.15
 
 ```
 
@@ -1559,7 +1559,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=8a5f391f8962eb5a9c458ae6a665c3314eeb8e7e3cb8759a7355002055416f88 -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=fa9b2f9e43ceb27fddf8310137f5dd0192be42a99dcb1ea330398cc816bced12 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1580,7 +1580,8 @@ exit 0
 
     <!-- Dossier d'installation CHOISI par l'utilisateur (assistant WixUI_InstallDir, ex. D:\Dashboard) ; en silencieux : msiexec /i ... INSTALLFOLDER=D:\Dashboard.
          Par defaut C:\Dashboard (PAR MACHINE : un MSI par utilisateur ne peut pas creer le dossier Config.Msi a la racine d'un autre lecteur, erreur 5). Tout (donnees, venv, modeles, caches pip/temp) vit dans ce dossier : rien d'autre dans le profil que les raccourcis et 3 cles HKLM. -->
-    <StandardDirectory Id="TARGETDIR">
+    <!-- Racine ProgramFiles64Folder : exigee par WiX pour les GUID automatiques ; le chemin reel est impose ci-dessous -->
+    <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="Dashboard" />
     </StandardDirectory>
     <!-- Defaut = C:\Dashboard (racine du volume Windows) quand aucun dossier n'est memorise ni fourni en ligne de commande -->

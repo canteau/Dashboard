@@ -17,7 +17,8 @@
 
     <!-- Dossier d'installation CHOISI par l'utilisateur (assistant WixUI_InstallDir, ex. D:\Dashboard) ; en silencieux : msiexec /i ... INSTALLFOLDER=D:\Dashboard.
          Par defaut C:\Dashboard (PAR MACHINE : un MSI par utilisateur ne peut pas creer le dossier Config.Msi a la racine d'un autre lecteur, erreur 5). Tout (donnees, venv, modeles, caches pip/temp) vit dans ce dossier : rien d'autre dans le profil que les raccourcis et 3 cles HKLM. -->
-    <StandardDirectory Id="TARGETDIR">
+    <!-- Racine ProgramFiles64Folder : exigee par WiX pour les GUID automatiques ; le chemin reel est impose ci-dessous -->
+    <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="Dashboard" />
     </StandardDirectory>
     <!-- Defaut = C:\Dashboard (racine du volume Windows) quand aucun dossier n'est memorise ni fourni en ligne de commande -->
