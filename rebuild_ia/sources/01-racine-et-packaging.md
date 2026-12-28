@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=8dc19b59c6f48b20d0e0a6c88776e3ba06ec397e58c41694a785ad610ba67df2 -->
+<!-- FILE: VERSION sha256=1c43c7b1a49f08db663e5ab8b3fc9e3ff84743543ce0b5e2a5fc3c2d33c574e6 -->
 ```
-0.4.8
+0.4.9
 
 ```
 
@@ -1559,7 +1559,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=3fb7364254f206e749c51f6bfd4ab5709dd50a8bface7a5e26541fae0b22be5d -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=366b96e357a22f1b5739ac055624db34983c280fb44b1b6ad0c5b47ea048dd97 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1593,6 +1593,8 @@ exit 0
     </StandardDirectory>
 
     <!-- Chemins des environnements Python, relus a la desinstallation pour les supprimer (le reste du dossier est efface par uninstall-clean.cmd) -->
+    <!-- Dossier choisi a l'installation precedente : relu ici, donc une mise a jour reste sur le meme lecteur (sans cela elle reviendrait au dossier par defaut) -->
+    <Property Id="INSTALLFOLDER"><RegistrySearch Id="RsInstallDir" Root="HKCU" Key="Software\Dashboard" Name="InstallDir" Type="directory" /></Property>
     <Property Id="GWVENV"><RegistrySearch Id="RsGwVenv" Root="HKCU" Key="Software\Dashboard" Name="GatewayVenv" Type="raw" /></Property>
     <Property Id="MCPVENV"><RegistrySearch Id="RsMcpVenv" Root="HKCU" Key="Software\Dashboard" Name="McpVenv" Type="raw" /></Property>
 
@@ -1613,6 +1615,7 @@ exit 0
       </Component>
       <Component Id="Cleanup" Directory="INSTALLFOLDER" Guid="*">
         <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="GatewayVenv" Type="string" Value="[INSTALLFOLDER]gateway\.venv" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" />
         <RegistryValue Root="HKCU" Key="Software\Dashboard" Name="McpVenv" Type="string" Value="[INSTALLFOLDER]mcp-one4all\Add-on-Mcp-Rag\.venv" />
       </Component>
     </ComponentGroup>
