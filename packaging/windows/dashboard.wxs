@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   MSI du Dashboard (WiX Toolset v4+). Construit par packaging/windows/build-msi.ps1, qui fournit :
-    -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>   -d LicenseRtf=<licence.rtf>
+    -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>   -d LicenseRtf=<licence.rtf>   -d ImgDir=<dossier des installer-*.bmp>
   Installation PAR MACHINE (invite UAC) dans un dossier modifiable par l'utilisateur (%LOCALAPPDATA%\Programs\Dashboard par defaut, comme avant) : l'application ecrit ses donnees (tuiles, coffre,
   reglages, modeles) dans son propre dossier, il doit donc etre modifiable sans droits administrateur.
   Les environnements Python et le modele LLM sont crees au premier lancement par first-run.ps1 (voir dashboard.cmd).
@@ -30,6 +30,8 @@
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg" Order="5" Condition="NOT Installed AND INSTALLDIRSAVED" />
     </UI>
     <WixVariable Id="WixUILicenseRtf" Value="$(LicenseRtf)" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.ImgDir)\installer-dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.ImgDir)\installer-banner.bmp" />
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="AppMenuFolder" Name="Dashboard" />
     </StandardDirectory>

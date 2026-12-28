@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=652baa3455d4d7859b79e5d31d59bb76519f20df3d074cc3ad30ff75aa927abe -->
+<!-- FILE: VERSION sha256=ce5a9d8bac793d537c96e857ee8208e0e44ef680706724a624da8174121d6453 -->
 ```
-0.4.17
+0.4.18
 
 ```
 
@@ -1159,7 +1159,7 @@ esac
 
 ```
 
-<!-- FILE: packaging/windows/README.md sha256=01f8880ea1bc0f050598421bbb4ad4c9825025e5d2b3ba92ba5a1063d3985f07 -->
+<!-- FILE: packaging/windows/README.md sha256=0f7239dc7f027a7d578dbfa3dec1a1da0206a867eb795c58159798f75049f17c -->
 ````markdown
 # MSI Windows du Dashboard
 
@@ -1225,11 +1225,11 @@ signer le MSI avec `signtool` si besoin.
 ## Fichiers
 
 `build-msi.ps1` (préparation + `wix build`), `dashboard.wxs` (définition WiX v4), `dashboard.cmd` (lanceur), `first-run.ps1`
-(installation des dépendances), `dashboard.ico` (générée depuis `packaging/debian/dashboard.svg`).
+(installation des dépendances), `installer-dialog.bmp` / `installer-banner.bmp` (images de l'assistant, tirées de la capture du thème Braise), `dashboard.ico` (générée depuis `packaging/debian/dashboard.svg`).
 
 ````
 
-<!-- FILE: packaging/windows/build-msi.ps1 sha256=77aaf0f4a7fd81b5a468d35d0c85d691d0845983ce37f0f4924d34a122be7f3a -->
+<!-- FILE: packaging/windows/build-msi.ps1 sha256=b280d834606d0d229a76ba65ed6729b86e65a23f5d9c667e324b9b748ba63757 -->
 ```powershell
 # Construit le MSI Windows du Dashboard : dist-msi\Dashboard-<version>-x64.msi
 #
@@ -1356,7 +1356,7 @@ foreach ($c in (Get-Content (Join-Path $Root "LICENSE.md") -Encoding UTF8 -Raw).
 }
 [void]$rtf.Append("}")
 Set-Content -Path $lic -Value $rtf.ToString() -Encoding ASCII
-wix build -arch x64 -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext -d "LicenseRtf=$lic" -d "Version=$ver" -d "StageDir=$Stage" -d "IconFile=$Root\packaging\windows\dashboard.ico" -o $Msi packaging\windows\dashboard.wxs
+wix build -arch x64 -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext -d "LicenseRtf=$lic" -d "ImgDir=$Root\packaging\windows" -d "Version=$ver" -d "StageDir=$Stage" -d "IconFile=$Root\packaging\windows\dashboard.ico" -o $Msi packaging\windows\dashboard.wxs
 if ($LASTEXITCODE -ne 0) { Die "wix build" }
 Write-Host "[msi] OK : $Msi ($([math]::Round((Get-Item $Msi).Length / 1MB)) Mo)"
 Write-Host "      installer : msiexec /i `"$Msi`"   (ou double-clic ; par utilisateur, sans droits administrateur)"
@@ -1559,12 +1559,12 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=ae4611d4b01e62efb6883f12399e1be2824ff29c0ea59af9ce422ef79c20d82b -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=591e0120c4a999f5cb624ccb6c0076778e9b582bbee0a73c45d5e10ca2d04de7 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   MSI du Dashboard (WiX Toolset v4+). Construit par packaging/windows/build-msi.ps1, qui fournit :
-    -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>   -d LicenseRtf=<licence.rtf>
+    -d Version=X.Y.Z   -d StageDir=<dossier de l'application preparee>   -d IconFile=<dashboard.ico>   -d LicenseRtf=<licence.rtf>   -d ImgDir=<dossier des installer-*.bmp>
   Installation PAR MACHINE (invite UAC) dans un dossier modifiable par l'utilisateur (%LOCALAPPDATA%\Programs\Dashboard par defaut, comme avant) : l'application ecrit ses donnees (tuiles, coffre,
   reglages, modeles) dans son propre dossier, il doit donc etre modifiable sans droits administrateur.
   Les environnements Python et le modele LLM sont crees au premier lancement par first-run.ps1 (voir dashboard.cmd).
@@ -1593,6 +1593,8 @@ exit 0
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg" Order="5" Condition="NOT Installed AND INSTALLDIRSAVED" />
     </UI>
     <WixVariable Id="WixUILicenseRtf" Value="$(LicenseRtf)" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.ImgDir)\installer-dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.ImgDir)\installer-banner.bmp" />
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="AppMenuFolder" Name="Dashboard" />
     </StandardDirectory>

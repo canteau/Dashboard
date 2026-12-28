@@ -123,7 +123,7 @@ foreach ($c in (Get-Content (Join-Path $Root "LICENSE.md") -Encoding UTF8 -Raw).
 }
 [void]$rtf.Append("}")
 Set-Content -Path $lic -Value $rtf.ToString() -Encoding ASCII
-wix build -arch x64 -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext -d "LicenseRtf=$lic" -d "Version=$ver" -d "StageDir=$Stage" -d "IconFile=$Root\packaging\windows\dashboard.ico" -o $Msi packaging\windows\dashboard.wxs
+wix build -arch x64 -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext -d "LicenseRtf=$lic" -d "ImgDir=$Root\packaging\windows" -d "Version=$ver" -d "StageDir=$Stage" -d "IconFile=$Root\packaging\windows\dashboard.ico" -o $Msi packaging\windows\dashboard.wxs
 if ($LASTEXITCODE -ne 0) { Die "wix build" }
 Write-Host "[msi] OK : $Msi ($([math]::Round((Get-Item $Msi).Length / 1MB)) Mo)"
 Write-Host "      installer : msiexec /i `"$Msi`"   (ou double-clic ; par utilisateur, sans droits administrateur)"

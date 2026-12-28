@@ -62,4 +62,4 @@ signer le MSI avec `signtool` si besoin.
 ## Fichiers
 
 `build-msi.ps1` (préparation + `wix build`), `dashboard.wxs` (définition WiX v4), `dashboard.cmd` (lanceur), `first-run.ps1`
-(installation des dépendances), `dashboard.ico` (générée depuis `packaging/debian/dashboard.svg`).
+(installation des dépendances), `installer-dialog.bmp` / `installer-banner.bmp` (images de l'assistant, tirées de la capture du thème Braise), `dashboard.ico` (générée depuis `packaging/debian/dashboard.svg`).
