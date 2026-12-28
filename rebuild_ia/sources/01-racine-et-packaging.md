@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=529684c650a5335731228b9f9f7dc66438a6e00a1afef8d3e7086baee7698292 -->
+<!-- FILE: VERSION sha256=ab9c79e91f7231f0338e1508172237d4aecb60174944b4a1502ce1fa4fd58f64 -->
 ```
-0.4.20
+0.4.21
 
 ```
 
@@ -1559,7 +1559,7 @@ exit 0
 
 ```
 
-<!-- FILE: packaging/windows/dashboard.wxs sha256=4289b9da440368db48f0df7dfaa433d779394444c7673e73eb824223a1f8ad4c -->
+<!-- FILE: packaging/windows/dashboard.wxs sha256=f16e0356d55ab0d981d7c0db96b855e6daf7af649eeda794456fa8b13fba3d52 -->
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -1588,7 +1588,10 @@ exit 0
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <!-- Mise a jour (dossier deja memorise) : l'ecran « Dossier de destination » est saute (licence -> pret a installer) ; premiere installation : il est propose -->
     <Property Id="INSTALLDIRSAVED"><RegistrySearch Id="RsInstallDirSaved" Root="HKLM" Key="Software\Dashboard" Name="InstallDir" Type="raw" /></Property>
+    <!-- Texte de la barre d'etat pendant FirstRun (la barre n'avance pas : preparation Python + telechargement du modele LLM, plusieurs minutes) et texte de l'ecran final -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Le modele de langage (LLM local, environ 1,1 Go) a ete telecharge pendant l'installation. / The local language model (LLM, about 1.1 GB) was downloaded during setup." />
     <UI>
+      <ProgressText Action="FirstRun" Message="Preparation en cours - Python, dependances et telechargement du modele de langage LLM (environ 1,1 Go) : plusieurs minutes, la barre ne bouge pas. / Setting up - Python, dependencies and downloading the LLM language model (about 1.1 GB): several minutes, the bar will not move." />
       <Publish Dialog="LicenseAgreementDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="5" Condition="LicenseAccepted = &quot;1&quot; AND INSTALLDIRSAVED" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg" Order="5" Condition="NOT Installed AND INSTALLDIRSAVED" />
     </UI>

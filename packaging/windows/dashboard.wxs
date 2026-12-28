@@ -25,7 +25,10 @@
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <!-- Mise a jour (dossier deja memorise) : l'ecran « Dossier de destination » est saute (licence -> pret a installer) ; premiere installation : il est propose -->
     <Property Id="INSTALLDIRSAVED"><RegistrySearch Id="RsInstallDirSaved" Root="HKLM" Key="Software\Dashboard" Name="InstallDir" Type="raw" /></Property>
+    <!-- Texte de la barre d'etat pendant FirstRun (la barre n'avance pas : preparation Python + telechargement du modele LLM, plusieurs minutes) et texte de l'ecran final -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Le modele de langage (LLM local, environ 1,1 Go) a ete telecharge pendant l'installation. / The local language model (LLM, about 1.1 GB) was downloaded during setup." />
     <UI>
+      <ProgressText Action="FirstRun" Message="Preparation en cours - Python, dependances et telechargement du modele de langage LLM (environ 1,1 Go) : plusieurs minutes, la barre ne bouge pas. / Setting up - Python, dependencies and downloading the LLM language model (about 1.1 GB): several minutes, the bar will not move." />
       <Publish Dialog="LicenseAgreementDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="5" Condition="LicenseAccepted = &quot;1&quot; AND INSTALLDIRSAVED" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg" Order="5" Condition="NOT Installed AND INSTALLDIRSAVED" />
     </UI>
