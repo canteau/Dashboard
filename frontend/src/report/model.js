@@ -8,6 +8,31 @@ export const BLOCK_TYPES = ["kpi", "combo", "rank", "mix", "table", "funnel"];
 export const AGGS = ["last", "first", "sum", "avg", "min", "max", "count"];
 export const FORMATS = ["auto", "int", "dec1", "dec2", "compact", "percent"];
 export const SPANS = [3, 4, 6, 8, 12]; // largeur en colonnes d'une grille de 12
+// Actualisation automatique : `refresh` = minutes ; null/absent = réglage par défaut du Dashboard ; 0 = manuelle ; toute autre valeur est respectée telle quelle
+// (180 = toutes les 180 minutes). Les raccourcis ne sont que des valeurs toutes faites.
+export const REFRESH_PRESETS = [5, 15, 30, 60, 240, 1440];
+export const REFRESH_MAX = 10080; // une semaine
+// Une durée n'est prise en compte que si c'est un nombre (ou un texte numérique) fini ; tout le reste = réglage du Dashboard.
+const refreshValue = (rep) => { const v = rep && rep.refresh; return (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && Number.isFinite(Number(v)) ? Number(v) : null; };
+export function everyMinutes(rep, dflt = 30) {
+  const n = refreshValue(rep);
+  return n === null ? Math.max(0, Number(dflt) || 0) : Math.min(REFRESH_MAX, Math.max(0, Math.round(n)));
+}
+export const refreshMode = (rep) => { const n = refreshValue(rep); return n === null ? "default" : n === 0 ? "manual" : REFRESH_PRESETS.includes(n) ? String(n) : "custom"; };
+
+// Styles visuels prédéfinis : un fond (`style`) et une palette (`accent`, 4 couleurs). Ils ne touchent JAMAIS aux données ni aux blocs :
+// un clic change seulement l'habillage, puis chacun reste libre de modifier les couleurs une à une.
+export const REPORT_STYLES = [
+  { id: "paper", label: "Papier classique", style: "paper", accent: ["#c0143c", "#0d9488", "#b45309", "#15803d"] },
+  { id: "pastel", label: "Pastel doux", style: "paper", accent: ["#e0788a", "#7db4bd", "#f0b47f", "#9bc4a0"] },
+  { id: "amber", label: "Ambre", style: "paper", accent: ["#e8833a", "#7db4bd", "#f0b47f", "#c0143c"] },
+  { id: "ocean", label: "Océan", style: "paper", accent: ["#2f6fdd", "#14a3c7", "#8b6fe0", "#27b39a"] },
+  { id: "contrast", label: "Contraste", style: "paper", accent: ["#1f2937", "#d9363e", "#2f6fdd", "#1e9e57"] },
+  { id: "night", label: "Nuit douce", style: "themed", accent: ["#8aa8f5", "#9ed07a", "#e5b567", "#c0a0f0"] },
+  { id: "ember", label: "Braise", style: "themed", accent: ["#f5a524", "#ef5350", "#fb8c3c", "#fbc94d"] },
+];
+export const styleOf = (rep) => (REPORT_STYLES.find((x) => x.style === rep.style && x.accent.length === (rep.accent || []).length && x.accent.every((c, i) => c.toLowerCase() === String(rep.accent[i]).toLowerCase())) || {}).id || "";
+
 export const SOURCE_KINDS = ["http", "mcp", "sheet", "paste"];
 
 export const uid = () => Math.random().toString(36).slice(2, 8);
@@ -52,16 +77,28 @@ export function normRows(x) {
   }
   if (isObj(x)) {
     const vals = Object.values(x);
+    // colonnes séparées ({labels: […], values: […]}) -> une ligne par position
+    if (vals.length > 1 && vals.every((v) => Array.isArray(v) && v.length === vals[0].length && v.every((c) => !c || typeof c !== "object")) && vals[0].length)
+      return vals[0].map((_, i) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v[i]])));
     if (vals.length && vals.every(isObj)) return Object.entries(x).map(([key, v]) => ({ key, ...v }));
     if (vals.length && vals.every((v) => !v || typeof v !== "object")) return Object.entries(x).map(([key, value]) => ({ key, value }));
   }
   return [];
 }
 
+// Dictionnaire d'éléments de même forme ({"srv1": {cpu…}, "srv2": {cpu…}}) : chaque entrée est une ligne, pas une enveloppe.
+function isRecordMap(x) {
+  const vals = Object.values(x);
+  if (vals.length < 2 || !vals.every((v) => isObj(v) && !Object.values(v).some(Array.isArray))) return false;
+  const keys = Object.keys(vals[0]);
+  return keys.length > 0 && vals.every((v) => keys.filter((k) => k in v).length * 2 >= keys.length);
+}
+
 // Tableau d'objets le plus proche de la racine (sert quand le bloc n'indique pas de chemin).
 export function findRows(data, depth = 0) {
   if (Array.isArray(data)) return normRows(data);
   if (!isObj(data) || depth > 3) return [];
+  if (isRecordMap(data)) return normRows(data);
   for (const v of Object.values(data)) if (Array.isArray(v) && v.length && v.every(isObj)) return v;
   for (const v of Object.values(data)) if (isObj(v)) { const r = findRows(v, depth + 1); if (r.length) return r; }
   return normRows(data);
@@ -97,6 +134,39 @@ export function listPaths(data) {
   };
   walk(data, "", 0);
   return out.filter(Boolean);
+}
+
+// Aperçu de ce que la source a renvoyé, aplati en lignes (objets, listes, valeurs) avec un exemple de valeur : alimente l'explorateur
+// « Données reçues ». Pour une liste, `fields` donne les champs de la première ligne avec leur exemple. Ne lève jamais d'exception.
+const sampleOf = (v) => (v === null ? "null" : typeof v === "string" ? (v.length > 40 ? v.slice(0, 40) + "…" : v) : typeof v === "object" ? "…" : String(v));
+export function itemFields(item, maxFields = 30) {
+  const out = [];
+  const walk = (o, p, d) => {
+    for (const [k, v] of Object.entries(o || {})) {
+      if (out.length >= maxFields) return;
+      if (isObj(v) && d < 2) walk(v, p + k + ".", d + 1);
+      else if (!Array.isArray(v)) out.push({ path: p + k, sample: sampleOf(v) });
+    }
+  };
+  if (isObj(item)) walk(item, "", 0);
+  return out;
+}
+export function outline(data, maxDepth = 3, maxNodes = 80) {
+  const out = [];
+  try {
+    const walk = (v, path, key, d) => {
+      if (out.length >= maxNodes) return;
+      if (Array.isArray(v)) { out.push({ path, key, depth: d, type: "list", n: v.length, fields: itemFields(v.find((x) => x != null)) }); return; }
+      if (isObj(v)) {
+        if (path) out.push({ path, key, depth: d, type: "object", n: Object.keys(v).length });
+        if (d < maxDepth) for (const [k, x] of Object.entries(v).slice(0, 40)) walk(x, path ? path + "." + k : k, k, d + 1);
+        return;
+      }
+      out.push({ path, key, depth: d, type: "value", sample: sampleOf(v) });
+    };
+    walk(data, "", "", 0);
+  } catch { /* données inattendues : aperçu partiel */ }
+  return out;
 }
 
 export function aggregate(vals, kind) {
@@ -162,7 +232,11 @@ function rowsFromSheet(wb, name) {
 export function parsePaste(text) {
   const s = String(text || "").trim();
   if (!s) return [];
-  try { return JSON.parse(s); } catch { /* pas du JSON : CSV */ }
+  try { return JSON.parse(s); } catch { /* pas un document JSON */ }
+  const lines = s.split("\n").map((l) => l.trim()).filter(Boolean); // NDJSON : un objet JSON par ligne (journaux)
+  if (lines.every((l) => l.startsWith("{"))) {
+    try { return lines.map((l) => JSON.parse(l)); } catch { throw new Error("JSON invalide"); }
+  }
   const grid = parseCsv(s);
   if (grid.length < 2) throw new Error("JSON invalide ou CSV sans lignes");
   return grid;
@@ -183,6 +257,44 @@ export async function loadSource(src, reportId) {
 
 // ---------- Exemple fourni (démonstration + captures) ----------
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep"];
+// Exemple d'exploitation informatique : métriques par serveur (dictionnaire), journaux, services et pipeline.
+export function opsReport(lang = "fr") {
+  const fr = String(lang).startsWith("fr");
+  const data = {
+    kpis: [
+      { name: fr ? "Disponibilité" : "Availability", value: 99.94, prev: 99.87 },
+      { name: fr ? "Erreurs 5xx (24 h)" : "5xx errors (24 h)", value: 182, prev: 240 },
+      { name: fr ? "Latence p95 (ms)" : "p95 latency (ms)", value: 312, prev: 287 },
+      { name: fr ? "Incidents ouverts" : "Open incidents", value: 3, prev: 5 },
+    ],
+    hourly: ["08h", "09h", "10h", "11h", "12h", "13h", "14h", "15h", "16h"].map((hour, i) => ({ hour, requests: [4100, 9800, 12400, 11900, 7600, 8300, 11200, 12900, 10400][i], p95: [210, 260, 340, 318, 240, 250, 305, 362, 312][i] })),
+    servers: { "web-01": { cpu: 62, state: "OK" }, "web-02": { cpu: 71, state: "OK" }, "db-01": { cpu: 88, state: "WARN" }, "cache-01": { cpu: 34, state: "OK" }, "batch-01": { cpu: 93, state: "CRIT" } },
+    levels: [{ level: "INFO", share: 82 }, { level: "WARN", share: 14 }, { level: "ERROR", share: 4 }],
+    services: [
+      { name: "api", p95: 312, errors: 0.4, pods: 6 }, { name: "auth", p95: 98, errors: 0.1, pods: 3 },
+      { name: "search", p95: 540, errors: 2.3, pods: 4 }, { name: "billing", p95: 221, errors: 0.2, pods: 2 },
+    ],
+    pipeline: [{ step: "Commits", n: 240 }, { step: "Builds", n: 212 }, { step: "Tests OK", n: 190 }, { step: fr ? "Déploiements" : "Deployments", n: 41 }],
+  };
+  const sid = "ops";
+  const kpi = (i, extra) => ({ id: uid(), type: "kpi", span: 3, title: data.kpis[i].name, src: sid, cfg: { rows: "kpis", row: i, value: "value", agg: "last", delta: "field", deltaPath: "prev", ...extra } });
+  return {
+    version: 1, title: fr ? "Production informatique" : "IT production", subtitle: fr ? "Données d'exemple (à remplacer par vos sources)" : "Sample data (replace with your sources)",
+    style: "paper", refresh: 0, accent: ["#2563eb", "#0d9488", "#b45309", "#15803d"],
+    sources: [{ id: sid, name: fr ? "Exemple" : "Sample", kind: "paste", text: JSON.stringify(data, null, 1) }],
+    blocks: [
+      kpi(0, { suffix: " %", fmt: "dec2" }), kpi(1, { fmt: "int", invert: true }), kpi(2, { suffix: " ms", fmt: "int", invert: true }), kpi(3, { fmt: "int", invert: true }),
+      { id: uid(), type: "combo", span: 12, title: fr ? "Charge et latence" : "Load and latency", sub: fr ? "Requêtes (colonnes) et latence p95 (courbe)" : "Requests (columns) and p95 latency (line)", src: sid,
+        cfg: { rows: "hourly", x: "hour", series: [{ path: "requests", kind: "bar", axis: 0, label: fr ? "Requêtes" : "Requests", fmt: "compact" }, { path: "p95", kind: "line", axis: 1, label: "p95", suffix: " ms", fmt: "int" }] } },
+      { id: uid(), type: "rank", span: 6, title: fr ? "Processeur par serveur" : "CPU per server", sub: fr ? "Charge et état" : "Load and state", src: sid, cfg: { rows: "servers", label: "key", value: "cpu", grade: "state", max: 100, hot: 85, suffix: " %" } },
+      { id: uid(), type: "mix", span: 6, title: fr ? "Journaux par niveau" : "Logs by level", sub: "", src: sid, cfg: { rows: "levels", label: "level", value: "share", mode: "stack", suffix: " %" } },
+      { id: uid(), type: "table", span: 6, title: fr ? "Services" : "Services", sub: "", src: sid,
+        cfg: { rows: "services", cols: [{ path: "name", label: fr ? "Service" : "Service" }, { path: "p95", label: "p95", suffix: " ms", fmt: "int" }, { path: "errors", label: fr ? "Erreurs" : "Errors", suffix: " %", fmt: "dec1" }, { path: "pods", label: "Pods", fmt: "int" }] } },
+      { id: uid(), type: "funnel", span: 6, title: fr ? "Chaîne de livraison" : "Delivery pipeline", sub: fr ? "Sur 7 jours" : "Last 7 days", src: sid, cfg: { rows: "pipeline", label: "step", value: "n", fmt: "int" } },
+    ],
+  };
+}
+
 export function demoReport(lang = "fr") {
   const fr = String(lang).startsWith("fr");
   const months = fr ? MONTHS : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"];

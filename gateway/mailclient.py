@@ -6,6 +6,7 @@
 - POP3 : `download` = false → lecture directe sur le serveur, rien n'est copié ; `download` = true → « Relever »
   copie les nouveaux messages dans `data/mail/<compte>/` (.eml) puis les supprime du serveur.
 """
+import base64
 import email
 import email.policy
 import email.utils
@@ -131,7 +132,14 @@ def list_accounts() -> list[dict]:
     return [_public(a) for a in _load()]
 
 
+def _require_unsealed() -> None:
+    from vault import vault
+    if not vault.is_unlocked():  # avant tout test réseau : inutile d'essayer ce qu'on ne pourra pas enregistrer
+        raise MailError("toute écriture dans le coffre n'est possible que s'il est descellé", 401)
+
+
 def add_account(d: dict) -> dict:
+    _require_unsealed()
     a = _clean(d)
     test(a)  # connexion réelle avant d'enregistrer : erreur claire si hôte/identifiants faux
     a["id"] = uuid.uuid4().hex[:10]
@@ -141,6 +149,7 @@ def add_account(d: dict) -> dict:
 
 
 def update_account(account_id: str, d: dict) -> dict:
+    _require_unsealed()
     old = _get(account_id)
     merged = {**old, **d}
     if not d.get("password"):
@@ -238,25 +247,47 @@ def _summary(msg, uid: str, seen: bool, flagged: bool = False) -> dict:
             "date": date, "seen": seen, "flagged": flagged}
 
 
+MAX_HTML = 2_000_000    # au-delà, seul le texte est affiché
+MAX_INLINE = 5_000_000  # total des images intégrées recopiées dans la page
+INLINE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp")
+
+
+def _inline_images(html: str, images: dict) -> str:
+    """Remplace « cid:… » par l'image elle-même : aucune connexion n'est nécessaire pour l'afficher."""
+    used = 0
+    for cid, (ctype, data) in images.items():
+        ref = f"cid:{cid}"
+        if ref not in html or used + len(data) > MAX_INLINE:
+            continue
+        used += len(data)
+        uri = f"data:{ctype};base64,{base64.b64encode(data).decode()}"
+        html = re.sub(re.escape(ref) + r"(?=[\s\"'>)&]|$)", lambda _m: uri, html)
+    return html
+
+
 def _body(msg) -> dict:
-    text, html, atts = "", "", []
+    text, html, atts, images = "", "", [], {}
     for part in msg.walk():
         if part.is_multipart():
             continue
         ctype, fn = part.get_content_type(), part.get_filename()
+        cid = str(part.get("Content-ID") or "").strip().strip("<>")
+        if cid and ctype in INLINE_TYPES:
+            images[cid] = (ctype, part.get_payload(decode=True) or b"")
         if fn or part.get_content_disposition() == "attachment":
             atts.append({"name": _dec(fn) or "pièce jointe", "type": ctype, "size": len(part.get_payload(decode=True) or b"")})
         elif ctype == "text/plain" and not text:
             text = part.get_content()
         elif ctype == "text/html" and not html:
             html = part.get_content()
-    if not text and html:  # pas de version texte : on dérive (jamais de HTML brut dans le front)
+    if not text and html:  # pas de version texte : on la dérive (lecture « texte seul », réponse, impression)
         text = re.sub(r"<(script|style).*?</\1>", "", html, flags=re.S | re.I)
         text = re.sub(r"<br\s*/?>|</p>|</div>|</tr>", "\n", text, flags=re.I)
         text = re.sub(r"<[^>]+>", "", text)
         import html as h
         text = re.sub(r"\n{3,}", "\n\n", h.unescape(text)).strip()
-    return {"text": text, "attachments": atts}
+    shown = "" if len(html) > MAX_HTML else _inline_images(html, images)
+    return {"text": text, "html": shown, "attachments": atts}
 
 
 def _full(msg, uid: str, seen: bool, flagged: bool = False) -> dict:
@@ -505,13 +536,15 @@ def sync(account_id: str) -> dict:
     return {"retrieved": got}
 
 
-def send(account_id: str, d: dict) -> None:
-    a = _get(account_id)
-    to = [x for _, x in email.utils.getaddresses([d.get("to", "")]) if x]
-    cc = [x for _, x in email.utils.getaddresses([d.get("cc", "")]) if x]
-    bcc = [x for _, x in email.utils.getaddresses([d.get("bcc", "")]) if x]
-    if not to:
-        raise MailError("destinataire manquant")
+MAX_SEND_HTML = 8_000_000
+_DATA_IMG = re.compile(r'src="data:(image/(?:png|jpeg|gif|webp|bmp));base64,([A-Za-z0-9+/=\s]+)"')
+
+
+def _build(a: dict, to: list, cc: list, d: dict) -> EmailMessage:
+    """Le message à envoyer : texte, et version HTML si la rédaction est mise en forme (images intégrées jointes en « cid »)."""
+    html = str(d.get("html") or "")
+    if len(html) > MAX_SEND_HTML:
+        raise MailError("message trop volumineux : retirez le message d'origine joint")
     m = EmailMessage()
     m["From"] = email.utils.formataddr((a["name"] if a["name"] != a["email"] else "", a["email"]))
     m["To"] = ", ".join(to)
@@ -523,6 +556,30 @@ def send(account_id: str, d: dict) -> None:
     if d.get("in_reply_to"):
         m["In-Reply-To"] = m["References"] = str(d["in_reply_to"])
     m.set_content(str(d.get("body", "")))
+    if not html:
+        return m
+    images = []
+
+    def _cid(match):
+        cid = email.utils.make_msgid()[1:-1]
+        images.append((cid, match[1].split("/")[1], base64.b64decode(match[2])))
+        return f'src="cid:{cid}"'
+
+    m.add_alternative(_DATA_IMG.sub(_cid, html), subtype="html")
+    part = m.get_payload()[1]
+    for cid, sub, data in images:
+        part.add_related(data, "image", sub, cid=f"<{cid}>")
+    return m
+
+
+def send(account_id: str, d: dict) -> None:
+    a = _get(account_id)
+    to = [x for _, x in email.utils.getaddresses([d.get("to", "")]) if x]
+    cc = [x for _, x in email.utils.getaddresses([d.get("cc", "")]) if x]
+    bcc = [x for _, x in email.utils.getaddresses([d.get("bcc", "")]) if x]
+    if not to:
+        raise MailError("destinataire manquant")
+    m = _build(a, to, cc, d)
     c = _smtp(a)
     try:
         c.send_message(m, from_addr=a["email"], to_addrs=to + cc + bcc)

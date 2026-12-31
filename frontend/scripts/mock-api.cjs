@@ -143,7 +143,7 @@ const route = (m, u, q) => {
   if (u === "/api/mail/accounts") return state.accounts ? [{ id: "demo", name: "Perso", email: "demo@exemple.fr", protocol: "imap", in_host: "imap.exemple.fr", in_port: 993, in_ssl: true, smtp_host: "smtp.exemple.fr", smtp_port: 587, smtp_security: "starttls", username: "demo@exemple.fr", download: false, has_password: true }] : [];
   if (u === "/api/mail/folders") return (EN() ? [["INBOX", "Inbox"], ["Sent", "Sent", "sent"], ["Drafts", "Drafts", "drafts"], ["Trash", "Trash", "trash"]] : [["INBOX", "Boîte de réception"], ["Sent", "Envoyés", "sent"], ["Drafts", "Brouillons", "drafts"], ["Trash", "Corbeille", "trash"]]).map(([name, label, special]) => ({ name, label, special }));
   if (u === "/api/mail/messages") return { total: 6, messages: mailList() };
-  if (u === "/api/mail/message") return { ...mailList()[0], to: "demo@exemple.fr", cc: "", message_id: "<1@x>", text: EN() ? "Hello,\n\nHere is the corrected version of the supplier contract.\nCan you review it before Thursday?\n\nThanks,\nSophie" : "Bonjour,\n\nVoici la version corrigée du contrat fournisseur.\nPeux-tu la relire avant jeudi ?\n\nMerci,\nSophie", attachments: [{ name: "contrat-v2.pdf", type: "application/pdf", size: 183000 }] };
+  if (u === "/api/mail/message") return { ...mailList()[0], to: "demo@exemple.fr", cc: "", message_id: "<1@x>", text: EN() ? "Hello,\n\nHere is the corrected version of the supplier contract.\nCan you review it before Thursday?\n\nThanks,\nSophie" : "Bonjour,\n\nVoici la version corrigée du contrat fournisseur.\nPeux-tu la relire avant jeudi ?\n\nMerci,\nSophie", html: "<p><b>Sophie</b></p><img src=\"https://example.com/logo.png\">", attachments: [{ name: "contrat-v2.pdf", type: "application/pdf", size: 183000 }] };
   return null;
 };
 
@@ -162,7 +162,10 @@ http.createServer((req, res) => {
       res.end(req.method === "PUT" ? '{"ok":true}' : SHEETS[id] || "null");
     });
   }
+  if (url.pathname === "/api/mail/send") { let buf = ""; req.on("data", (d) => (buf += d)); return req.on("end", () => { state.sent = buf; res.writeHead(200, { ...cors, "Content-Type": "application/json" }); res.end("{}"); }); }
+  if (url.pathname === "/__sent") { res.writeHead(200, cors); return res.end(state.sent || "{}"); }
   req.resume();
+  if (state.down === "1" && url.pathname === "/api/weather") { res.writeHead(502, { ...cors, "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: "Open-Meteo injoignable : [Errno 101] Network is unreachable" })); }
   const body = route(req.method, url.pathname, url.searchParams);
   if (body === null) { res.writeHead(404, { ...cors, "Content-Type": "application/json" }); return res.end('{"error":"mock: route inconnue"}'); }
   res.writeHead(200, { ...cors, "Content-Type": "application/json" });

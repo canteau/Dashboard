@@ -42,7 +42,8 @@ export default function App() {
   const t = useT();
   const [demo, setDemo] = useState(false); // didacticiel de démarrage (réglage « Mode démo », localStorage dashboard-demo)
   useEffect(() => { const h = () => setDemo(true); window.addEventListener("open-demo", h); return () => window.removeEventListener("open-demo", h); }, []);
-  const [infoPanel, setInfoPanel] = useState(false); // informations et didacticiel
+  const [infoPanel, setInfoPanel] = useState(false); // informations et didacticiel (false | true | id de chapitre à ouvrir)
+  useEffect(() => { const h = (e) => setInfoPanel(typeof e.detail === "string" ? e.detail : true); window.addEventListener("open-help", h); return () => window.removeEventListener("open-help", h); }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [tiles, setTiles] = useState(null); // null = pas encore chargé
   const [screens, setScreens] = useState(null); // écrans : { count (1..4), active, saved: { n: tuiles } } ; layout.json = tuiles de l'écran actif
@@ -429,7 +430,7 @@ export default function App() {
         {netPanel && <NetworkPanel onClose={() => setNetPanel(false)} />}
         {demo && <DemoTour fusion={fusion}
           onClose={(never) => { setDemo(false); try { localStorage.setItem("dashboard-demo", never ? "off" : "on"); } catch { /* sans stockage */ } window.dispatchEvent(new Event("demo-changed")); }} />}
-        {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
+        {infoPanel && <InfoPanel initial={typeof infoPanel === "string" ? infoPanel : undefined} onClose={() => setInfoPanel(false)} />}
       </Suspense>
       <DebugPanel />
       {bgPanel && <BackgroundPanel theme={theme} bg={bg} onChange={(p) => setBg((b) => ({ ...b, ...p }))} onClose={() => setBgPanel(false)} />}

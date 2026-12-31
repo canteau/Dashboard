@@ -8,6 +8,7 @@ import useLlm from "./useLlm.js";
 import { enqueueLlm } from "./llmQueue.js";
 import { LockedNotice, useLockedMcps } from "./VaultNotice.jsx";
 import { useT } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 import { notify, newSince } from "./notify.js";
 
 // Contenu générique : invoque un Skill via la Gateway, aucune logique métier ici.
@@ -122,7 +123,7 @@ export default function SkillTile({ onProblem, skill, refresh: tileRefresh, onRe
       {state.loading && queued && <p className="muted">{t("En attente de son tour (file d'attente LLM)…")}</p>}
       {state.loading && !queued && <p>{t("Analyse en cours… {s} s", { s: Math.round((now - started) / 1000) })} <span className="muted">{t("(environ 1 min avec un LLM distant, 2 min en local)")}</span></p>}
       {state.error && locked.length > 0 && /introuvable|indisponible|inactif|401|403/i.test(state.error) && <LockedNotice />}
-      {state.error && <p className="err">{t("Erreur : {error}", { error: state.error })}</p>}
+      <NetError error={state.error} />
       <div className="cols">{state.data?.items.map((i) => (
         <article key={i.id} className={`item clickable ${i.priority}`} title={t("Cliquer pour voir le détail")}
           onClick={() => onOpenDetail?.(state.data.has_detail === false

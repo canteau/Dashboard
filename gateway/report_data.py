@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import ssl
 
 import httpx
 from mcp import ClientSession
@@ -46,6 +47,17 @@ def secret_names(rid: str) -> list[str]:
     return [i.split(":", 2)[2] for i in mcp_runtime.ids(f"rpt:{rid}:")]
 
 
+def _ndjson(text: str) -> list | None:
+    """Un objet JSON par ligne (journaux) ; None si le texte n'a pas cette forme."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines or not all(line.startswith("{") for line in lines):
+        return None
+    try:
+        return [json.loads(line) for line in lines[:20000]]
+    except ValueError:
+        return None
+
+
 def _rows_of_csv(text: str) -> list[dict]:
     sample = text[:4096]
     try:
@@ -53,6 +65,19 @@ def _rows_of_csv(text: str) -> list[dict]:
     except csv.Error:
         dialect = csv.excel
     return [dict(r) for r in csv.DictReader(io.StringIO(text), dialect=dialect)][:20000]
+
+
+def _explain(e: Exception) -> str:
+    """Message lisible pour une panne réseau : dit ce qui s'est passé ET quoi faire, avec le détail technique à la fin."""
+    detail = str(e) or type(e).__name__
+    if "CERTIFICATE_VERIFY_FAILED" in detail or "certificate verify failed" in detail:
+        return ("certificat du serveur non reconnu (certificat auto-signé ?) : indiquez son fichier .pem dans « Certificat de confiance » "
+                f"de la source, ou déclarez-le au lancement du Dashboard (variable SSL_CERT_FILE). Détail : {detail[:160]}")
+    if isinstance(e, httpx.ConnectTimeout) or isinstance(e, httpx.ReadTimeout) or "timed out" in detail:
+        return "le service n'a pas répondu à temps : il est peut-être arrêté ou surchargé. Les dernières données reçues restent affichées."
+    if isinstance(e, httpx.ConnectError):
+        return f"connexion impossible : le service est-il démarré, l'adresse et le port sont-ils justes ? Détail : {detail[:160]}"
+    return f"requête impossible : {detail[:200]}"
 
 
 def fetch_http(rid: str, src: dict):
@@ -66,8 +91,11 @@ def fetch_http(rid: str, src: dict):
         if value:
             headers[name] = value
     body = src.get("body") or None
+    ca = str(src.get("ca_file", "") or "").strip()  # certificat de confiance propre à la source (serveur en HTTPS auto-signé)
+    if ca and not os.path.isfile(ca):
+        raise SourceError(f"certificat introuvable : {ca}")
     try:
-        with httpx.Client(timeout=20, follow_redirects=True) as c, c.stream(
+        with httpx.Client(timeout=httpx.Timeout(20.0, connect=5.0), follow_redirects=True, verify=ssl.create_default_context(cafile=ca) if ca else True) as c, c.stream(
             method, url, headers=headers, content=body.encode() if isinstance(body, str) else None) as r:
             raw = b""
             for chunk in r.iter_bytes():
@@ -77,12 +105,12 @@ def fetch_http(rid: str, src: dict):
             if r.status_code >= 400:
                 raise SourceError(f"HTTP {r.status_code} : {raw[:200].decode('utf-8', 'replace')}")
     except httpx.HTTPError as e:
-        raise SourceError(f"requête impossible : {e}") from e
+        raise SourceError(_explain(e)) from e
     text = raw.decode("utf-8-sig", "replace")
     try:
         return json.loads(text)
     except ValueError:
-        rows = _rows_of_csv(text)
+        rows = _ndjson(text) or _rows_of_csv(text)
         if not rows:
             raise SourceError("réponse ni JSON ni CSV") from None
         return rows

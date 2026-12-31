@@ -22,7 +22,7 @@
  "VERSION": {
   "zone": "01-racine-et-packaging",
   "bytes": 7,
-  "sha256": "98194de76f0122504651a397c0d6bab4870adda3e16505848aec71bbc011b3e7"
+  "sha256": "031f6065d669b8af39b130b3fa5ac7c3fe7683424294c3db1486f8efa21a6585"
  },
  ".gitignore": {
   "zone": "01-racine-et-packaging",
@@ -41,8 +41,8 @@
  },
  "README.md": {
   "zone": "01-racine-et-packaging",
-  "bytes": 5293,
-  "sha256": "40c262e48fa3601c82e2a579d865768234ed799ef3be12fd85b551b1f565d82d"
+  "bytes": 5653,
+  "sha256": "5a8d23af4f54de70e71007d262765d886c91bf02ad5c56c54aa470d9015b9533"
  },
  "docs/AJOUTER_UN_MCP.md": {
   "zone": "01-racine-et-packaging",
@@ -196,8 +196,8 @@
  },
  "gateway/mailclient.py": {
   "zone": "02-gateway",
-  "bytes": 20094,
-  "sha256": "2b67a78812c70e72af7c22151f463ba82d728594c9389ecab8499ee1d4ba2ea2"
+  "bytes": 22439,
+  "sha256": "e4eba8ae5de8280c28654ca237bddd46324e4b736776ad19d66a7adba8335ca0"
  },
  "gateway/mails.py": {
   "zone": "02-gateway",
@@ -261,8 +261,8 @@
  },
  "gateway/report_data.py": {
   "zone": "02-gateway",
-  "bytes": 4483,
-  "sha256": "66148edd8240285b118eb8a31568b25d5b93e26adf727dfa7515c210524c7eb3"
+  "bytes": 6256,
+  "sha256": "023e7084bb319bdb8fa72292661beba3feb8132cb0af4d78f12a0227fa75eead"
  },
  "gateway/requirements.txt": {
   "zone": "02-gateway",
@@ -396,8 +396,8 @@
  },
  "frontend/scripts/mock-api.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 23487,
-  "sha256": "f797869b8002c73a3a802ca45f7824a4eb7c3ea4188ae8ae977a671984d5470c"
+  "bytes": 24128,
+  "sha256": "9ee37ed156794f5b495a3c5b754d2f650c12521a4ce22e7f647a1061c4b7c9ad"
  },
  "frontend/scripts/record.cjs": {
   "zone": "03-frontend-electron",
@@ -406,8 +406,13 @@
  },
  "frontend/scripts/screenshots.cjs": {
   "zone": "03-frontend-electron",
-  "bytes": 6808,
-  "sha256": "d0576559fb2f24fb574b332de213deb773ec9ac26eb4c32c2f5576f1340e5b07"
+  "bytes": 6754,
+  "sha256": "211682ea1700fdb630bbf77aab3a93cda1d4c66f3201ae9194a3fd9c118c3fda"
+ },
+ "frontend/scripts/smoke.cjs": {
+  "zone": "03-frontend-electron",
+  "bytes": 6051,
+  "sha256": "79ec433dea3dfc798ab1281649f47a9d78306bc168a6f7120038e6d300dae0dd"
  },
  "frontend/scripts/vite.shot.config.mjs": {
   "zone": "03-frontend-electron",
@@ -421,8 +426,8 @@
  },
  "frontend/src/App.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 32322,
-  "sha256": "5cbacc60a315b544d798491ddcc7d09b4c6d239472cc40257a94e09cb9e5b3a0"
+  "bytes": 32633,
+  "sha256": "ce6412820ed624f72faa22031c6bd84ee04c02362f86a2fbaaa763ca71abfce2"
  },
  "frontend/src/BackgroundPanel.jsx": {
   "zone": "04-frontend-src-code",
@@ -441,8 +446,8 @@
  },
  "frontend/src/CalendarTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 14791,
-  "sha256": "9c99475a1dab199682ffe56bf7023d81bb084d24bf6cf36f84324cbe7154a2cf"
+  "bytes": 14788,
+  "sha256": "5e92d89a5d8dc8178ab7b9e6f0b47d74a5f1c95719a04837290af7cc01e836c0"
  },
  "frontend/src/ChartWizard.jsx": {
   "zone": "04-frontend-src-code",
@@ -451,8 +456,8 @@
  },
  "frontend/src/ChatTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 5071,
-  "sha256": "a054cb82a576fd4a265c7d5abc1bc8cc0e7b27bdf1aee527724937e5107fa3a3"
+  "bytes": 5134,
+  "sha256": "a976042635366ca6b6521565453c84061b0d4fb39a923c1cce18cb8d2caed9b9"
  },
  "frontend/src/ClockTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -491,8 +496,8 @@
  },
  "frontend/src/InfoPanel.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 3963,
-  "sha256": "3ae43256ffa0424e2d1c34dc69f78e7207e0c4cfe79940c5f391252c6fc2f40c"
+  "bytes": 4033,
+  "sha256": "b337d273631d00cc465a92885cdc3c8a70869139d3ffcfaeef6bf78d639ffa6e"
  },
  "frontend/src/KnowledgeTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -511,28 +516,33 @@
  },
  "frontend/src/LlmPanel.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 18352,
-  "sha256": "b75013bed188c63c186abda061c6c2f36e3b9645b58d6bcd5b806d64aaaa9c03"
+  "bytes": 18557,
+  "sha256": "9138c52edd3219a44c03fa1e9a66e4251bff59f8fefddbff08615a33664cf989"
  },
  "frontend/src/MailTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 17832,
-  "sha256": "b3f242a6cfd105cb94b3352670a655be0df741c67e942c4bf8f8b0a55d398f0c"
+  "bytes": 20983,
+  "sha256": "1a2be0a03f27b73f4f231f90e5958923f86665e9fd9b4096039bcabcbc3f5388"
  },
  "frontend/src/McpAddTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 8333,
-  "sha256": "3717509fcfde2a521ebf9e0087a021974675cbebd6e662b613f2cbe02fbf25e2"
+  "bytes": 8597,
+  "sha256": "ea687b4e38cd0c8d38280b272a93f1696eac515a5feb58b246e2812066bddb67"
  },
  "frontend/src/McpTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 21347,
-  "sha256": "7baf035cbb1b09fce4078731bd33c9e7ff2683f9a9cbc26f6101eee6f4e3d618"
+  "bytes": 21552,
+  "sha256": "03d63995376a142f81cbb1cbad71cb3189de25fc49a8c58be014a53962356751"
+ },
+ "frontend/src/NetError.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 1054,
+  "sha256": "a85c502c40a609913fea46b754ce07cac8e582ed75f034c70de02048ce837df6"
  },
  "frontend/src/NetworkPanel.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 5913,
-  "sha256": "c82f71d042c4cb8bb80de4526fdacb93faa5de3b0ae55288857cd0c4b11a343e"
+  "bytes": 6103,
+  "sha256": "7dc3b59c14451904641b4fcd71d5e63ac66a03d61452bc70a45d5f7d4ad2f50b"
  },
  "frontend/src/NoteTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -546,8 +556,8 @@
  },
  "frontend/src/ReportTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 25707,
-  "sha256": "00c587337a05bfce04d48dd7505771e04edc584ab8311ae78fed4a66a583a7e3"
+  "bytes": 33195,
+  "sha256": "43aa798f4fa9aee8b751423c08f99849499b0ee99b276818dd4d72b2e2cdb23c"
  },
  "frontend/src/SearchPalette.jsx": {
   "zone": "04-frontend-src-code",
@@ -576,8 +586,8 @@
  },
  "frontend/src/SkillTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 9236,
-  "sha256": "3bb0ecbf6cc70b82adde99d462ea01683bc042ec46b4f33a21f0a4e7e83a7270"
+  "bytes": 9220,
+  "sha256": "2cc4329ba5cdc6e709506942b838fa29b5987c06e34e2d31430d9592fc546ddd"
  },
  "frontend/src/SystemTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -601,8 +611,8 @@
  },
  "frontend/src/VaultNotice.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 2199,
-  "sha256": "3c04d93d5b5b9edcf008b42ae2dbf321a88a769cfe65dbdb0df013fee2d2b26d"
+  "bytes": 3174,
+  "sha256": "b2fc6bb81f7b2115c5341787dd16e0c5bcdb19887b9df572be36ffda596be243"
  },
  "frontend/src/VaultTile.jsx": {
   "zone": "04-frontend-src-code",
@@ -616,13 +626,13 @@
  },
  "frontend/src/WeatherTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 7372,
-  "sha256": "b05ca8ddb90cd64f845023579baaa7e594dc1d4548a879143dff8d0849c46a11"
+  "bytes": 7682,
+  "sha256": "5a9c7f981af5a878acbadfae1e2455b2f775efbf88f69638dbc67fc6f0ca441f"
  },
  "frontend/src/WebTile.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 2844,
-  "sha256": "f4f438914501c7bc4081495f1d9d7af8348f18ba28f597c5180bd0552a2f449c"
+  "bytes": 3223,
+  "sha256": "44954eac33979ca16954e793d4e812a41c3853b17a3a57f18804077e84964a89"
  },
  "frontend/src/XChart.jsx": {
   "zone": "04-frontend-src-code",
@@ -661,8 +671,8 @@
  },
  "frontend/src/infoContent.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 92003,
-  "sha256": "c7ac7eb9f6c79ca16a93fc622d56053cafb210353b7683c4416f6e818bd11f84"
+  "bytes": 105075,
+  "sha256": "6bdd27ea8a0afed50bdff50ede3839c4e23667cd352ff1b7090ffc921700fd76"
  },
  "frontend/src/landmarks.jsx": {
   "zone": "04-frontend-src-code",
@@ -691,8 +701,8 @@
  },
  "frontend/src/locales/en/g1.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 10681,
-  "sha256": "d19eb601d1fa3e5ede1881f22900effb488eb0f00b88bd4fa64daa1b5c83201e"
+  "bytes": 10653,
+  "sha256": "4b1714351a8b3a40742aa1f48fafc566d0a52a0c490cb23fe45c442fb9b339c4"
  },
  "frontend/src/locales/en/g2.js": {
   "zone": "04-frontend-src-code",
@@ -706,8 +716,8 @@
  },
  "frontend/src/locales/en/g4.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 45507,
-  "sha256": "3d75f7bdd03a18b1c0e4155235371fab4738b0ff0b6810853314813c45649b7f"
+  "bytes": 52262,
+  "sha256": "6858fec8595a036c4928dab085bd293a52a4d5643140696e16396a1fe89baf16"
  },
  "frontend/src/locales/en/index.js": {
   "zone": "04-frontend-src-code",
@@ -719,10 +729,40 @@
   "bytes": 479,
   "sha256": "b5b700daaab6bad7196a71bc23c28c08c11bae8b3ada94cbe2951d853e232c42"
  },
+ "frontend/src/mail/Editor.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2610,
+  "sha256": "fb0db46d88d2ba83640ba3626fec79c6fc083f64e1579538708c9cd34177227d"
+ },
+ "frontend/src/mail/MailBody.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 1456,
+  "sha256": "3c3315ed8d7717503006b10feaf5deb195cd4b5f2d808ecb9383985b88ee61eb"
+ },
+ "frontend/src/mail/compose.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 967,
+  "sha256": "26eab84e1f12a8d14d56bb183b5ff70463afe121be63bfcd0c2fdc247a03b193"
+ },
+ "frontend/src/mail/html.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 2492,
+  "sha256": "cb6f146359b2d9bee2e2d833a3920a0f0accd31942c921d7736f53d4d0ab837b"
+ },
+ "frontend/src/mail/presets.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 1271,
+  "sha256": "e16e6ce6e3ba73b23a74f7f74c4b71b371aef61c93f96b92d065eb42f8fb6731"
+ },
  "frontend/src/main.jsx": {
   "zone": "04-frontend-src-code",
   "bytes": 584,
   "sha256": "26dfba5b75e10ef01850b3ad114674616e9f48f94b8b5bb66a59c26e66862cfc"
+ },
+ "frontend/src/net.js": {
+  "zone": "04-frontend-src-code",
+  "bytes": 579,
+  "sha256": "094774f587659cb540701bc2b6b111bbe7b1c9a1eb446ee03775aefcefb56993"
  },
  "frontend/src/notify.js": {
   "zone": "04-frontend-src-code",
@@ -744,15 +784,20 @@
   "bytes": 317,
   "sha256": "f62da352005a8d122419575fd9bd910c49c912cadf5c6cecd194310680d4f315"
  },
+ "frontend/src/report/DataExplorer.jsx": {
+  "zone": "04-frontend-src-code",
+  "bytes": 3610,
+  "sha256": "96656c48e9c875b78bc33b8c3d8fd88f96019bc9fde8e2e848a2969530887d80"
+ },
  "frontend/src/report/blocks.jsx": {
   "zone": "04-frontend-src-code",
-  "bytes": 10831,
-  "sha256": "9fd243059f470e4fbb42eef559096047e1ca68a1a15a74dd3af56ccf6a43b906"
+  "bytes": 11085,
+  "sha256": "867e48768637b874be4fd4c763a0dda7dc4b07a20cd5790c0fd777a58f06b837"
  },
  "frontend/src/report/model.js": {
   "zone": "04-frontend-src-code",
-  "bytes": 12586,
-  "sha256": "0f714efcf8cba51c1bbc9985a9e8c73ce822274760508c0ceace7afc74e03f02"
+  "bytes": 21476,
+  "sha256": "dcf73f9d7e1a2a7e7498ea3da980926e81ddb85f06801eff5c7547e80a70de8d"
  },
  "frontend/src/sheet/actions.js": {
   "zone": "04-frontend-src-code",
@@ -836,8 +881,8 @@
  },
  "frontend/src/style.css": {
   "zone": "05-frontend-src-css",
-  "bytes": 127637,
-  "sha256": "a05881247d3cf96cda0c72acabbecd74ca8a51aabbe3a2e2fb266b9b68a42f17"
+  "bytes": 132124,
+  "sha256": "f96c0dceeb8dd899e9e66db708e3474c5c0f74fcdaab26de06c49bdee1ebbc3e"
  },
  "frontend/src/theme-ember.css": {
   "zone": "05-frontend-src-css",
@@ -1171,8 +1216,8 @@
  },
  "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/confluence_mcp_server.py": {
   "zone": "06-mcp-one4all",
-  "bytes": 46602,
-  "sha256": "cb44e7900d58a26b22a479a3cd2b1ecce297156be490fc83c46b0302e65ca52b"
+  "bytes": 46662,
+  "sha256": "e8bc4f12dbbaf3f35acd1dd03b998822b47fde8106722cc436fb44c1191aeb3a"
  },
  "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/confluence_media_tools.py": {
   "zone": "06-mcp-one4all",
@@ -1181,8 +1226,8 @@
  },
  "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/jira_mcp_server.py": {
   "zone": "06-mcp-one4all",
-  "bytes": 18684,
-  "sha256": "0c5a123d11a92f9a8c593eed08085f53cf2789abf76f67ef2173cd31a3edfc71"
+  "bytes": 18732,
+  "sha256": "0a421f52b1ba5000f0f55a0d29a8c9f1d49c858f63b64b96f644971c381757d4"
  },
  "mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp.json": {
   "zone": "06-mcp-one4all",

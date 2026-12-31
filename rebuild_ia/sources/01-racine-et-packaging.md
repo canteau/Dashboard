@@ -335,9 +335,9 @@ Write-Host "  Les données (tuiles, coffre, réglages LLM) vivent dans gateway\d
 
 ```
 
-<!-- FILE: VERSION sha256=98194de76f0122504651a397c0d6bab4870adda3e16505848aec71bbc011b3e7 -->
+<!-- FILE: VERSION sha256=031f6065d669b8af39b130b3fa5ac7c3fe7683424294c3db1486f8efa21a6585 -->
 ```
-0.4.25
+0.4.33
 
 ```
 
@@ -423,7 +423,7 @@ CMD ["help"]
 
 ```
 
-<!-- FILE: README.md sha256=40c262e48fa3601c82e2a579d865768234ed799ef3be12fd85b551b1f565d82d -->
+<!-- FILE: README.md sha256=5a8d23af4f54de70e71007d262765d886c91bf02ad5c56c54aa470d9015b9533 -->
 ````markdown
 # Dashboard
 
@@ -443,7 +443,7 @@ La façon la plus simple est le paquet `.deb`. Téléchargez-le dans la page « 
 sudo apt install ./dashboard_<version>_amd64.deb
 ```
 
-L'installation crée les environnements Python, télécharge le modèle léger et place une icône « Dashboard » sur votre Bureau. Pour la première ouverture, GNOME peut demander de « autoriser le lancement » : faites un clic droit sur l'icône et choisissez cette option. Vous pouvez aussi taper `dashboard` dans un terminal, ou chercher « Dashboard » dans le menu des applications.
+L'installation crée les environnements Python, télécharge le modèle léger (environ 1,1 Go) et place une icône « Dashboard » sur votre Bureau. **La première installation est lente, car le modèle LLM doit être téléchargé** : l'installeur affiche l'étape en cours (1/4 à 4/4) ; une mise à jour ne le retélécharge pas. Pour la première ouverture, GNOME peut demander de « autoriser le lancement » : faites un clic droit sur l'icône et choisissez cette option. Vous pouvez aussi taper `dashboard` dans un terminal, ou chercher « Dashboard » dans le menu des applications.
 
 Si vous partez du code source, depuis le dossier du projet :
 
@@ -458,7 +458,7 @@ Si vous partez du code source, depuis le dossier du projet :
 
 Téléchargez le fichier `Dashboard-<version>-x64.msi` dans la page « Releases », puis double-cliquez dessus. L'installation se fait pour votre utilisateur seulement, sans droits d'administrateur. Elle crée deux raccourcis « Dashboard », l'un dans le menu Démarrer et l'autre sur le Bureau.
 
-Au premier lancement, une fenêtre de commandes s'ouvre : elle installe les dépendances Python et télécharge le modèle léger. Cette étape dure quelques minutes et demande Internet. Les lancements suivants sont immédiats.
+**La première installation est lente, car le modèle LLM (environ 1,1 Go) doit être téléchargé** : l'installeur prépare Python, la Gateway, les MCP puis le modèle (étapes 1/4 à 4/4), ce qui demande Internet et peut durer plusieurs minutes. Si la préparation n'est pas finie à l'ouverture, le Dashboard affiche une page de progression. Les lancements suivants sont immédiats.
 
 Le MSI a été validé sous Windows 11 Professionnel 26H2 (build 26300.10251, français, x64) ; le détail est dans `packaging/windows/README.md`.
 

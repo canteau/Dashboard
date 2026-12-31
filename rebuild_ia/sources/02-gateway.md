@@ -1539,7 +1539,7 @@ def test(base_url: str, api_key: str, model: str, provider: str) -> dict:
 
 ```
 
-<!-- FILE: gateway/mailclient.py sha256=2b67a78812c70e72af7c22151f463ba82d728594c9389ecab8499ee1d4ba2ea2 -->
+<!-- FILE: gateway/mailclient.py sha256=e4eba8ae5de8280c28654ca237bddd46324e4b736776ad19d66a7adba8335ca0 -->
 ```python
 """Client mail générique (IMAP ou POP3 + SMTP), pour la tuile « Client mail ».
 
@@ -1549,6 +1549,7 @@ def test(base_url: str, api_key: str, model: str, provider: str) -> dict:
 - POP3 : `download` = false → lecture directe sur le serveur, rien n'est copié ; `download` = true → « Relever »
   copie les nouveaux messages dans `data/mail/<compte>/` (.eml) puis les supprime du serveur.
 """
+import base64
 import email
 import email.policy
 import email.utils
@@ -1674,7 +1675,14 @@ def list_accounts() -> list[dict]:
     return [_public(a) for a in _load()]
 
 
+def _require_unsealed() -> None:
+    from vault import vault
+    if not vault.is_unlocked():  # avant tout test réseau : inutile d'essayer ce qu'on ne pourra pas enregistrer
+        raise MailError("toute écriture dans le coffre n'est possible que s'il est descellé", 401)
+
+
 def add_account(d: dict) -> dict:
+    _require_unsealed()
     a = _clean(d)
     test(a)  # connexion réelle avant d'enregistrer : erreur claire si hôte/identifiants faux
     a["id"] = uuid.uuid4().hex[:10]
@@ -1684,6 +1692,7 @@ def add_account(d: dict) -> dict:
 
 
 def update_account(account_id: str, d: dict) -> dict:
+    _require_unsealed()
     old = _get(account_id)
     merged = {**old, **d}
     if not d.get("password"):
@@ -1781,25 +1790,47 @@ def _summary(msg, uid: str, seen: bool, flagged: bool = False) -> dict:
             "date": date, "seen": seen, "flagged": flagged}
 
 
+MAX_HTML = 2_000_000    # au-delà, seul le texte est affiché
+MAX_INLINE = 5_000_000  # total des images intégrées recopiées dans la page
+INLINE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp")
+
+
+def _inline_images(html: str, images: dict) -> str:
+    """Remplace « cid:… » par l'image elle-même : aucune connexion n'est nécessaire pour l'afficher."""
+    used = 0
+    for cid, (ctype, data) in images.items():
+        ref = f"cid:{cid}"
+        if ref not in html or used + len(data) > MAX_INLINE:
+            continue
+        used += len(data)
+        uri = f"data:{ctype};base64,{base64.b64encode(data).decode()}"
+        html = re.sub(re.escape(ref) + r"(?=[\s\"'>)&]|$)", lambda _m: uri, html)
+    return html
+
+
 def _body(msg) -> dict:
-    text, html, atts = "", "", []
+    text, html, atts, images = "", "", [], {}
     for part in msg.walk():
         if part.is_multipart():
             continue
         ctype, fn = part.get_content_type(), part.get_filename()
+        cid = str(part.get("Content-ID") or "").strip().strip("<>")
+        if cid and ctype in INLINE_TYPES:
+            images[cid] = (ctype, part.get_payload(decode=True) or b"")
         if fn or part.get_content_disposition() == "attachment":
             atts.append({"name": _dec(fn) or "pièce jointe", "type": ctype, "size": len(part.get_payload(decode=True) or b"")})
         elif ctype == "text/plain" and not text:
             text = part.get_content()
         elif ctype == "text/html" and not html:
             html = part.get_content()
-    if not text and html:  # pas de version texte : on dérive (jamais de HTML brut dans le front)
+    if not text and html:  # pas de version texte : on la dérive (lecture « texte seul », réponse, impression)
         text = re.sub(r"<(script|style).*?</\1>", "", html, flags=re.S | re.I)
         text = re.sub(r"<br\s*/?>|</p>|</div>|</tr>", "\n", text, flags=re.I)
         text = re.sub(r"<[^>]+>", "", text)
         import html as h
         text = re.sub(r"\n{3,}", "\n\n", h.unescape(text)).strip()
-    return {"text": text, "attachments": atts}
+    shown = "" if len(html) > MAX_HTML else _inline_images(html, images)
+    return {"text": text, "html": shown, "attachments": atts}
 
 
 def _full(msg, uid: str, seen: bool, flagged: bool = False) -> dict:
@@ -2048,13 +2079,15 @@ def sync(account_id: str) -> dict:
     return {"retrieved": got}
 
 
-def send(account_id: str, d: dict) -> None:
-    a = _get(account_id)
-    to = [x for _, x in email.utils.getaddresses([d.get("to", "")]) if x]
-    cc = [x for _, x in email.utils.getaddresses([d.get("cc", "")]) if x]
-    bcc = [x for _, x in email.utils.getaddresses([d.get("bcc", "")]) if x]
-    if not to:
-        raise MailError("destinataire manquant")
+MAX_SEND_HTML = 8_000_000
+_DATA_IMG = re.compile(r'src="data:(image/(?:png|jpeg|gif|webp|bmp));base64,([A-Za-z0-9+/=\s]+)"')
+
+
+def _build(a: dict, to: list, cc: list, d: dict) -> EmailMessage:
+    """Le message à envoyer : texte, et version HTML si la rédaction est mise en forme (images intégrées jointes en « cid »)."""
+    html = str(d.get("html") or "")
+    if len(html) > MAX_SEND_HTML:
+        raise MailError("message trop volumineux : retirez le message d'origine joint")
     m = EmailMessage()
     m["From"] = email.utils.formataddr((a["name"] if a["name"] != a["email"] else "", a["email"]))
     m["To"] = ", ".join(to)
@@ -2066,6 +2099,30 @@ def send(account_id: str, d: dict) -> None:
     if d.get("in_reply_to"):
         m["In-Reply-To"] = m["References"] = str(d["in_reply_to"])
     m.set_content(str(d.get("body", "")))
+    if not html:
+        return m
+    images = []
+
+    def _cid(match):
+        cid = email.utils.make_msgid()[1:-1]
+        images.append((cid, match[1].split("/")[1], base64.b64decode(match[2])))
+        return f'src="cid:{cid}"'
+
+    m.add_alternative(_DATA_IMG.sub(_cid, html), subtype="html")
+    part = m.get_payload()[1]
+    for cid, sub, data in images:
+        part.add_related(data, "image", sub, cid=f"<{cid}>")
+    return m
+
+
+def send(account_id: str, d: dict) -> None:
+    a = _get(account_id)
+    to = [x for _, x in email.utils.getaddresses([d.get("to", "")]) if x]
+    cc = [x for _, x in email.utils.getaddresses([d.get("cc", "")]) if x]
+    bcc = [x for _, x in email.utils.getaddresses([d.get("bcc", "")]) if x]
+    if not to:
+        raise MailError("destinataire manquant")
+    m = _build(a, to, cc, d)
     c = _smtp(a)
     try:
         c.send_message(m, from_addr=a["email"], to_addrs=to + cc + bcc)
@@ -3941,7 +3998,7 @@ async def _events(period: str, start: str | None, end: str | None, force: bool) 
 
 ```
 
-<!-- FILE: gateway/report_data.py sha256=66148edd8240285b118eb8a31568b25d5b93e26adf727dfa7515c210524c7eb3 -->
+<!-- FILE: gateway/report_data.py sha256=023e7084bb319bdb8fa72292661beba3feb8132cb0af4d78f12a0227fa75eead -->
 ```python
 """Sources de données de la tuile Rapport : API HTTP (JSON / CSV) ou outil MCP en lecture seule.
 
@@ -3952,6 +4009,7 @@ import io
 import json
 import os
 import re
+import ssl
 
 import httpx
 from mcp import ClientSession
@@ -3991,6 +4049,17 @@ def secret_names(rid: str) -> list[str]:
     return [i.split(":", 2)[2] for i in mcp_runtime.ids(f"rpt:{rid}:")]
 
 
+def _ndjson(text: str) -> list | None:
+    """Un objet JSON par ligne (journaux) ; None si le texte n'a pas cette forme."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines or not all(line.startswith("{") for line in lines):
+        return None
+    try:
+        return [json.loads(line) for line in lines[:20000]]
+    except ValueError:
+        return None
+
+
 def _rows_of_csv(text: str) -> list[dict]:
     sample = text[:4096]
     try:
@@ -3998,6 +4067,19 @@ def _rows_of_csv(text: str) -> list[dict]:
     except csv.Error:
         dialect = csv.excel
     return [dict(r) for r in csv.DictReader(io.StringIO(text), dialect=dialect)][:20000]
+
+
+def _explain(e: Exception) -> str:
+    """Message lisible pour une panne réseau : dit ce qui s'est passé ET quoi faire, avec le détail technique à la fin."""
+    detail = str(e) or type(e).__name__
+    if "CERTIFICATE_VERIFY_FAILED" in detail or "certificate verify failed" in detail:
+        return ("certificat du serveur non reconnu (certificat auto-signé ?) : indiquez son fichier .pem dans « Certificat de confiance » "
+                f"de la source, ou déclarez-le au lancement du Dashboard (variable SSL_CERT_FILE). Détail : {detail[:160]}")
+    if isinstance(e, httpx.ConnectTimeout) or isinstance(e, httpx.ReadTimeout) or "timed out" in detail:
+        return "le service n'a pas répondu à temps : il est peut-être arrêté ou surchargé. Les dernières données reçues restent affichées."
+    if isinstance(e, httpx.ConnectError):
+        return f"connexion impossible : le service est-il démarré, l'adresse et le port sont-ils justes ? Détail : {detail[:160]}"
+    return f"requête impossible : {detail[:200]}"
 
 
 def fetch_http(rid: str, src: dict):
@@ -4011,8 +4093,11 @@ def fetch_http(rid: str, src: dict):
         if value:
             headers[name] = value
     body = src.get("body") or None
+    ca = str(src.get("ca_file", "") or "").strip()  # certificat de confiance propre à la source (serveur en HTTPS auto-signé)
+    if ca and not os.path.isfile(ca):
+        raise SourceError(f"certificat introuvable : {ca}")
     try:
-        with httpx.Client(timeout=20, follow_redirects=True) as c, c.stream(
+        with httpx.Client(timeout=httpx.Timeout(20.0, connect=5.0), follow_redirects=True, verify=ssl.create_default_context(cafile=ca) if ca else True) as c, c.stream(
             method, url, headers=headers, content=body.encode() if isinstance(body, str) else None) as r:
             raw = b""
             for chunk in r.iter_bytes():
@@ -4022,12 +4107,12 @@ def fetch_http(rid: str, src: dict):
             if r.status_code >= 400:
                 raise SourceError(f"HTTP {r.status_code} : {raw[:200].decode('utf-8', 'replace')}")
     except httpx.HTTPError as e:
-        raise SourceError(f"requête impossible : {e}") from e
+        raise SourceError(_explain(e)) from e
     text = raw.decode("utf-8-sig", "replace")
     try:
         return json.loads(text)
     except ValueError:
-        rows = _rows_of_csv(text)
+        rows = _ndjson(text) or _rows_of_csv(text)
         if not rows:
             raise SourceError("réponse ni JSON ni CSV") from None
         return rows

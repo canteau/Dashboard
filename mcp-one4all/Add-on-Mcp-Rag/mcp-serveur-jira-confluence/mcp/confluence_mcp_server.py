@@ -99,17 +99,17 @@ def make_request(endpoint: str, method: str = "GET", params: dict = None, data: 
 
     try:
         if method == "GET":
-            response = requests.get(url, headers=headers, params=params)
+            response = requests.get(url, headers=headers, params=params, timeout=30)
         elif method == "POST":
             # Utiliser json.dumps() + data= pour préserver le CDATA dans les blocs de code Confluence
             raw_data = json.dumps(data, ensure_ascii=False).encode('utf-8') if data is not None else None
-            response = requests.post(url, headers=headers, data=raw_data)
+            response = requests.post(url, headers=headers, data=raw_data, timeout=30)
         elif method == "PUT":
             # Utiliser json.dumps() + data= pour préserver le CDATA dans les blocs de code Confluence
             raw_data = json.dumps(data, ensure_ascii=False).encode('utf-8') if data is not None else None
-            response = requests.put(url, headers=headers, data=raw_data)
+            response = requests.put(url, headers=headers, data=raw_data, timeout=30)
         elif method == "DELETE":
-            response = requests.delete(url, headers=headers)
+            response = requests.delete(url, headers=headers, timeout=30)
         else:
             raise ValueError(f"Methode HTTP non supportee: {method}")
 
@@ -163,7 +163,7 @@ def make_multipart_request(endpoint: str, file_path: str, comment: str = None, f
                 return requests.post(url, headers={
                     "Authorization": f"Bearer {config['api_token']}",
                     "X-Atlassian-Token": "no-check",
-                }, files=files, data=data)
+                }, files=files, data=data, timeout=30)
 
             response = authed_request("Confluence", config, save_config, "/rest/api/space?limit=1", send,
                                       {"X-Atlassian-Token": "no-check"})

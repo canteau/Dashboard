@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { networkApi } from "./api.js";
 import { useT } from "./i18n.jsx";
+import { SealedNotice, useVaultSealed } from "./VaultNotice.jsx";
 
 // Panneau « Réseau » (⚙ Réglages) : proxy sortant du Dashboard, de ses MCP et des tuiles web. Déplaçable, fermable.
 export default function NetworkPanel({ onClose }) {
   const t = useT();
+  const sealed = useVaultSealed();
   const [cfg, setCfg] = useState(null);
   const [mode, setMode] = useState("system");
   const [f, setF] = useState({ url: "", username: "", password: "", no_proxy: "", ca_file: "" });
@@ -82,7 +84,8 @@ export default function NetworkPanel({ onClose }) {
         <label className="llmp-f">{t("Sans proxy pour (séparés par des virgules)")}<input value={f.no_proxy} onChange={set("no_proxy")} placeholder="*.example.com, 10.0.0.0/8" spellCheck={false} /></label>
         <label className="llmp-f">{t("Certificat racine de l'entreprise (fichier .pem, facultatif)")}<input value={f.ca_file} onChange={set("ca_file")} placeholder="/chemin/vers/ca.pem" spellCheck={false} /></label>
       </>}
-      <button className="llmp-save" onClick={() => save(true)} disabled={busy}>{busy ? <span className="spin" style={{ display: "inline-block" }}>↻</span> : t("Enregistrer et tester")}</button>
+      {mode === "manual" && sealed && <SealedNotice />}
+      <button className="llmp-save" onClick={() => save(true)} disabled={busy || (mode === "manual" && sealed)}>{busy ? <span className="spin" style={{ display: "inline-block" }}>↻</span> : t("Enregistrer et tester")}</button>
       {msg.text && <p className={msg.kind === "ok" ? "muted" : "err"}>{msg.kind === "ok" ? "✓ " : ""}{msg.text}</p>}
       <p className="muted llmp-note">{t("127.0.0.1 et localhost ne passent jamais par le proxy. Adresse, identifiants et certificat vivent dans le coffre ; le test interroge Internet avec ce réglage.")}</p>
     </div>

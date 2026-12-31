@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { secureGet } from "./api.js";
 import { LockedNotice, useLockedMcps } from "./VaultNotice.jsx";
 import { useT, useI18n } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 import { notify } from "./notify.js";
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -140,7 +141,7 @@ export default function CalendarTile({ onProblem, settings, onSettings, onOpenDe
         {ranAt > 0 && <span>{data?.cached ? t("en cache") + " · " : ""}{refresh ? t("prochaine dans {mins} min", { mins }) : t("manuel")}</span>}
       </div>
       {error && locked.length > 0 && /introuvable|indisponible|inactif|401|403/i.test(error) && <LockedNotice />}
-      {error && <p className="err">{t("Erreur : {error}", { error })}</p>}
+      <NetError error={error} />
       {!data && !error && <p>{t("Chargement de l'agenda…")}</p>}
       {data && grid && <WeekGrid locale={locale} days={days} now={now} isToday={isToday} live={live} open={open} setTip={setTip} />}
       {tip && createPortal(<Tip tip={tip} locale={locale} />, document.body)}

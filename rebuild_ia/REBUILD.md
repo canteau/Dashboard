@@ -388,3 +388,27 @@ Bouton cloche dans l'en-tête des tuiles skill/mcp/calendar (`AlertButton.jsx`),
 
 
 **Mise à jour et fermeture** : le `prerm` du .deb (remove/upgrade) tue tout processus lancé depuis `/opt/dashboard` ; le MSI WiX v4 (`dashboard.wxs`) a `util:CloseApplication` (cible `electron.exe`, natif WiX) puis l'action `CloseApp` (WixQuietExec, sans console, ferme proprement la fenêtre d'Electron (6 s) puis force l'arrêt des processus du dossier d'installation ; `Win32_Process.ExecutablePath` sous le dossier d'installation) avant `InstallValidate`. `UnlockGate.jsx` floute et rend inerte `.sidebar` tant que la fenêtre du coffre est affichée (`html.vault-gate`).
+
+## Tuile Rapport : actualisation, styles visuels, résilience des sources
+
+- **Actualisation libre** (`frontend/src/report/model.js` : `REFRESH_PRESETS` = 5, 15, 30, 60, 240, 1440 min ; `REFRESH_MAX` = 10 080 min ; `everyMinutes(rep, dflt=30)`) : `refresh` vide = réglage du Dashboard (`refresh_default`, 30 min) ; toute durée saisie est respectée (« Autre durée… », plafond d'une semaine) ; 0 = manuelle. Options > « Actualisation automatique » (`ReportTile.jsx`). La barre affiche « actualisé toutes les N min ».
+- **Styles visuels** (`REPORT_STYLES`, `styleOf(rep)`) : galerie de boutons (Papier classique, Pastel doux, Océan, Contraste, Nuit douce, Braise) qui règle seulement `style` (themed|paper) et `accent` ; les données ne changent jamais, chaque couleur reste modifiable.
+- **Sources HTTP** (`gateway/report_data.py` `fetch_http`) : délai 20 s (connexion 5 s) ; `ca_file` facultatif = certificat de confiance .pem pour un service auto-signé (fichier existant exigé) ; `_explain` traduit les échecs en messages clairs (certificat inconnu, service arrêté, délai dépassé). En cas d'échec, la tuile garde les dernières données (bandeau orange) et réessaie toutes les 2 min si l'actualisation n'est pas manuelle.
+- **Style « Ambre »** ajouté à `REPORT_STYLES` ; un rapport neuf utilise le style clair `paper` par défaut.
+- **Champ « Autre durée »** : état local `refreshText` dans `ReportTile.jsx` (un champ vidé ne retombe plus à 1 ; resynchronisation au `onBlur`).
+- **Explorateur « Données reçues »** (`report/DataExplorer.jsx`, helpers `outline` et `itemFields` de `model.js`) : arbre des objets/listes/valeurs de la réponse, boutons « Utiliser comme lignes » et « → Champ valeur / axe X / série / libellé / colonne », appliqués via `patchCfg`.
+- **Aide contextuelle** : dictionnaire `HELP` de `ReportTile.jsx`, bulle `?` (`.rp-q`) dans chaque `Field`, bouton « Voir l'aide » sous une erreur de source et bouton « ? Aide » qui émet l'évènement `open-help` (écouté par `App.jsx`, ouvre le chapitre `report` de `InfoPanel`).
+- **Graphique** (`report/blocks.jsx` Combo) : l'étiquette de la dernière valeur a un halo (`.rp-last`) et reste dans le cadre.
+- Tests : `cd frontend && npm test` ; `cd gateway && .venv/bin/python -m unittest discover -s tests`.
+
+## Compléments
+
+- **Résilience réseau** : tout appel `requests` d'un MCP a un délai (`tests/test_network_timeouts.py`) ; une tuile MCP garde son dernier résultat pendant et après un échec ; pages web et météo se rechargent au retour du réseau (évènement `online`).
+- **Écritures dans le coffre** : impossibles tant qu'il n'est pas descellé ; `useVaultSealed`/`SealedNotice` (`VaultNotice.jsx`) désactivent les boutons concernés (compte mail, clé d'API LLM, proxy manuel, identifiants MCP, variables d'un MCP ajouté, en-tête secret d'un Rapport). Tout nouveau formulaire qui écrit un secret doit les utiliser.
+- **Client mail, affichage** : `mail/MailBody.jsx` + `mail/html.js` : HTML dans une iframe `sandbox` sans scripts, CSP `default-src 'none'`, images distantes bloquées jusqu'au clic « Afficher les images », images intégrées (`cid:`) recopiées en `data:` par `mailclient._body` ; bouton « Texte seul ».
+- **Panne réseau** : `NetError.jsx` + `net.js` (`isNetworkError`) affichent une image « Réseau coupé ou service injoignable » dans les tuiles connectées (mail, agenda, MCP, skill, météo, chat, rapport, page web).
+- **Client mail, fournisseurs** : `mail/presets.js` remplit IMAP/POP/SMTP pour Gmail, Orange/Wanadoo et Free (modifiables) ; adresse retirée = réglages retirés.
+- **Non-régression** : `./test.sh` (Linux) teste une copie temporaire sans accès Internet : tests Gateway, interface et MCP, API réelle (`tests/smoke_api.py`), agrégateur, build, parcours FR/EN des écrans (`frontend/scripts/smoke.cjs`), cohérence. À lancer avant tout build ; une nouvelle fonction ajoute sa vérification.
+- **Rapport, formats** : listes d'objets, CSV, NDJSON (journaux), dictionnaire d'éléments de même forme (une ligne par clé), colonnes séparées (`labels` + `values`) : `normRows`/`findRows`/`parsePaste` (`report/model.js`) et `_ndjson` (`report_data.py`).
+- **Rapport, exemples** : `demoReport` (ventes) et `opsReport` (exploitation informatique), boutons « Exemple ventes » / « Exemple informatique ».
+- **Client mail, rédaction** : éditeur mis en forme `mail/Editor.jsx` (gras, italique, souligné, listes, lien ; collage en texte, dépôt refusé) ; le message d'origine n'entre JAMAIS dans la zone de saisie (iframe `sandbox=""`, joint à l'envoi par `mail/compose.js`) ; `mailclient._build` envoie texte + HTML, images `data:` en pièces `cid:`.

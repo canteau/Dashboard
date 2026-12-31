@@ -120,7 +120,7 @@ export default function AlertButton({ tileId, kind, alert, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/App.jsx sha256=5cbacc60a315b544d798491ddcc7d09b4c6d239472cc40257a94e09cb9e5b3a0 -->
+<!-- FILE: frontend/src/App.jsx sha256=ce6412820ed624f72faa22031c6bd84ee04c02362f86a2fbaaa763ca71abfce2 -->
 ```jsx
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Tile from "./Tile.jsx";
@@ -166,7 +166,8 @@ export default function App() {
   const t = useT();
   const [demo, setDemo] = useState(false); // didacticiel de démarrage (réglage « Mode démo », localStorage dashboard-demo)
   useEffect(() => { const h = () => setDemo(true); window.addEventListener("open-demo", h); return () => window.removeEventListener("open-demo", h); }, []);
-  const [infoPanel, setInfoPanel] = useState(false); // informations et didacticiel
+  const [infoPanel, setInfoPanel] = useState(false); // informations et didacticiel (false | true | id de chapitre à ouvrir)
+  useEffect(() => { const h = (e) => setInfoPanel(typeof e.detail === "string" ? e.detail : true); window.addEventListener("open-help", h); return () => window.removeEventListener("open-help", h); }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [tiles, setTiles] = useState(null); // null = pas encore chargé
   const [screens, setScreens] = useState(null); // écrans : { count (1..4), active, saved: { n: tuiles } } ; layout.json = tuiles de l'écran actif
@@ -553,7 +554,7 @@ export default function App() {
         {netPanel && <NetworkPanel onClose={() => setNetPanel(false)} />}
         {demo && <DemoTour fusion={fusion}
           onClose={(never) => { setDemo(false); try { localStorage.setItem("dashboard-demo", never ? "off" : "on"); } catch { /* sans stockage */ } window.dispatchEvent(new Event("demo-changed")); }} />}
-        {infoPanel && <InfoPanel onClose={() => setInfoPanel(false)} />}
+        {infoPanel && <InfoPanel initial={typeof infoPanel === "string" ? infoPanel : undefined} onClose={() => setInfoPanel(false)} />}
       </Suspense>
       <DebugPanel />
       {bgPanel && <BackgroundPanel theme={theme} bg={bg} onChange={(p) => setBg((b) => ({ ...b, ...p }))} onClose={() => setBgPanel(false)} />}
@@ -745,7 +746,7 @@ export default function CalcTile() {
 
 ```
 
-<!-- FILE: frontend/src/CalendarTile.jsx sha256=9c99475a1dab199682ffe56bf7023d81bb084d24bf6cf36f84324cbe7154a2cf -->
+<!-- FILE: frontend/src/CalendarTile.jsx sha256=5e92d89a5d8dc8178ab7b9e6f0b47d74a5f1c95719a04837290af7cc01e836c0 -->
 ```jsx
 import { useEffect, useMemo, useState } from "react";
 import { asleep } from "./sleep.js";
@@ -755,6 +756,7 @@ import { createPortal } from "react-dom";
 import { secureGet } from "./api.js";
 import { LockedNotice, useLockedMcps } from "./VaultNotice.jsx";
 import { useT, useI18n } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 import { notify } from "./notify.js";
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -889,7 +891,7 @@ export default function CalendarTile({ onProblem, settings, onSettings, onOpenDe
         {ranAt > 0 && <span>{data?.cached ? t("en cache") + " · " : ""}{refresh ? t("prochaine dans {mins} min", { mins }) : t("manuel")}</span>}
       </div>
       {error && locked.length > 0 && /introuvable|indisponible|inactif|401|403/i.test(error) && <LockedNotice />}
-      {error && <p className="err">{t("Erreur : {error}", { error })}</p>}
+      <NetError error={error} />
       {!data && !error && <p>{t("Chargement de l'agenda…")}</p>}
       {data && grid && <WeekGrid locale={locale} days={days} now={now} isToday={isToday} live={live} open={open} setTip={setTip} />}
       {tip && createPortal(<Tip tip={tip} locale={locale} />, document.body)}
@@ -1071,11 +1073,12 @@ export default function ChartWizard({ initial, range, sheetName, ev, si, onSave,
 
 ```
 
-<!-- FILE: frontend/src/ChatTile.jsx sha256=a054cb82a576fd4a265c7d5abc1bc8cc0e7b27bdf1aee527724937e5107fa3a3 -->
+<!-- FILE: frontend/src/ChatTile.jsx sha256=a976042635366ca6b6521565453c84061b0d4fb39a923c1cce18cb8d2caed9b9 -->
 ```jsx
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { chatApi, getMcps } from "./api.js";
 import { useI18n } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 
 const DataChart = lazy(() => import("./DataChart.jsx"));
 const KEEP = 40; // messages conservés dans la tuile (layout.json)
@@ -1148,7 +1151,7 @@ export default function ChatTile({ chat, onChat, demo }) {
           </div>
         ))}
         {busy && <div className="chat-msg" aria-label={t("Le modèle réfléchit…")} title={t("Le modèle réfléchit…")}><span className="chat-dots"><i /><i /><i /></span></div>}
-        {err && <p className="err">{err}</p>}
+        <NetError error={err}><p className="err">{err}</p></NetError>
         <div ref={end} />
       </div>
       <form className="chat-in" onSubmit={(e) => { e.preventDefault(); send(); }}>
@@ -1928,7 +1931,7 @@ export default function HealthTile() {
 
 ```
 
-<!-- FILE: frontend/src/InfoPanel.jsx sha256=3ae43256ffa0424e2d1c34dc69f78e7207e0c4cfe79940c5f391252c6fc2f40c -->
+<!-- FILE: frontend/src/InfoPanel.jsx sha256=b337d273631d00cc465a92885cdc3c8a70869139d3ffcfaeef6bf78d639ffa6e -->
 ```jsx
 import Flag from "./Flag.jsx";
 import { useEffect, useMemo, useState } from "react";
@@ -1952,9 +1955,9 @@ function Shot({ lang, name, caption, onZoom }) {
 }
 
 // Informations et didacticiel : sommaire, chapitres illustrés, Précédent / Suivant, changement de langue en direct.
-export default function InfoPanel({ onClose }) {
+export default function InfoPanel({ onClose, initial }) {
   const { t, lang, pref, setPref } = useI18n();
-  const [idx, setIdx] = useState(0);
+  const [idx, setIdx] = useState(() => Math.max(0, CHAPTERS.findIndex((x) => x.id === initial)));
   const [zoom, setZoom] = useState(null);
   const ch = CHAPTERS[idx];
   const c = ch[lang] || ch.fr;
@@ -2324,10 +2327,11 @@ export default function LlmActivityTile({ onOpenDetail }) {
 
 ```
 
-<!-- FILE: frontend/src/LlmPanel.jsx sha256=b75013bed188c63c186abda061c6c2f36e3b9645b58d6bcd5b806d64aaaa9c03 -->
+<!-- FILE: frontend/src/LlmPanel.jsx sha256=9138c52edd3219a44c03fa1e9a66e4251bff59f8fefddbff08615a33664cf989 -->
 ```jsx
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { llmApi } from "./api.js";
+import { SealedNotice, useVaultSealed } from "./VaultNotice.jsx";
 import { useT } from "./i18n.jsx";
 
 // Présélections : toutes parlent le protocole OpenAI (/v1/models, /v1/chat/completions) ; seule l'URL change.
@@ -2340,6 +2344,7 @@ const fmtCtx = (n) => (n ? `${Math.round(n / 1000)}k` : "?");
 // Panneau « Moteur LLM » (menu LLM) : local embarqué ou API compatible OpenAI. Déplaçable, fermable.
 export default function LlmPanel({ onClose }) {
   const t = useT();
+  const sealed = useVaultSealed();
   const [cfg, setCfg] = useState(null); // réglage enregistré (sans clé)
   const [prov, setProv] = useState("local");
   const [url, setUrl] = useState("");
@@ -2401,6 +2406,7 @@ export default function LlmPanel({ onClose }) {
   // Enregistrement automatique dès que l'API est validée (liste des modèles chargée, modèle choisi, test réussi) :
   // rien à valider à la main, et le réglage survit au redémarrage (gateway/data/llm.json).
   const persist = async (over = {}) => {
+    if (sealed && prov !== "local") return;
     const c = await llmApi.save(prov === "local" ? { provider: "local" } : { ...body(), ...over });
     setCfg(c); setKey("");
     return c;
@@ -2495,7 +2501,8 @@ export default function LlmPanel({ onClose }) {
           </div>
         </>
       )}
-      <button className="llmp-save" onClick={mainAct} disabled={busy || mainOff}>{busy ? <span className="spin" style={{ display: "inline-block" }}>↻</span> : mainLabel}</button>
+      {remote && sealed && <SealedNotice />}
+      <button className="llmp-save" onClick={mainAct} disabled={busy || mainOff || (remote && sealed)}>{busy ? <span className="spin" style={{ display: "inline-block" }}>↻</span> : mainLabel}</button>
       {msg.text && <p className={msg.kind === "err" ? "err" : "muted"}>{msg.text}</p>}
       {cfg?.local && <LocalSection cfg={cfg} setCfg={setCfg} busy={busy} run={run} setMsg={setMsg} />}
       {cfg && cfg.provider !== "local" && (
@@ -2506,7 +2513,7 @@ export default function LlmPanel({ onClose }) {
         </label>
       )}
       {cfg && <RefreshSection cfg={cfg} setCfg={setCfg} busy={busy} run={run} setMsg={setMsg} />}
-      <p className="muted llmp-note">{t("Les réglages valides sont enregistrés automatiquement. La clé est stockée dans gateway/data/llm.json (droits 600, hors git) et n'est jamais renvoyée à l'interface. Le modèle doit gérer les outils (tool calling).")}</p>
+      <p className="muted llmp-note">{t("Les réglages valides sont enregistrés automatiquement. La clé et l'adresse de l'API sont chiffrées dans le coffre et ne sont jamais renvoyées à l'interface. Le modèle doit gérer les outils (tool calling).")}</p>
     </div>
   );
 }
@@ -2607,15 +2614,24 @@ function RefreshSection({ cfg, setCfg, busy, run, setMsg }) {
 
 ```
 
-<!-- FILE: frontend/src/MailTile.jsx sha256=b3f242a6cfd105cb94b3352670a655be0df741c67e942c4bf8f8b0a55d398f0c -->
+<!-- FILE: frontend/src/MailTile.jsx sha256=1a2be0a03f27b73f4f231f90e5958923f86665e9fd9b4096039bcabcbc3f5388 -->
 ```jsx
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mail } from "./api.js";
 import { useRefreshPulse } from "./refreshPulse.js";
 import { useT, useI18n } from "./i18n.jsx";
+import { openExternal } from "./links.jsx";
+import MailBody from "./mail/MailBody.jsx";
+import Editor from "./mail/Editor.jsx";
+import { outgoing } from "./mail/compose.js";
+import { buildMailDoc, cleanMail } from "./mail/html.js";
+import NetError from "./NetError.jsx";
+import { followAddress } from "./mail/presets.js";
+import { SealedNotice, useVaultSealed } from "./VaultNotice.jsx";
 
 // Client mail. Mise en page dynamique selon la taille de la tuile :
 //   étroite  : un seul volet (liste, puis message, puis retour) ; moyenne : liste | message ; large : dossiers | liste | message.
+const APP_PASSWORDS = "https://myaccount.google.com/apppasswords";
 const EMPTY = { name: "", email: "", password: "", protocol: "imap", in_host: "", in_port: "", in_ssl: true, smtp_host: "", smtp_port: "", smtp_security: "starttls", username: "", download: false };
 const fdate = (iso, locale) => {
   if (!iso) return "";
@@ -2640,14 +2656,23 @@ function AccountForm({ initial, onDone, onCancel }) {
   const [touched, setTouched] = useState({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const sealed = useVaultSealed();
   const editing = !!initial?.id;
-  const set = (k, v) => { setF((p) => ({ ...p, [k]: v })); setTouched((x) => ({ ...x, [k]: true })); };
+  const set = (k, v) => {
+    const marks = { ...touched, [k]: true };
+    setTouched(marks);
+    setF((p) => (k === "email" || k === "protocol" ? followAddress({ ...p, [k]: v }, marks) : { ...p, [k]: v }));
+  };
   // Suggestion des serveurs d'après le domaine de l'adresse, tant que le champ n'a pas été modifié à la main.
   const domain = f.email.split("@")[1] || "";
   const sugIn = domain && `${f.protocol === "imap" ? "imap" : "pop"}.${domain}`;
   const sugSmtp = domain && `smtp.${domain}`;
+  // Gmail (y compris un domaine d'entreprise hébergé par Google) refuse le mot de passe habituel en IMAP/SMTP.
+  const isGoogle = /^(gmail|googlemail)\.com$/i.test(domain.trim()) || /\.(gmail|googlemail)\.com$/i.test((f.in_host || "").trim());
   const submit = async (e) => {
     e.preventDefault();
+    if (sealed) return;
     setBusy(true); setErr("");
     const body = { ...f, in_host: f.in_host || sugIn, smtp_host: f.smtp_host || sugSmtp };
     try {
@@ -2657,8 +2682,21 @@ function AccountForm({ initial, onDone, onCancel }) {
   return (
     <form className="mail-form" onSubmit={submit}>
       <h4>{editing ? t("Modifier le compte") : t("Nouveau compte mail")}</h4>
+      {sealed && <SealedNotice />}
       <label>{t("Adresse e-mail")}<input type="email" required value={f.email} onChange={(e) => set("email", e.target.value)} placeholder="prenom@fai.fr" /></label>
-      <label>{t("Mot de passe")}<input type="password" required={!editing} value={f.password} onChange={(e) => set("password", e.target.value)} placeholder={editing ? t("(inchangé si vide)") : ""} autoComplete="off" /></label>
+      <label>{t("Mot de passe")}<span className="mail-pw"><input type={showPw ? "text" : "password"} required={!editing} value={f.password} onChange={(e) => set("password", e.target.value)} placeholder={editing ? t("(inchangé si vide)") : ""} autoComplete="off" spellCheck="false" />
+        <button type="button" onClick={() => setShowPw(!showPw)} aria-pressed={showPw}
+          title={showPw ? t("Masquer le mot de passe") : t("Afficher le mot de passe")} aria-label={showPw ? t("Masquer le mot de passe") : t("Afficher le mot de passe")}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" />{showPw && <path d="M3 3l18 18" />}
+          </svg>
+        </button></span></label>
+      {isGoogle && (
+        <p className="mail-warn" role="note">
+          {t("Compte Google : votre mot de passe habituel sera refusé. Autorisez l'application en créant un « mot de passe d'application », puis collez-le ci-dessus.")}{" "}
+          <a href={APP_PASSWORDS} className="ext-link" onClick={(e) => { e.preventDefault(); openExternal(APP_PASSWORDS); }}>{APP_PASSWORDS}</a>
+        </p>
+      )}
       <label>{t("Identifiant")}<input value={f.username} onChange={(e) => set("username", e.target.value)} placeholder={t("(par défaut : l'adresse)")} /></label>
       <div className="mail-seg">
         <label><input type="radio" checked={f.protocol === "imap"} onChange={() => set("protocol", "imap")} /> IMAP</label>
@@ -2683,9 +2721,9 @@ function AccountForm({ initial, onDone, onCancel }) {
           {t("Rapatrier les mails (copie locale puis suppression sur le serveur). Décoché : lecture directe sur le serveur, rien n'est copié.")}</label>
       )}
       <p className="muted">{t("Le compte (serveurs, adresse, identifiant, mot de passe) est enregistré uniquement dans le coffre chiffré. La connexion est testée avant l'enregistrement.")}</p>
-      {err && <p className="err">{err}</p>}
+      <NetError error={err}><p className="err">{err}</p></NetError>
       <div className="mail-actions">
-        <button className="primary" disabled={busy}>{busy ? t("Test de connexion…") : t("Enregistrer")}</button>
+        <button className="primary" disabled={busy || sealed}>{busy ? t("Test de connexion…") : t("Enregistrer")}</button>
         {onCancel && <button type="button" onClick={onCancel}>{t("Annuler")}</button>}
       </div>
     </form>
@@ -2694,14 +2732,18 @@ function AccountForm({ initial, onDone, onCancel }) {
 
 function Compose({ account, base, onClose, onSent }) {
   const t = useT();
-  const [f, setF] = useState({ to: base?.to || "", cc: "", bcc: "", subject: base?.subject || "", body: base?.body || "" });
+  const [f, setF] = useState({ to: base?.to || "", cc: "", bcc: "", subject: base?.subject || "" });
+  const editor = useRef(null);
+  const [keepQuote, setKeepQuote] = useState(true);
+  const quote = useMemo(() => (base?.quote ? { ...base.quote, html: base.quote.html ? cleanMail(base.quote.html) : "" } : null), [base]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [more, setMore] = useState(false);
   const send = async (e) => {
     e.preventDefault();
     setBusy(true); setErr("");
-    try { await mail.send({ account, ...f, in_reply_to: base?.inReplyTo }); onSent(); } catch (x) { setErr(x.message); setBusy(false); }
+    const typed = { html: cleanMail(editor.current.innerHTML), text: editor.current.innerText.replace(/\n$/, "") };
+    try { await mail.send({ account, ...f, ...outgoing(typed, keepQuote ? quote : null), in_reply_to: base?.inReplyTo }); onSent(); } catch (x) { setErr(x.message); setBusy(false); }
   };
   const on = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
@@ -2709,8 +2751,13 @@ function Compose({ account, base, onClose, onSent }) {
       <input required value={f.to} onChange={on("to")} placeholder={t("À (séparer par des virgules)")} />
       {more && <><input value={f.cc} onChange={on("cc")} placeholder="Cc" /><input value={f.bcc} onChange={on("bcc")} placeholder={t("Cci")} /></>}
       <input value={f.subject} onChange={on("subject")} placeholder={t("Objet")} />
-      <textarea value={f.body} onChange={on("body")} placeholder={t("Message")} />
-      {err && <p className="err">{err}</p>}
+      <Editor editorRef={editor} />
+      {quote && <div className="mail-quote">
+        <label className="mail-chk"><input type="checkbox" checked={keepQuote} onChange={(e) => setKeepQuote(e.target.checked)} /> {t("Joindre le message d'origine")}</label>
+        {keepQuote && <><small className="muted">{quote.header}</small>
+          {quote.html ? <iframe className="mail-html" title={t("Message d'origine")} sandbox="" referrerPolicy="no-referrer" srcDoc={buildMailDoc(quote.html)} /> : <pre className="mail-text">{quote.text}</pre>}</>}
+      </div>}
+      <NetError error={err}><p className="err">{err}</p></NetError>
       <div className="mail-actions">
         <button className="primary" disabled={busy}>{busy ? t("Envoi…") : t("Envoyer")}</button>
         <button type="button" onClick={() => setMore(!more)}>{t("Cc/Cci")}</button>
@@ -2721,6 +2768,7 @@ function Compose({ account, base, onClose, onSent }) {
 }
 
 export default function MailTile({ account, onAccount }) {
+  const sealed = useVaultSealed();
   const t = useT();
   const { locale } = useI18n();
   const pulse = useRefreshPulse();
@@ -2784,9 +2832,9 @@ export default function MailTile({ account, onAccount }) {
   const sync = () => act(async () => { setBusy(true); try { await mail.sync(accId); } finally { setBusy(false); } }, () => load());
   const reply = (all) => setCompose({
     to: msg.from_addr ? `${msg.from} <${msg.from_addr}>` : "", subject: /^re:/i.test(msg.subject) ? msg.subject : `Re: ${msg.subject}`, inReplyTo: msg.message_id,
-    body: `\n\n${t("— Le {date}, {from} a écrit :", { date: new Date(msg.date).toLocaleString(locale), from: msg.from })}\n${(msg.text || "").split("\n").map((l) => "> " + l).join("\n")}`, all,
+    quote: { header: t("— Le {date}, {from} a écrit :", { date: new Date(msg.date).toLocaleString(locale), from: msg.from }), text: msg.text || "", html: msg.html }, all,
   });
-  const forward = () => setCompose({ to: "", subject: `Fwd: ${msg.subject}`, body: `\n\n${t("— Message transféré —")}\n${t("De : {from}", { from: `${msg.from} <${msg.from_addr}>` })}\n${t("Objet : {subject}", { subject: msg.subject })}\n\n${msg.text || ""}` });
+  const forward = () => setCompose({ to: "", subject: `Fwd: ${msg.subject}`, quote: { header: `${t("— Message transféré —")}\n${t("De : {from}", { from: `${msg.from} <${msg.from_addr}>` })}\n${t("Objet : {subject}", { subject: msg.subject })}`, text: msg.text || "", html: msg.html } });
 
   if (!accounts) return <div ref={root} className="mail">{t("Chargement…")}</div>;
   const formState = form || (!accounts.length ? {} : null); // aucun compte : formulaire direct (pas d'attente d'effet)
@@ -2820,7 +2868,7 @@ export default function MailTile({ account, onAccount }) {
   const showRead = mode !== "narrow" || sel || compose;
   const trash = folders.find((f) => f.special === "trash");
   const reader = compose ? (
-    <Compose account={accId} base={compose} onClose={() => setCompose(null)} onSent={() => { setCompose(null); if (folders.find((f) => f.special === "sent")?.name === folder) load(); }} />
+    <Compose key={compose.inReplyTo || compose.subject || "new"} account={accId} base={compose} onClose={() => setCompose(null)} onSent={() => { setCompose(null); if (folders.find((f) => f.special === "sent")?.name === folder) load(); }} />
   ) : msg ? (
     <article className="mail-read">
       <div className="mail-tools">
@@ -2837,7 +2885,7 @@ export default function MailTile({ account, onAccount }) {
       <h3>{msg.subject}</h3>
       <p className="mail-meta">{t("De :")} {msg.from} &lt;{msg.from_addr}&gt;<br />{t("À :")} {msg.to}{msg.cc && <><br />Cc : {msg.cc}</>}<br />{msg.date && new Date(msg.date).toLocaleString(locale)}</p>
       {msg.attachments.length > 0 && <p className="mail-att">📎 {msg.attachments.map((a) => `${a.name} (${t("{n} Ko", { n: Math.max(1, Math.round(a.size / 1024)) })})`).join(", ")}</p>}
-      <pre className="mail-text">{msg.text || t("(message vide)")}</pre>
+      <MailBody key={`${accId}/${folder}/${sel}`} text={msg.text} html={msg.html} />
     </article>
   ) : sel ? <p className="muted">{t("Chargement…")}</p> : <p className="muted mail-empty">{t("Sélectionne un message")}</p>;
 
@@ -2849,10 +2897,10 @@ export default function MailTile({ account, onAccount }) {
         <button onClick={() => (acc.download ? sync() : load())} disabled={busy} title={acc.download ? t("Relever (rapatrier) les nouveaux mails") : t("Actualiser")}><span className={busy ? "spin" : undefined} style={{ display: "inline-block" }}>↻</span></button>
         <button onClick={() => setForm({ initial: acc })} title={t("Modifier IMAP/POP/SMTP, identifiants…")}>⚙ {t("Réglages")}</button>
         <button onClick={() => setForm({})} title={t("Ajouter un compte")}>+</button>
-        <button className="danger" title={t("Retirer ce compte (les mails restent sur le serveur)")}
+        <button className="danger" disabled={sealed} title={sealed ? t("Toute écriture dans le coffre n'est possible que s'il est descellé.") : t("Retirer ce compte (les mails restent sur le serveur)")}
           onClick={() => { if (confirm(t("Retirer le compte {name} du Dashboard ? Les mails sur le serveur ne sont pas touchés.", { name: acc.name }))) act(() => mail.removeAccount(accId), () => setAccounts((l) => l.filter((a) => a.id !== accId))); }}>−</button>
       </div>
-      {err && <p className="err mail-err">{err}</p>}
+      <NetError error={err}><p className="err mail-err">{err}</p></NetError>
       <div className="mail-panes">
         {mode === "wide" && (
           <nav className="mail-folders">
@@ -2884,10 +2932,11 @@ export default function MailTile({ account, onAccount }) {
 
 ```
 
-<!-- FILE: frontend/src/McpAddTile.jsx sha256=3717509fcfde2a521ebf9e0087a021974675cbebd6e662b613f2cbe02fbf25e2 -->
+<!-- FILE: frontend/src/McpAddTile.jsx sha256=ea687b4e38cd0c8d38280b272a93f1696eac515a5feb58b246e2812066bddb67 -->
 ```jsx
 import { useEffect, useState } from "react";
 import { mcpAdmin } from "./api.js";
+import { SealedNotice, useVaultSealed } from "./VaultNotice.jsx";
 import { useT } from "./i18n.jsx";
 
 const EMPTY = { kind: "local", name: "", path: "", entry: "", command: "", args: "", url: "", transport: "", venv: "shared", install: true, env: "" };
@@ -2899,6 +2948,7 @@ const parseEnv = (txt) => Object.fromEntries(txt.split("\n").map((l) => l.trim()
 // 3) « Intégrer » le copie dans le projet (local), l'écrit dans l'agrégateur et vérifie qu'il est actif. Prise en compte à chaud.
 export default function McpAddTile() {
   const t = useT();
+  const sealed = useVaultSealed();
   const [f, setF] = useState(EMPTY);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -2912,6 +2962,8 @@ export default function McpAddTile() {
   const spec = () => ({ ...f, env: parseEnv(f.env), transport: f.transport || undefined });
   const slug = /^[a-z0-9][a-z0-9_-]{1,39}$/.test(f.name);
   const filled = slug && (f.kind === "local" ? f.path.trim() : f.kind === "command" ? f.command.trim() : f.url.trim());
+
+  const needsVault = sealed && !!f.env.trim(); // les variables sont des secrets : elles vont dans le coffre
 
   const validate = async () => {
     setBusy("validate"); setErr(""); setDone(null);
@@ -2985,13 +3037,14 @@ export default function McpAddTile() {
         <textarea style={{ minHeight: 60 }} value={f.env} onChange={(e) => set({ env: e.target.value })} spellCheck={false} placeholder="API_TOKEN=…" />
       </label>
 
+      {needsVault && <SealedNotice />}
       {err && <p className="err" style={{ whiteSpace: "pre-wrap" }}>{err}</p>}
       {probe && <p className="sg-ok">{t("MCP valide : {n} outil(s) — {tools}", { n: probe.tools.length, tools: probe.tools.map((x) => x.name).join(", ") })}</p>}
       {done && <p className="sg-ok">{t("MCP « {name} » intégré et validé ({n} outils). Il est dans le menu + (section MCP) ; la Gateway le prend en compte à chaud.", { name: done.name, n: done.tools.length })}</p>}
       {busy === "add" && <p className="muted">{t("Copie, dépendances puis test dans le dossier définitif : cela peut prendre jusqu'à une minute (ne ferme pas la tuile).")}</p>}
       <div className="sg-row">
         <button type="button" disabled={!filled || !!busy} onClick={validate}>{busy === "validate" ? t("Test en cours…") : t("1. Valider (lancer et lister les outils)")}</button>
-        <button type="button" className="primary" disabled={!filled || !probe || !!busy} onClick={integrate}>{busy === "add" ? t("Intégration…") : t("2. Intégrer à la Gateway")}</button>
+        <button type="button" className="primary" disabled={!filled || !probe || !!busy || needsVault} onClick={integrate}>{busy === "add" ? t("Intégration…") : t("2. Intégrer à la Gateway")}</button>
       </div>
 
       <h4>{t("MCP intégrés ({n})", { n: list.length })}</h4>
@@ -3010,9 +3063,9 @@ export default function McpAddTile() {
 
 ```
 
-<!-- FILE: frontend/src/McpTile.jsx sha256=7baf035cbb1b09fce4078731bd33c9e7ff2683f9a9cbc26f6101eee6f4e3d618 -->
+<!-- FILE: frontend/src/McpTile.jsx sha256=03d63995376a142f81cbb1cbad71cb3189de25fc49a8c58be014a53962356751 -->
 ```jsx
-import { LockedNotice, useLockedMcps } from "./VaultNotice.jsx";
+import { LockedNotice, SealedNotice, useLockedMcps, useVaultSealed } from "./VaultNotice.jsx";
 import { asleep, whenAwake } from "./sleep.js";
 import { resultTrigger } from "./alertRules.js";
 import { Linkify, findLink, openExternal } from "./links.jsx";
@@ -3021,6 +3074,7 @@ import { useEffect, useRef, useState } from "react";
 import useLlm from "./useLlm.js";
 import { enqueueLlm } from "./llmQueue.js";
 import { useT } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 import { notify, newSince } from "./notify.js";
 import { getRefreshDefault } from "./refreshDefault.js";
 import { useRefreshPulse } from "./refreshPulse.js";
@@ -3061,7 +3115,8 @@ function Ask({ onProblem, rules, mcp, tileId, saved, onSave, onOpenDetail, onIte
     return enqueueLlm(async () => { queued.current = false; await runNow(req, write, lim, maxAge); });
   };
   const runNow = async (req, write, lim, maxAge = 0) => {
-    setPhase("running"); setError(""); setResult(null); // efface l'ancien message (ex. « L'action a échoué »)
+    setPhase("running"); setError("");
+    setResult((r) => (r?.items?.length ? r : null)); // les dernières données restent si le réseau tombe ; un message seul est effacé
     try {
       const r = await mcpAsk.run(mcp, req, write, lim, tileId, maxAge);
       setResult(r); setRanAt(r.ran_at || Date.now() / 1000);
@@ -3204,7 +3259,7 @@ function Ask({ onProblem, rules, mcp, tileId, saved, onSave, onOpenDetail, onIte
 
       {phase === "queued" && !editing && <p className="muted">{t("En attente de son tour (file d'attente LLM)…")}</p>}
       {phase === "running" && !editing && <p className="muted">{t("Exécution en cours…")}</p>}
-      {error && <p className="err">{t("Erreur : {error}", { error })}</p>}
+      <NetError error={error} />
       {result && (
         <div className="ask-result">
           <div className="ask-head">
@@ -3234,6 +3289,7 @@ function Ask({ onProblem, rules, mcp, tileId, saved, onSave, onOpenDetail, onIte
 // valeurs saisies ne concernent que cette tuile (les autres gardent le partagé).
 function Credentials({ mcp, tileId }) {
   const t = useT();
+  const sealed = useVaultSealed();
   const [info, setInfo] = useState(null); // null = chargement ; { supported: false } = MCP sans identifiants
   const [vals, setVals] = useState({});
   const [own, setOwn] = useState(false); // saisie réservée à cette tuile
@@ -3248,6 +3304,7 @@ function Credentials({ mcp, tileId }) {
   const secretKey = info?.fields?.find((f) => f.secret)?.key;
 
   const save = async (values) => {
+    if (sealed) return;
     setBusy(true); setMsg({ kind: "", text: "" });
     try {
       const r = await mcpCreds.save(mcp, values, tileId, own ? "tile" : "shared");
@@ -3293,10 +3350,11 @@ function Credentials({ mcp, tileId }) {
         <label className="creds-scope" title={t("Décoché : les valeurs saisies valent pour toutes les tuiles de ce MCP")}>
           <input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} /> {t("Uniquement pour cette tuile")}
         </label>
+        {sealed && <SealedNotice />}
         <div className="creds-actions">
-          {info.own && <button type="button" onClick={useShared} disabled={busy}>{t("Revenir au partagé")}</button>}
+          {info.own && <button type="button" onClick={useShared} disabled={busy || sealed}>{t("Revenir au partagé")}</button>}
           <button type="button" onClick={runTest} disabled={busy} title={t("Vérifie les identifiants enregistrés auprès du service")}>{t("Tester la connexion")}</button>
-          <button type="submit" disabled={busy}>{t("Enregistrer")}</button>
+          <button type="submit" disabled={busy || sealed}>{t("Enregistrer")}</button>
         </div>
       </form>
       {test && <p className={test.ok ? "creds-ok" : "err"}>{test.ok ? t("✓ Connexion réussie") : t("✗ Connexion refusée")} : {test.message}</p>}
@@ -3337,15 +3395,39 @@ export default function McpTile({ onProblem, rules, mcp, tileId, prompt, onPromp
 
 ```
 
-<!-- FILE: frontend/src/NetworkPanel.jsx sha256=c82f71d042c4cb8bb80de4526fdacb93faa5de3b0ae55288857cd0c4b11a343e -->
+<!-- FILE: frontend/src/NetError.jsx sha256=a85c502c40a609913fea46b754ce07cac8e582ed75f034c70de02048ce837df6 -->
+```jsx
+import { useT } from "./i18n.jsx";
+import { isNetworkError } from "./net.js";
+
+// Erreur d'un service : panne réseau = image et message clair (le détail reste au survol) ; sinon le message habituel.
+export default function NetError({ error, compact, children }) {
+  const t = useT();
+  if (!error) return null;
+  if (!isNetworkError(error) && navigator.onLine !== false) return children ?? <p className="err">{t("Erreur : {error}", { error })}</p>;
+  return (
+    <div className={compact ? "net-down compact" : "net-down"} role="alert" title={String(error)}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+        <path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0" /><circle cx="12" cy="19" r="1" /><path d="M3 3l18 18" />
+      </svg>
+      <span><strong>{t("Réseau coupé ou service injoignable")}</strong>{!compact && <small>{t("Les dernières données reçues restent affichées. Vérifiez la connexion.")}</small>}</span>
+    </div>
+  );
+}
+
+```
+
+<!-- FILE: frontend/src/NetworkPanel.jsx sha256=7dc3b59c14451904641b4fcd71d5e63ac66a03d61452bc70a45d5f7d4ad2f50b -->
 ```jsx
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { networkApi } from "./api.js";
 import { useT } from "./i18n.jsx";
+import { SealedNotice, useVaultSealed } from "./VaultNotice.jsx";
 
 // Panneau « Réseau » (⚙ Réglages) : proxy sortant du Dashboard, de ses MCP et des tuiles web. Déplaçable, fermable.
 export default function NetworkPanel({ onClose }) {
   const t = useT();
+  const sealed = useVaultSealed();
   const [cfg, setCfg] = useState(null);
   const [mode, setMode] = useState("system");
   const [f, setF] = useState({ url: "", username: "", password: "", no_proxy: "", ca_file: "" });
@@ -3423,7 +3505,8 @@ export default function NetworkPanel({ onClose }) {
         <label className="llmp-f">{t("Sans proxy pour (séparés par des virgules)")}<input value={f.no_proxy} onChange={set("no_proxy")} placeholder="*.example.com, 10.0.0.0/8" spellCheck={false} /></label>
         <label className="llmp-f">{t("Certificat racine de l'entreprise (fichier .pem, facultatif)")}<input value={f.ca_file} onChange={set("ca_file")} placeholder="/chemin/vers/ca.pem" spellCheck={false} /></label>
       </>}
-      <button className="llmp-save" onClick={() => save(true)} disabled={busy}>{busy ? <span className="spin" style={{ display: "inline-block" }}>↻</span> : t("Enregistrer et tester")}</button>
+      {mode === "manual" && sealed && <SealedNotice />}
+      <button className="llmp-save" onClick={() => save(true)} disabled={busy || (mode === "manual" && sealed)}>{busy ? <span className="spin" style={{ display: "inline-block" }}>↻</span> : t("Enregistrer et tester")}</button>
       {msg.text && <p className={msg.kind === "ok" ? "muted" : "err"}>{msg.kind === "ok" ? "✓ " : ""}{msg.text}</p>}
       <p className="muted llmp-note">{t("127.0.0.1 et localhost ne passent jamais par le proxy. Adresse, identifiants et certificat vivent dans le coffre ; le test interroge Internet avec ce réglage.")}</p>
     </div>
@@ -3541,20 +3624,24 @@ export default function PalettePicker({ color, bg, onChange }) {
 
 ```
 
-<!-- FILE: frontend/src/ReportTile.jsx sha256=00c587337a05bfce04d48dd7505771e04edc584ab8311ae78fed4a66a583a7e3 -->
+<!-- FILE: frontend/src/ReportTile.jsx sha256=43aa798f4fa9aee8b751423c08f99849499b0ee99b276818dd4d72b2e2cdb23c -->
 ```jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API, securePost } from "./api.js";
 import { useI18n } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
+import { SealedNotice, useVaultSealed } from "./VaultNotice.jsx";
 import { printNode } from "./printHtml.js";
 import { RENDERERS } from "./report/blocks.jsx";
-import { AGGS, BLOCK_TYPES, FORMATS, SOURCE_KINDS, SPANS, demoReport, fieldsOf, listPaths, loadSource, rowsOf, uid } from "./report/model.js";
+import DataExplorer from "./report/DataExplorer.jsx";
+import { AGGS, BLOCK_TYPES, FORMATS, REFRESH_MAX, REPORT_STYLES, SOURCE_KINDS, SPANS, demoReport, everyMinutes, fieldsOf, listPaths, loadSource, opsReport, refreshMode, rowsOf, styleOf, uid } from "./report/model.js";
+import { useRefreshDefault } from "./refreshDefault.js";
 
 // Tuile Rapport : un tableau de bord de données à blocs (KPI, courbes + colonnes, classements, répartitions, tableaux, entonnoir)
 // alimenté par une API HTTP (JSON/CSV), un outil MCP en lecture seule, une feuille du Tableur ou un JSON/CSV collé.
 // La définition est enregistrée par la Gateway (data/reports/<id>.json) ; les jetons d'API vont dans le coffre (rpt:<id>:<en-tête>).
 
-const EMPTY = () => ({ version: 1, title: "", subtitle: "", style: "themed", refresh: 0, accent: ["#c0143c", "#0d9488", "#b45309", "#15803d"], sources: [], blocks: [] });
+const EMPTY = () => ({ version: 1, title: "", subtitle: "", style: "paper", refresh: null, accent: ["#c0143c", "#0d9488", "#b45309", "#15803d"], sources: [], blocks: [] });
 const DEFAULT_CFG = {
   kpi: { rows: "", value: "", agg: "last", delta: "none", fmt: "auto" },
   combo: { rows: "", x: "", series: [{ path: "", kind: "line", axis: 0 }] },
@@ -3573,10 +3660,38 @@ const LBL = {
 };
 const SPAN_LABEL = { 3: "¼", 4: "⅓", 6: "½", 8: "⅔", 12: "1/1" };
 
-function Field({ label, children, wide }) { return <label className={`rp-f${wide ? " wide" : ""}`}><span>{label}</span>{children}</label>; }
+function everyLabel(n, t) {
+  if (n % 1440 === 0) return n === 1440 ? t("tous les jours") : t("tous les {n} jours", { n: n / 1440 });
+  if (n % 60 === 0) return n === 60 ? t("toutes les heures") : t("toutes les {n} h", { n: n / 60 });
+  return t("toutes les {n} min", { n });
+}
+// Mini-aide par champ : une bulle « ? » (survol ou focus) explique le champ ; HELP_MAP (libellé affiché -> aide) est reconstruit à chaque rendu dans la langue courante.
+let HELP_MAP = {};
+const HELP = {
+  "Adresse (http / https)": "Adresse web du service qui renvoie vos données, par exemple https://exemple.fr/api/ventes. Si « Tester » échoue, lisez le message affiché sous le bouton, ou ouvrez l'aide.",
+  "Certificat de confiance (.pem, facultatif)": "Seulement si le service utilise un certificat qu'il a signé lui-même (réseau d'entreprise, service de test). Indiquez le fichier .pem de ce certificat.",
+  "Liste de lignes (chemin, vide = auto)": "Où se trouve la liste des lignes dans la réponse. Laissez vide : le Dashboard cherche tout seul. Sinon cliquez sur une liste dans « Données reçues » (par exemple jours).",
+  "Champ valeur": "Le champ (la colonne) dont vous voulez lire la valeur dans chaque ligne, par exemple prix_unitaire. Cliquez sur un champ dans « Données reçues » pour le renseigner.",
+  "Champ axe X": "Le champ qui sert d'axe horizontal du graphique, souvent une date ou un mois.",
+  "Champ libellé": "Le champ qui donne le nom de chaque ligne (un mois, un produit, une étape).",
+  "Calcul": "Comment obtenir un seul nombre à partir de toutes les lignes : dernière valeur, somme, moyenne, minimum, maximum.",
+  "Tracé": "La forme de la série : courbe, aire (dégradé sous la courbe) ou colonnes.",
+  "Axe": "Axe gauche ou droit. Utilisez l'axe droit quand l'échelle est très différente (des euros et des unités, par exemple).",
+  "Actualisation automatique": "À quel rythme le rapport interroge de nouveau la source. Sans réglage propre, il suit le réglage du Dashboard.",
+  "Toutes les … minutes": "Saisissez la durée de votre choix, de 1 minute à une semaine.",
+};
+function Field({ label, children, wide, help }) {
+  const h = help || HELP_MAP[label];
+  return <label className={`rp-f${wide ? " wide" : ""}`}><span>{label}{h && <i className="rp-q" tabIndex={0} title={h} aria-label={h}>?</i>}</span>{children}</label>;
+}
 
 export default function ReportTile({ reportId, onOpenDetail, demo }) {
   const { t, locale } = useI18n();
+  const dflt = useRefreshDefault();
+  const [customOn, setCustomOn] = useState(false);
+  HELP_MAP = useMemo(() => Object.fromEntries(Object.entries(HELP).map(([k, v]) => [t(k), t(v)])), [t]);
+  const openHelp = () => window.dispatchEvent(new CustomEvent("open-help", { detail: "report" }));
+  const [refreshText, setRefreshText] = useState(null); // texte en cours de saisie de la durée libre : un champ vide ne doit pas se recaler à 1
   const [rep, setRep] = useState(() => (demo ? demoReport(locale) : null));
   const [loadErr, setLoadErr] = useState(false);
   const [data, setData] = useState({}); // id source -> {data} | {error} | {loading}
@@ -3584,6 +3699,7 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
   const [tab, setTab] = useState("blocks");
   const [sel, setSel] = useState(null);
   const [saved, setSaved] = useState("");
+  const sealed = useVaultSealed();
   const [secrets, setSecrets] = useState([]);
   const dirty = useRef(false), repRef = useRef(null), pageRef = useRef(null);
   repRef.current = rep;
@@ -3616,16 +3732,24 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
       if (only && s.id !== only) continue;
       setData((d) => ({ ...d, [s.id]: { ...d[s.id], loading: true } }));
       loadSource(s, reportId).then((x) => setData((d) => ({ ...d, [s.id]: { data: x, at: Date.now() } })))
-        .catch((e) => setData((d) => ({ ...d, [s.id]: { error: e.status === 423 ? t("Coffre verrouillé : déverrouillez-le pour lire les jetons de ce rapport.") : e.message || String(e), data: d[s.id]?.data } })));
+        .catch((e) => setData((d) => ({ ...d, [s.id]: { error: e.status === 423 ? t("Coffre verrouillé : déverrouillez-le pour lire les jetons de ce rapport.") : e.message || String(e), data: d[s.id]?.data, at: d[s.id]?.at } })));
     }
   }, [reportId, t]);
-  const srcKey = rep ? JSON.stringify(rep.sources.map((s) => [s.id, s.kind, s.url, s.method, s.headers, s.secret_headers, s.body, s.tool, s.args, s.sheetId, s.sheetName, s.text])) : "";
+  const srcKey = rep ? JSON.stringify(rep.sources.map((s) => [s.id, s.kind, s.url, s.method, s.headers, s.secret_headers, s.ca_file, s.body, s.tool, s.args, s.sheetId, s.sheetName, s.text])) : "";
   useEffect(() => { if (rep) refresh(); }, [srcKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const every = rep ? everyMinutes(rep, dflt) : 0; // minutes ; 0 = manuelle
   useEffect(() => {
-    if (!rep?.refresh) return undefined;
-    const id = setInterval(() => refresh(), rep.refresh * 60000);
+    if (!every) return undefined;
+    const id = setInterval(() => refresh(), every * 60000);
     return () => clearInterval(id);
-  }, [rep?.refresh, refresh]);
+  }, [every, refresh]);
+  // Service en panne : on garde les dernières données affichées et on retente toutes les 2 minutes (sauf actualisation manuelle).
+  const failing = rep ? rep.sources.some((s) => data[s.id]?.error && !data[s.id]?.loading) : false;
+  useEffect(() => {
+    if (!failing || !every) return undefined;
+    const id = setTimeout(() => refresh(), 120000);
+    return () => clearTimeout(id);
+  }, [failing, every, data, refresh]);
   useEffect(() => { if (rep && edit) securePost("/api/reports/secrets", { id: reportId }).then((r) => setSecrets(r.names || [])).catch(() => {}); }, [rep, edit, reportId]);
 
   const style = useMemo(() => (rep ? Object.fromEntries(rep.accent.map((c, i) => [`--rp-${i + 1}`, c])) : {}), [rep]);
@@ -3644,7 +3768,7 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
     const s = { id: uid(), name: `${t("Source")} ${rep.sources.length + 1}`, kind, ...(kind === "http" ? { url: "", method: "GET", headers: {}, secret_headers: [] } : kind === "mcp" ? { tool: "", args: {} } : kind === "sheet" ? { sheetId: "", sheetName: "" } : { text: "" }) };
     update((r) => ({ ...r, sources: [...r.sources, s] }));
   };
-  const loadDemo = () => { update(() => demoReport(locale)); setEdit(false); };
+  const loadDemo = (make = demoReport) => { update(() => make(locale)); setEdit(false); };
   const openBlock = (b) => {
     const rows = blockRows(b);
     onOpenDetail?.({
@@ -3658,6 +3782,8 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
   };
   const setSecret = (name, value) => securePost("/api/reports/secret", { id: reportId, name, value }).then(() => securePost("/api/reports/secrets", { id: reportId })).then((r) => { setSecrets(r.names || []); refresh(); }).catch((e) => alert(e.status === 423 ? t("Déverrouillez le coffre d'abord.") : e.message));
 
+  const lastAt = Math.max(0, ...Object.values(data).map((d) => d?.at || 0));
+  const stale = rep.sources.filter((s) => data[s.id]?.error && data[s.id]?.data != null);
   const listId = (b) => `rp-f-${b.id}`;
 
   const blockEditor = (b) => {
@@ -3722,6 +3848,7 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
       </div>
       {s.kind === "http" && <div className="rp-ed">
         <Field label={t("Adresse (http / https)")} wide><input value={s.url || ""} onChange={(e) => p({ url: e.target.value })} placeholder="https://api.example.com/v1/stats" /></Field>
+        <Field label={t("Certificat de confiance (.pem, facultatif)")} wide><input value={s.ca_file || ""} onChange={(e) => p({ ca_file: e.target.value })} placeholder="/chemin/vers/cert.pem" /></Field>
         <Field label={t("Méthode")}><select value={s.method || "GET"} onChange={(e) => p({ method: e.target.value })}><option>GET</option><option>POST</option></select></Field>
         {s.method === "POST" && <Field label={t("Corps de la requête")} wide><textarea rows="2" value={s.body || ""} onChange={(e) => p({ body: e.target.value })} /></Field>}
         {Object.entries(s.headers || {}).map(([k, v]) => (<div key={k} className="rp-sub-ed">
@@ -3732,11 +3859,12 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
         {(s.secret_headers || []).map((k) => (<div key={k} className="rp-sub-ed">
           <Field label={`${t("En-tête secret")} 🔒`}><input value={k} readOnly /></Field>
           <Field label={secrets.includes(k) ? t("Enregistré dans le coffre — saisir pour remplacer") : t("Valeur (stockée dans le coffre)")}>
-            <input type="password" placeholder={secrets.includes(k) ? "••••••••" : ""} onKeyDown={(e) => { if (e.key === "Enter" && e.target.value) { setSecret(k, e.target.value); e.target.value = ""; } }}
+            <input type="password" disabled={sealed} placeholder={secrets.includes(k) ? "••••••••" : ""} onKeyDown={(e) => { if (e.key === "Enter" && e.target.value) { setSecret(k, e.target.value); e.target.value = ""; } }}
               onBlur={(e) => { if (e.target.value) { setSecret(k, e.target.value); e.target.value = ""; } }} /></Field>
-          <button className="rp-mini" onClick={() => { setSecret(k, ""); p({ secret_headers: s.secret_headers.filter((x) => x !== k) }); }}>×</button>
+          <button className="rp-mini" disabled={sealed} onClick={() => { setSecret(k, ""); p({ secret_headers: s.secret_headers.filter((x) => x !== k) }); }}>×</button>
         </div>))}
-        <AddHeader t={t} onAdd={(name, secret) => (secret ? p({ secret_headers: [...new Set([...(s.secret_headers || []), name])] }) : p({ headers: { ...s.headers, [name]: "" } }))} />
+        {sealed && <SealedNotice />}
+        <AddHeader t={t} sealed={sealed} onAdd={(name, secret) => (secret ? p({ secret_headers: [...new Set([...(s.secret_headers || []), name])] }) : p({ headers: { ...s.headers, [name]: "" } }))} />
         <div className="rp-hint">{t("Les jetons et clés sont chiffrés dans le coffre, jamais dans le fichier du rapport.")}</div>
       </div>}
       {s.kind === "mcp" && <div className="rp-ed">
@@ -3753,9 +3881,10 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
       <div className="rp-src-s">
         <button className="rp-btn" onClick={() => refresh(s.id)}>⟳ {t("Tester / actualiser")}</button>
         {st?.loading && <span className="rp-mut">{t("Chargement…")}</span>}
-        {st?.error && <span className="rp-err">{st.error}</span>}
+        {st?.error && <span className="rp-err">{st.error}</span>}{st?.error && <button type="button" className="rp-btn" onClick={openHelp}>{t("Voir l'aide")}</button>}
         {st?.data != null && !st.error && <span className="rp-ok">✓ {t("{n} ligne(s) détectée(s)", { n: rowsOf(st.data, "").length })}</span>}
       </div>
+      {st?.data != null && !st.error && <DataExplorer data={st.data} block={rep.blocks.find((b) => b.id === sel) || null} onPatch={(patch) => patchCfg(sel, patch)} t={t} />}
     </div>);
   };
 
@@ -3767,9 +3896,11 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
         <button className="rp-btn" onClick={doPrint} title={t("Imprimer ou enregistrer en PDF")}>🖨 {t("Imprimer")}</button>
         {edit && <>
           <select className="rp-btn" value="" onChange={(e) => { if (e.target.value) addBlock(e.target.value); }}><option value="">＋ {t("Bloc")}</option>{BLOCK_TYPES.map((b) => <option key={b} value={b}>{t(TYPE_LABEL[b])}</option>)}</select>
-          <button className="rp-btn" onClick={loadDemo} title={t("Remplace le rapport par un exemple complet")}>{t("Exemple")}</button>
+          <button className="rp-btn" onClick={() => loadDemo()} title={t("Remplace le rapport par un exemple complet")}>{t("Exemple ventes")}</button>
+          <button className="rp-btn" onClick={() => loadDemo(opsReport)} title={t("Remplace le rapport par un exemple complet")}>{t("Exemple informatique")}</button>
         </>}
         <span className="rp-grow" />
+        <span className="rp-mut rp-every" title={t("Fréquence d'actualisation (Options)")}>{every ? t("actualisé {d}", { d: everyLabel(every, t) }) : t("actualisation manuelle")}{lastAt ? ` · ${new Date(lastAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}` : ""}</span>
         <span className="rp-mut">{saved === "…" ? t("enregistrement…") : saved === "err" ? t("échec d'enregistrement") : saved === "ok" ? "✓" : ""}</span>
       </div>
       <div className="rp-main">
@@ -3781,7 +3912,8 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
                 : <><h2>{rep.title}</h2>{rep.subtitle && <p>{rep.subtitle}</p>}</>}
             </header>}
             {!rep.blocks.length && <div className="rp-empty rp-welcome"><p>{t("Ce rapport est vide. Ajoutez des sources de données (API, MCP, feuille, JSON) puis des blocs.")}</p>
-              <button className="rp-btn" onClick={() => { setEdit(true); setTab("sources"); }}>{t("Configurer")}</button> <button className="rp-btn" onClick={loadDemo}>{t("Charger l'exemple")}</button></div>}
+              <button className="rp-btn" onClick={() => { setEdit(true); setTab("sources"); }}>{t("Configurer")}</button> <button className="rp-btn" onClick={() => loadDemo()}>{t("Exemple ventes")}</button> <button className="rp-btn" onClick={() => loadDemo(opsReport)}>{t("Exemple informatique")}</button></div>}
+            {stale.length > 0 && <div className="rp-warn" role="status">{t("Un service n'a pas répondu : les dernières données reçues restent affichées. Nouvel essai automatique dans 2 minutes.")} <span className="rp-mut">{stale.map((s) => `${s.name} : ${data[s.id].error}`).join(" · ").slice(0, 220)}</span></div>}
             <div className="rp-grid">
               {rep.blocks.map((b, i) => {
                 const R = RENDERERS[b.type], st = data[b.src];
@@ -3789,7 +3921,7 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
                   onClick={() => (edit ? (setSel(b.id), setTab("blocks")) : openBlock(b))} title={edit ? t("Cliquer pour configurer") : t("Cliquer pour voir les données")}>
                   {b.title && <h3 className="rp-ct">{b.title}</h3>}
                   {b.type !== "kpi" && b.sub && <div className="rp-sub">{b.sub}</div>}
-                  {st?.error && !st.data ? <div className="rp-err">{st.error}</div>
+                  {st?.error && !st.data ? <NetError error={st.error}><div className="rp-err">{st.error}</div></NetError>
                     : !b.src ? <div className="rp-empty">{t("Choisissez une source.")}</div>
                       : st?.data == null ? <div className="rp-empty">{t("Chargement…")}</div>
                         : <R block={b} rows={blockRows(b)} loc={locale} t={t} />}
@@ -3804,15 +3936,32 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
           </div>
         </div>
         {edit && <aside className="rp-side">
-          <div className="rp-tabs"><button className={tab === "blocks" ? "on" : ""} onClick={() => setTab("blocks")}>{t("Bloc")}</button><button className={tab === "sources" ? "on" : ""} onClick={() => setTab("sources")}>{t("Sources")} ({rep.sources.length})</button><button className={tab === "opts" ? "on" : ""} onClick={() => setTab("opts")}>{t("Options")}</button></div>
+          <div className="rp-tabs"><button className={tab === "blocks" ? "on" : ""} onClick={() => setTab("blocks")}>{t("Bloc")}</button><button className={tab === "sources" ? "on" : ""} onClick={() => setTab("sources")}>{t("Sources")} ({rep.sources.length})</button><button className={tab === "opts" ? "on" : ""} onClick={() => setTab("opts")}>{t("Options")}</button><button type="button" className="rp-help" onClick={openHelp} title={t("Ouvrir l'aide : configurer une API, lire les données reçues, choisir un graphique")}>? {t("Aide")}</button></div>
           <div className="rp-side-b">
             {tab === "blocks" && (selected ? blockEditor(selected) : <div className="rp-hint">{t("Cliquez sur un bloc du rapport pour le configurer, ou ajoutez-en un avec « ＋ Bloc ».")}</div>)}
             {tab === "sources" && <>{rep.sources.map(sourceEditor)}<div className="rp-add">{SOURCE_KINDS.map((k) => <button key={k} className="rp-btn" onClick={() => addSource(k)}>＋ {t(LBL.src[k])}</button>)}</div></>}
             {tab === "opts" && <div className="rp-ed">
+              <div className="rp-f wide"><span>{t("Style visuel (n'agit que sur l'habillage, jamais sur les données)")}</span>
+                <div className="rp-styles">{REPORT_STYLES.map((x) => (
+                  <button key={x.id} type="button" className={`rp-sty${styleOf(rep) === x.id ? " on" : ""}`} onClick={() => update((r) => ({ ...r, style: x.style, accent: x.accent.slice() }))} title={t(x.label)}>
+                    <span className="rp-sty-dots">{x.accent.map((c) => <i key={c} style={{ background: c }} />)}</span>{t(x.label)}
+                  </button>))}</div></div>
               <Field label={t("Style")}><select value={rep.style} onChange={(e) => update((r) => ({ ...r, style: e.target.value }))}><option value="themed">{t("Thème du Dashboard")}</option><option value="paper">{t("Papier clair")}</option></select></Field>
-              <Field label={t("Actualisation auto (minutes, 0 = manuelle)")}><input type="number" min="0" value={rep.refresh} onChange={(e) => update((r) => ({ ...r, refresh: Math.max(0, +e.target.value || 0) }))} /></Field>
+              <Field label={t("Actualisation automatique")}><select value={customOn ? "custom" : refreshMode(rep)} onChange={(e) => {
+                const v = e.target.value; setCustomOn(v === "custom");
+                update((r) => ({ ...r, refresh: v === "default" ? null : v === "manual" ? 0 : v === "custom" ? (Number(r.refresh) > 0 ? Number(r.refresh) : 180) : Number(v) }));
+              }}>
+                <option value="default">{t("Réglage du Dashboard ({n} min)", { n: dflt })}</option>
+                <option value="5">{t("Toutes les 5 minutes")}</option><option value="15">{t("Toutes les 15 minutes")}</option><option value="30">{t("Toutes les 30 minutes")}</option>
+                <option value="60">{t("Toutes les heures")}</option><option value="240">{t("Toutes les 4 heures")}</option><option value="1440">{t("Tous les jours")}</option>
+                <option value="manual">{t("Manuelle (bouton Actualiser)")}</option><option value="custom">{t("Autre durée…")}</option>
+              </select></Field>
+              {(customOn || refreshMode(rep) === "custom") && <Field label={t("Toutes les … minutes")}><input type="number" min="1" max={REFRESH_MAX} value={refreshText ?? (rep.refresh ?? "")}
+                onChange={(e) => { const txt = e.target.value; setRefreshText(txt); const n = Math.round(+txt); if (txt !== "" && n >= 1) update((r) => ({ ...r, refresh: Math.min(REFRESH_MAX, n) })); }}
+                onBlur={() => setRefreshText(null)} /></Field>}
+              <div className="rp-hint">{t("Sans réglage propre, le rapport suit l'actualisation par défaut du Dashboard. Vous pouvez saisir n'importe quelle durée.")}</div>
               <div className="rp-colors">{rep.accent.map((c, i) => <label key={i} title={`${t("Couleur")} ${i + 1}`}><input type="color" value={c} onChange={(e) => update((r) => ({ ...r, accent: r.accent.map((x, k) => (k === i ? e.target.value : x)) }))} /></label>)}</div>
-              <div className="rp-hint">{t("L'impression utilise toujours le fond clair.")}</div>
+              <div className="rp-hint">{t("Vous pouvez ensuite changer chaque couleur librement. L'impression utilise toujours le fond clair.")}</div>
             </div>}
           </div>
         </aside>}
@@ -3821,13 +3970,13 @@ export default function ReportTile({ reportId, onOpenDetail, demo }) {
   );
 }
 
-function AddHeader({ t, onAdd }) {
+function AddHeader({ t, onAdd, sealed }) {
   const [name, setName] = useState(""), [secret, setSecret] = useState(true);
   const ok = /^[A-Za-z0-9-]{1,64}$/.test(name);
   return (<div className="rp-sub-ed">
     <Field label={t("Nouvel en-tête")}><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Authorization" /></Field>
     <label className="rp-chk"><input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />{t("secret")}</label>
-    <button className="rp-btn" disabled={!ok} onClick={() => { onAdd(name, secret); setName(""); }}>＋</button>
+    <button className="rp-btn" disabled={!ok || (secret && sealed)} onClick={() => { onAdd(name, secret); setName(""); }}>＋</button>
   </div>);
 }
 
@@ -5098,7 +5247,7 @@ export default function SkillGenTile() {
 
 ```
 
-<!-- FILE: frontend/src/SkillTile.jsx sha256=3bb0ecbf6cc70b82adde99d462ea01683bc042ec46b4f33a21f0a4e7e83a7270 -->
+<!-- FILE: frontend/src/SkillTile.jsx sha256=2cc4329ba5cdc6e709506942b838fa29b5987c06e34e2d31430d9592fc546ddd -->
 ```jsx
 import { useEffect, useRef, useState } from "react";
 import { asleep, whenAwake } from "./sleep.js";
@@ -5110,6 +5259,7 @@ import useLlm from "./useLlm.js";
 import { enqueueLlm } from "./llmQueue.js";
 import { LockedNotice, useLockedMcps } from "./VaultNotice.jsx";
 import { useT } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 import { notify, newSince } from "./notify.js";
 
 // Contenu générique : invoque un Skill via la Gateway, aucune logique métier ici.
@@ -5224,7 +5374,7 @@ export default function SkillTile({ onProblem, skill, refresh: tileRefresh, onRe
       {state.loading && queued && <p className="muted">{t("En attente de son tour (file d'attente LLM)…")}</p>}
       {state.loading && !queued && <p>{t("Analyse en cours… {s} s", { s: Math.round((now - started) / 1000) })} <span className="muted">{t("(environ 1 min avec un LLM distant, 2 min en local)")}</span></p>}
       {state.error && locked.length > 0 && /introuvable|indisponible|inactif|401|403/i.test(state.error) && <LockedNotice />}
-      {state.error && <p className="err">{t("Erreur : {error}", { error: state.error })}</p>}
+      <NetError error={state.error} />
       <div className="cols">{state.data?.items.map((i) => (
         <article key={i.id} className={`item clickable ${i.priority}`} title={t("Cliquer pour voir le détail")}
           onClick={() => onOpenDetail?.(state.data.has_detail === false
@@ -5702,7 +5852,7 @@ export default function UnlockGate() {
 
 ```
 
-<!-- FILE: frontend/src/VaultNotice.jsx sha256=3c04d93d5b5b9edcf008b42ae2dbf321a88a769cfe65dbdb0df013fee2d2b26d -->
+<!-- FILE: frontend/src/VaultNotice.jsx sha256=b2fc6bb81f7b2115c5341787dd16e0c5bcdb19887b9df572be36ffda596be243 -->
 ```jsx
 import { useEffect, useState } from "react";
 import { vault } from "./api.js";
@@ -5734,6 +5884,30 @@ export function LockedNotice({ mcp }) {
     <div className="locked-note" role="alert">
       <p className="err">🔒 {mcp ? t("Le MCP « {mcp} » ne démarre pas : le coffre n'est pas déverrouillé.", { mcp }) : t("Des MCP ne démarrent pas : le coffre n'est pas déverrouillé.")}</p>
       <button type="button" className="primary" onClick={requestUnlock}>{t("Déverrouiller le coffre")}</button>
+    </div>
+  );
+}
+
+// Coffre non descellé (verrouillé ou pas encore créé) : aucune écriture possible. Gateway injoignable = on ne bloque rien, elle refusera.
+export function useVaultSealed() {
+  const [sealed, setSealed] = useState(false);
+  useEffect(() => {
+    let off = false;
+    const load = () => vault.status().then((s) => { if (!off) setSealed(!s.unlocked); }).catch(() => {});
+    load();
+    const id = setInterval(() => { if (!document.hidden) load(); }, 3000);
+    window.addEventListener("vault-changed", load);
+    return () => { off = true; clearInterval(id); window.removeEventListener("vault-changed", load); };
+  }, []);
+  return sealed;
+}
+
+export function SealedNotice() {
+  const t = useT();
+  return (
+    <div className="sealed-note" role="alert">
+      <span>🔒 {t("Toute écriture dans le coffre n'est possible que s'il est descellé.")}</span>
+      <button type="button" onClick={requestUnlock}>{t("Desceller ou créer le coffre")}</button>
     </div>
   );
 }
@@ -5932,12 +6106,13 @@ export default function WaveBackground({ theme }) {
 
 ```
 
-<!-- FILE: frontend/src/WeatherTile.jsx sha256=b05ca8ddb90cd64f845023579baaa7e594dc1d4548a879143dff8d0849c46a11 -->
+<!-- FILE: frontend/src/WeatherTile.jsx sha256=5a9c7f981af5a878acbadfae1e2455b2f775efbf88f69638dbc67fc6f0ca441f -->
 ```jsx
 import { useCallback, useEffect, useRef, useState } from "react";
 import { asleep } from "./sleep.js";
 import { weatherApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 import { useRefreshPulse } from "./refreshPulse.js";
 import { WEATHER_LABELS, WeatherIcon } from "./weatherIcons.jsx";
 
@@ -5973,6 +6148,12 @@ export default function WeatherTile({ weather, onWeather, onOpenDetail, onEditin
   useEffect(() => { setData(null); load(false, true); }, [load]);
   useEffect(() => { if (!city) return; const id = setInterval(() => { if (!asleep()) load(true); }, REFRESH_MIN * 60000); return () => clearInterval(id); }, [load, city]);
 
+  useEffect(() => { // réseau revenu : on n'attend pas le prochain cycle
+    const again = () => load(true, true);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [load]);
+
   const label = (k) => t(WEATHER_LABELS[k] || "Couvert");
   const openDetail = () => data && onOpenDetail?.({
     key: `wx:${city.lat.toFixed(2)},${city.lon.toFixed(2)}`, type: "tool", title: `${t("Météo")} · ${city.name}`,
@@ -6001,7 +6182,7 @@ export default function WeatherTile({ weather, onWeather, onOpenDetail, onEditin
       <div className="wx-city">{city.name}</div>
       <div className="wx-temp">{data ? `${data.temperature}${data.temperature_symbol}` : "—"}</div>
       {data && <div className="wx-sub">{label(data.icon)} · {data.today.min}° / {data.today.max}°</div>}
-      {err && <div className="wx-err" title={err}>{err}</div>}
+      <NetError error={err} compact><div className="wx-err" title={err}>{err}</div></NetError>
       <div className="wx-tools" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
         <button title={t("Changer d'unité")} onClick={() => onWeather({ ...weather, unit: unit === "celsius" ? "fahrenheit" : "celsius" })}>{unit === "celsius" ? "°C" : "°F"}</button>
         <button title={t("Actualiser")} onClick={() => load(true)}>↻</button>
@@ -6060,10 +6241,11 @@ function CityForm({ initial, onSave, onCancel }) {
 
 ```
 
-<!-- FILE: frontend/src/WebTile.jsx sha256=f4f438914501c7bc4081495f1d9d7af8348f18ba28f597c5180bd0552a2f449c -->
+<!-- FILE: frontend/src/WebTile.jsx sha256=44954eac33979ca16954e793d4e812a41c3853b17a3a57f18804077e84964a89 -->
 ```jsx
 import { useEffect, useRef, useState } from "react";
 import { useT } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 
 const REF_WIDTH = 1280; // largeur « bureau » à laquelle la page est mise en page ; le zoom = largeur de la tuile / REF_WIDTH
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -6112,10 +6294,18 @@ export default function WebTile({ url, onZoom, onFocus }) {
     };
   }, []);
 
+  // Réseau revenu : une page restée en échec se recharge seule.
+  useEffect(() => {
+    if (!err) return;
+    const again = () => { setErr(null); view.current?.reload(); };
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [err]);
+
   return (
     <div ref={wrap} className="web-wrap">
       <webview ref={view} src={url} className="web" partition="persist:dashboard-web" allowpopups="true" />
-      {err && <div className="web-err" style={{ position: "absolute", inset: "auto 8px 8px 8px", padding: "8px 10px", borderRadius: 8, background: "rgba(209,69,59,.92)", color: "#fff", fontSize: 12 }}>{t("Chargement impossible : {err}", { err })} <button onClick={() => { setErr(null); view.current.reload(); }} style={{ marginLeft: 8 }}>{t("Réessayer")}</button></div>}
+      {err && <div className="web-err" style={{ position: "absolute", inset: "auto 8px 8px 8px", padding: "8px 10px", borderRadius: 8, background: "rgba(209,69,59,.92)", color: "#fff", fontSize: 12 }}><NetError error={err} compact>{t("Chargement impossible : {err}", { err })}</NetError> <button onClick={() => { setErr(null); view.current.reload(); }} style={{ marginLeft: 8 }}>{t("Réessayer")}</button></div>}
     </div>
   );
 }
@@ -6824,7 +7014,7 @@ export const useT = () => useContext(Ctx).t;
 
 ```
 
-<!-- FILE: frontend/src/infoContent.js sha256=c7ac7eb9f6c79ca16a93fc622d56053cafb210353b7683c4416f6e818bd11f84 -->
+<!-- FILE: frontend/src/infoContent.js sha256=6bdd27ea8a0afed50bdff50ede3839c4e23667cd352ff1b7090ffc921700fd76 -->
 ```javascript
 // Contenu du didacticiel, FR et EN côte à côte (aucune clé de traduction à synchroniser).
 // imgs : noms de captures (src/assets/tutorial/<langue>-<nom>.jpg, générées par scripts/screenshots).
@@ -6997,6 +7187,10 @@ export const CHAPTERS = [
   {
     id: "apps", icon: "🧰", imgs: ["mail", "mailform", "launch-ember", "meteo-glass"],
     fr: { title: "Applications : note, calculatrice, mail, lanceur, météo", intro: "Section « Apps » du menu +. Chaque clic ouvre une nouvelle tuile : tu peux en avoir autant que tu veux.", points: [
+      "Client mail, rédaction : réponses et nouveaux messages acceptent le gras, l'italique, le souligné, les listes et les liens. Le message d'origine s'affiche sous la saisie et part avec la réponse ; décochez « Joindre le message d'origine » pour l'enlever. Un texte collé perd sa mise en forme.",
+      "Client mail, comptes : pour Gmail, Orange et Free, les serveurs se remplissent seuls à partir de l'adresse et restent modifiables ; effacer l'adresse les efface. L'œil affiche le mot de passe saisi. Google refuse le mot de passe habituel : créez un « mot de passe d'application » sur https://myaccount.google.com/apppasswords.",
+      "Client mail, lecture : les messages s'affichent avec leur mise en page, sans aucun script. Les images distantes sont bloquées tant que vous ne cliquez pas « Afficher les images ». « Texte seul » revient à la version simple.",
+      "Panne réseau : les tuiles connectées affichent l'image « Réseau coupé ou service injoignable » et gardent, quand elles le peuvent, les dernières données reçues.",
       "Note post-it : texte libre enregistré avec la tuile.",
       "Calculatrice : clavier géré (chiffres, + − * /, Entrée, Échap, Retour arrière).",
       "Client mail : une tuile neuve demande quel compte afficher ou en crée un (adresse, mot de passe, IMAP ou POP3 avec serveur et port, SMTP avec sécurité). Les serveurs sont suggérés d'après ton adresse et la connexion est testée avant l'enregistrement.",
@@ -7015,6 +7209,10 @@ export const CHAPTERS = [
       "Didacticiel de démarrage et Mode démo : à la première installation, un écran virtuel présente le mode fenêtre, le plein écran (avec ou sans la barre du haut), les tuiles et leurs options, les écrans, MCP, pages web, skills et l'aide. Il réutilise les vrais menus et tuiles, mais rien n'est enregistré. Menu + > Thème > Mode démo le relance et le réactive à chaque démarrage.",
       "Notifications de bureau : mail urgent, rendez-vous dans 10 min, nouveau ticket Jira (réglables dans le menu +). Elles partent des tuiles ouvertes, sans doublon. Secrets : mots de passe et jetons des MCP, comptes mail et clés d'API ne sont gardés que dans le coffre chiffré ; au démarrage, une fenêtre demande le mot de passe maître et les MCP concernés ne démarrent qu'après. Coffre verrouillé : un MCP qui a un secret ne démarre pas et sa tuile le dit, avec un bouton pour déverrouiller ; la demande au démarrage se règle dans la tuile Coffre. Alerte sonore : le bouton cloche de l'en-tête d'une tuile Skill, MCP ou Agenda l'active en cas de problème (erreur, mail urgent, nouveau ticket), en boucle ou non, avec un son embarqué ou ajouté (mp3, wav, ogg…), sauvegardé avec la configuration. Le même panneau règle tous les sons : coupure générale, volume et plage « ne pas déranger » (qui peut passer minuit). Sur une tuile MCP, des déclencheurs au choix : le MCP devient inactif, un mot apparaît dans le résultat, ou le résultat compte au moins N lignes."] },
     en: { title: "Apps: note, calculator, mail, launcher, weather", intro: "“Apps” section of the + menu. Each click opens a new tile: you can have as many as you like.", points: [
+      "Mail client, writing: replies and new messages accept bold, italic, underline, lists and links. The original message is shown below and is sent with the reply; untick “Include the original message” to leave it out. Pasted text loses its formatting.",
+      "Mail client, accounts: for Gmail, Orange and Free the servers are filled in from the address and stay editable; erasing the address erases them. The eye shows the typed password. Google rejects your usual password: create an “app password” at https://myaccount.google.com/apppasswords.",
+      "Mail client, reading: messages keep their layout, without any script. Remote images are blocked until you click “Show images”. “Plain text” goes back to the simple version.",
+      "Network down: connected tiles show the “Network down or service unreachable” picture and keep the last data received when they can.",
       "Sticky note: free text saved with the tile.",
       "Calculator: keyboard supported (digits, + − * /, Enter, Esc, Backspace).",
       "Mail client: a new tile asks which account to show or creates one (address, password, IMAP or POP3 with server and port, SMTP with security). Servers are suggested from your address and the connection is tested before saving.",
@@ -7061,19 +7259,45 @@ export const CHAPTERS = [
   {
     id: "report", icon: "📈",
     fr: { title: "Rapport : graphiques depuis une API ou du JSON", intro: "La tuile Rapport dessine des indicateurs et des graphiques à partir de données qui ne sont pas dans une feuille. Une API est un service web qui renvoie des données quand on l'interroge ; le JSON est le format texte dans lequel ces données arrivent le plus souvent. Exemple : un responsable suit chaque mois le prix et le stock de son catalogue, fournis par l'API de son outil de gestion. Ouvrez la tuile par le menu + > Apps > Rapport.", points: [
+      "Vos données, pas seulement des ventes. Le bouton « Exemple informatique » charge un tableau de production : disponibilité, erreurs, latence, processeur par serveur, niveaux de journaux, services et chaîne de livraison. « Exemple ventes » charge l'autre modèle.",
+      "Formats acceptés, en texte collé ou depuis une API : une liste d'objets, même imbriquée ; du CSV ; du NDJSON (un objet JSON par ligne, comme dans beaucoup de journaux) ; un dictionnaire d'éléments de même forme, par exemple {\"srv1\":{\"cpu\":40},\"srv2\":{\"cpu\":90}}, où le nom devient le champ « key » ; des colonnes séparées, comme {\"labels\":[\"a\",\"b\"],\"values\":[1,2]}. Une source HTTP est limitée à 5 Mo.",
       "Première étape : une source. Ouvrez ⚙ Configurer, puis l'onglet Sources, et ajoutez-en une. Quatre types existent : une API HTTP, un outil MCP en lecture seule, une feuille du Tableur, ou du JSON ou du CSV collé directement. Cliquez ⟳ Actualiser pour charger les données.",
       "Avec du JSON collé, vous pouvez essayer sans rien configurer. Collez par exemple {\"monthly\":[{\"month\":\"Jan\",\"price\":410,\"stock\":120},{\"month\":\"Fév\",\"price\":425,\"stock\":98}]}. Ici, « monthly » est une liste, et chaque élément est une ligne avec un mois, un prix et un stock. Un CSV fonctionne aussi, à condition que la première ligne contienne les titres. Le bouton « Exemple » charge un rapport complet que vous pouvez imiter.",
       "Avec une API, vous donnez l'adresse http ou https, la méthode (GET pour lire, POST si le service l'exige) et les en-têtes demandés. Les en-têtes secrets, comme Authorization ou une clé d'API, sont rangés dans le coffre chiffré : ils n'apparaissent jamais dans le fichier du rapport. La réponse peut être du JSON ou du CSV, jusqu'à 5 Mo.",
       "Deuxième étape : un bloc. Dans l'onglet Bloc, ajoutez un indicateur (KPI) avec son évolution, des courbes et colonnes sur deux axes, un classement, une répartition, un tableau ou un entonnoir. Choisissez la source, puis indiquez dans « Liste de lignes » où se trouve la liste dans le JSON, en séparant les niveaux par des points. Avec l'exemple ci-dessus, tapez monthly ; si la liste est plus profonde, tapez par exemple data.items.0.rows.",
       "Ensuite, désignez les champs. Pour un graphique mensuel, prenez month pour l'axe horizontal, puis price et stock comme séries : ce sont des chemins relatifs à une ligne. Chaque série a son type (courbe, aire ou colonne), son axe (gauche ou droite), son libellé, un préfixe ou suffixe comme $ ou %, et un format (compact, par exemple 12 k). Vous pouvez ainsi montrer le stock en colonnes et le prix en courbe sur le même bloc.",
-      "Le rapport peut s'actualiser seul à intervalle régulier, suivre le thème du Dashboard ou adopter un fond papier clair, et s'imprimer en PDF. Un classeur du Tableur peut aussi servir de source : vous traçez alors vos blocs à partir de ses cellules, sans refaire de graphique."] },
+      "Le rapport peut s'actualiser seul à intervalle régulier, suivre le thème du Dashboard ou adopter un fond papier clair, et s'imprimer en PDF. Un classeur du Tableur peut aussi servir de source : vous traçez alors vos blocs à partir de ses cellules, sans refaire de graphique.",
+      "Un exemple complet, pas à pas. Voici une API de démonstration qui simule six mois de ventes de Doliprane : c'est une simulation, toutes les données sont fictives. Vous l'appelez avec une adresse comme https://localhost:8443/api/ventes?produit=doliprane&mois=6&tendance=baisse&seed=7. Ce qui suit le point d'interrogation, ce sont les entrées : le produit, la durée, la tendance du prix, et une graine (seed) qui permet de rejouer exactement le même résultat.",
+      "La réponse arrive en JSON : c'est la sortie. Voyons ce qu'elle contient. Une liste « jours » donne, pour chaque jour, la date, le prix de vente (prix_unitaire), le prix d'achat (prix_achat), les unités vendues, le chiffre d'affaires et la marge. Dans le Rapport, « jours » est la liste de lignes, et chaque nom de champ devient un champ de bloc.",
+      "Dans le Rapport : ⚙ Configurer, onglet Sources, ＋ API HTTP, collez l'adresse, puis ⟳ Tester. Le message « N ligne(s) détectée(s) » vous dit que le Dashboard a trouvé la liste des jours. Si vous lisez « certificat du serveur non reconnu », ce n'est pas un bug : le service utilise un certificat qu'il a signé lui-même, et le Dashboard refuse ce qu'il ne peut pas vérifier. Indiquez le fichier .pem du service dans « Certificat de confiance », ou déclarez-le au lancement du Dashboard avec la variable SSL_CERT_FILE.",
+      "Première statistique : le prix de vente. Ajoutez un bloc Indicateur (KPI), mettez « jours » dans Liste de lignes, « prix_unitaire » dans Champ valeur, et gardez le calcul « Dernière valeur ». Deuxième statistique : les unités vendues sur six mois, avec le champ unites_vendues et le calcul « Somme ». Puis ajoutez un bloc Courbes / colonnes : date pour l'axe horizontal, prix_unitaire en courbe sur l'axe de gauche, unites_vendues en colonnes sur l'axe de droite. Il faut deux axes, car des euros et des unités n'ont pas la même échelle.",
+      "Pour la marge, l'API fournit aussi le prix d'achat, celui que la pharmacie paie à son fournisseur. Ajoutez un indicateur « Marge totale » (champ marge_totale, calcul Somme), puis un graphique avec le prix de vente et le prix d'achat en courbes, et la marge du jour en colonnes. Quand le prix de vente baisse alors que le prix d'achat monte, l'écart se resserre : la marge s'érode, et vous le voyez tout de suite.",
+      "Configurer une connexion à une API, pas à pas : « Configurer », onglet « Sources », « API HTTP (JSON / CSV) », collez l'adresse du service, puis « Tester / actualiser ». Si tout va bien, la tuile annonce le nombre de lignes détectées. Sinon, le message sous le bouton dit pourquoi (adresse refusée, service arrêté, réponse vide, certificat inconnu) et le bouton « Voir l'aide » ouvre ce chapitre.",
+      "« Données reçues » montre ce que la source a renvoyé : les objets, les listes avec leur nombre d'éléments et, pour chaque liste, les champs de la première ligne avec un exemple de valeur. Sélectionnez un bloc, puis cliquez « Utiliser comme lignes » sur une liste, ou « → Champ valeur » sur un champ : le bloc se renseigne sans rien taper. Vous extrayez ainsi vos données objet par objet, champ par champ.",
+      "Chaque champ de l'éditeur porte une bulle « ? » qui l'explique en une phrase (survolez-la). Le bouton « ? Aide », en haut du panneau, ouvre directement ce chapitre.",
+      "Un rapport neuf s'affiche sur fond clair, plus lisible. Pour changer d'habillage, ouvrez Options > Style visuel : une galerie de six habillages (Papier classique, Pastel doux, Ambre, Océan, Contraste, Nuit douce, Braise). Un style ne change que les couleurs et le fond, jamais les données, et vous pouvez ensuite modifier chaque couleur. Pour le dégradé sous la courbe, choisissez le tracé « Aire » d'une série.",
+      "Chaque fois que le rapport relit l'API, les graphiques se redessinent. Le réglage est dans Options > Actualisation automatique. Par défaut, le rapport suit le réglage du Dashboard : 30 minutes. Des raccourcis proposent toutes les 5 minutes, toutes les 30 minutes, toutes les heures ou tous les jours, ou « Manuelle » si vous préférez cliquer sur ⟳ Actualiser. « Autre durée… » accepte n'importe quel nombre de minutes : 180 veut dire toutes les 3 heures, et c'est respecté tel quel. La barre du haut rappelle la fréquence et l'heure de la dernière mise à jour. Avec une API réelle, les nouvelles ventes apparaissent à chaque lecture ; avec le service de démonstration, sans date de début, la période glisse d'un jour chaque jour.",
+      "Et si le service ne répond pas ? Le rapport ne se vide pas : il garde les dernières données reçues, affiche un bandeau orange avec la cause (service arrêté, délai dépassé, certificat) et retente toutes les 2 minutes tant que l'actualisation n'est pas manuelle. Le message dit ce qui s'est passé et ce qu'il faut vérifier."] },
     en: { title: "Report: charts from an API or JSON", intro: "The Report tile draws indicators and charts from data that is not in a sheet. An API is a web service that returns data when you query it; JSON is the text format in which that data most often arrives. Example: a manager follows the monthly price and stock of a catalogue, supplied by the API of their management tool. Open the tile from the + menu > Apps > Report.", points: [
+      "Your data, not only sales. The “IT example” button loads a production board: availability, errors, latency, CPU per server, log levels, services and delivery pipeline. “Sales example” loads the other model.",
+      "Accepted formats, pasted or from an API: a list of objects, even nested; CSV; NDJSON (one JSON object per line, as in many logs); a dictionary of same-shaped items, for example {\"srv1\":{\"cpu\":40},\"srv2\":{\"cpu\":90}}, where the name becomes the “key” field; separate columns, such as {\"labels\":[\"a\",\"b\"],\"values\":[1,2]}. An HTTP source is limited to 5 MB.",
       "First step: a source. Open ⚙ Configure, then the Sources tab, and add one. Four types exist: an HTTP API, a read-only MCP tool, a Spreadsheet sheet, or JSON or CSV pasted directly. Click ⟳ Refresh to load the data.",
       "With pasted JSON you can try things without any setup. Paste for example {\"monthly\":[{\"month\":\"Jan\",\"price\":410,\"stock\":120},{\"month\":\"Feb\",\"price\":425,\"stock\":98}]}. Here “monthly” is a list, and each item is a row with a month, a price and a stock. A CSV works too, provided its first row holds the headers. The “Example” button loads a complete report you can imitate.",
       "With an API you give the http or https address, the method (GET to read, POST if the service requires it) and the headers it asks for. Secret headers, such as Authorization or an API key, are kept in the encrypted vault: they never appear in the report file. The response can be JSON or CSV, up to 5 MB.",
       "Second step: a block. In the Block tab, add a KPI indicator with its change, dual-axis lines and columns, a ranking, a breakdown, a table or a funnel. Pick the source, then tell “Row list” where the list sits in the JSON, separating levels with dots. With the example above, type monthly; if the list is deeper, type for instance data.items.0.rows.",
       "Next, name the fields. For a monthly chart, take month for the horizontal axis, then price and stock as series: these are paths relative to a row. Each series has its kind (line, area or column), its axis (left or right), a label, a prefix or suffix such as $ or %, and a format (compact, for example 12k). You can therefore show stock as columns and price as a line in the same block.",
-      "The report can refresh itself at regular intervals, follow the Dashboard theme or use a light paper background, and print to PDF. A Spreadsheet workbook can also be a source: you then build your blocks from its cells, without making a chart again."] },
+      "The report can refresh itself at regular intervals, follow the Dashboard theme or use a light paper background, and print to PDF. A Spreadsheet workbook can also be a source: you then build your blocks from its cells, without making a chart again.",
+      "A complete example, step by step. Here is a demonstration API that simulates six months of sales of a painkiller: it is a simulation, all the data is fictitious. You call it with an address such as https://localhost:8443/api/ventes?produit=doliprane&mois=6&tendance=baisse&seed=7. What follows the question mark are the inputs: the product, the duration, the price trend, and a seed that replays exactly the same result.",
+      "The answer comes back as JSON: that is the output. Let us see what it contains. A “jours” list gives, for each day, the date, the selling price (prix_unitaire), the purchase price (prix_achat), the units sold, the revenue and the margin. In the Report, “jours” is the row list, and each field name becomes a block field.",
+      "In the Report: ⚙ Configure, Sources tab, ＋ HTTP API, paste the address, then ⟳ Test. The message “N row(s) detected” tells you the Dashboard found the list of days. If you read “server certificate not recognised”, it is not a bug: the service uses a certificate it signed itself, and the Dashboard refuses what it cannot verify. Give the service's .pem file in “Trusted certificate”, or declare it when launching the Dashboard with the SSL_CERT_FILE variable.",
+      "First statistic: the selling price. Add a KPI block, put “jours” in Row list, “prix_unitaire” in Value field, and keep the “Last value” calculation. Second statistic: units sold over six months, with the field unites_vendues and the “Sum” calculation. Then add a Lines / columns block: date for the horizontal axis, prix_unitaire as a line on the left axis, unites_vendues as columns on the right axis. Two axes are needed, because euros and units do not share a scale.",
+      "For the margin, the API also supplies the purchase price, what the pharmacy pays its supplier. Add a “Total margin” indicator (field marge_totale, Sum calculation), then a chart with the selling price and the purchase price as lines, and the day's margin as columns. When the selling price falls while the purchase price rises, the gap narrows: the margin erodes, and you see it at once.",
+      "Setting up an API connection, step by step: “Configure”, “Sources” tab, “HTTP API (JSON / CSV)”, paste the service address, then “Test / refresh”. When it works, the tile reports how many rows it found. Otherwise the message under the button says why (address refused, service down, empty reply, unknown certificate) and the “See help” button opens this chapter.",
+      "“Received data” shows what the source returned: objects, lists with their item count and, for each list, the fields of the first row with a sample value. Select a block, then click “Use as rows” on a list, or “→ Value field” on a field: the block fills itself in without typing. This is how you extract your data object by object, field by field.",
+      "Each editor field carries a “?” bubble that explains it in one sentence (hover it). The “? Help” button at the top of the panel opens this chapter directly.",
+      "A new report is shown on a light background, which is easier to read. To change the look, open Options > Visual style: a gallery of ready-made looks (Classic paper, Soft pastel, Amber, Ocean, Contrast, Soft night, Ember). A style only changes colours and background, never the data, and you can then change each colour. For the gradient under the line, pick the “Area” plot of a series.",
+      "Each time the report reads the API again, the charts are redrawn. The setting is in Options > Automatic refresh. By default the report follows the Dashboard setting: 30 minutes. Shortcuts offer every 5 minutes, every 30 minutes, every hour or every day, or “Manual” if you prefer to click ⟳ Refresh. “Other duration…” accepts any number of minutes: 180 means every 3 hours, and it is honoured as is. The top bar shows the frequency and the time of the last update. With a real API, new sales appear at each read; with the demonstration service, without a start date, the period slides by one day each day.",
+      "And if the service does not answer? The report does not go blank: it keeps the last data received, shows an orange banner with the cause (service stopped, timeout, certificate) and retries every 2 minutes unless refresh is manual. The message says what happened and what to check."] },
   },
   {
     id: "system", icon: "📊",
@@ -7089,12 +7313,14 @@ export const CHAPTERS = [
   {
     id: "secrets", icon: "🔐",
     fr: { title: "Terminal et coffre de secrets", intro: "Deux outils pour le quotidien technique.", points: [
+      "Coffre descellé obligatoire : tant qu'il n'est pas créé ou descellé, les boutons qui écrivent un secret (compte mail, clé d'API, proxy, identifiants d'un MCP, en-tête secret) sont désactivés, avec un bouton pour desceller.",
       "Terminal : un vrai shell de ton système (Linux ou PowerShell) dans une tuile ; chaque clic en ouvre un nouveau.",
       "Coffre de secrets : mots de passe et notes chiffrés (AES-256-GCM, clé dérivée de ton mot de passe maître). Il se verrouille tout seul après 5 minutes d'inactivité ; les listes ne montrent jamais les mots de passe, il faut ouvrir l'entrée.",
       "Codes à usage unique (TOTP, la double authentification à 6 chiffres) : colle la clé fournie par le site (ou son adresse otpauth://) dans le champ « Clé TOTP » d'une entrée ; le code se calcule sur ton poste, se renouvelle toutes les 30 s et se copie d'un clic. La clé reste chiffrée comme un mot de passe.",
       "Le mot de passe maître n'est stocké nulle part : s'il est perdu, le coffre est irrécupérable.",
       "Protection contre l'injection de prompt : un mail, un ticket ou une page peut contenir des ordres cachés destinés à l'IA. Tout ce que renvoient les outils est traité comme une donnée non fiable : jetons de contrôle et phrases d'ordre (« ignore les instructions précédentes »…) sont neutralisés avant d'atteindre le LLM, qui reçoit aussi la consigne de ne jamais leur obéir. Les outils restent en lecture seule."] },
     en: { title: "Terminal and secrets vault", intro: "Two tools for technical daily work.", points: [
+      "The vault must be unsealed: until it is created or unsealed, buttons that write a secret (mail account, API key, proxy, MCP credentials, secret header) are disabled, with a button to unseal it.",
       "Terminal: a real shell of your system (Linux or PowerShell) in a tile; each click opens a new one.",
       "Secrets vault: encrypted passwords and notes (AES-256-GCM, key derived from your master password). It locks itself after 5 minutes of inactivity; lists never show passwords, you have to open the entry.",
       "One-time codes (TOTP, the 6-digit two-factor authentication): paste the key given by the site (or its otpauth:// address) into the “TOTP key” field of an entry; the code is computed on your machine, renews every 30 s and copies in one click. The key stays encrypted like a password.",
@@ -7509,7 +7735,7 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/locales/en/g1.js sha256=d19eb601d1fa3e5ede1881f22900effb488eb0f00b88bd4fa64daa1b5c83201e -->
+<!-- FILE: frontend/src/locales/en/g1.js sha256=4b1714351a8b3a40742aa1f48fafc566d0a52a0c490cb23fe45c442fb9b339c4 -->
 ```javascript
 // Dictionnaire anglais : McpTile, LlmPanel, LlmActivityTile (clé = texte français exact).
 export default {
@@ -7621,7 +7847,7 @@ export default {
   "LLM local désactivé : le LLM distant est seul utilisé.": "Local LLM disabled: only the remote LLM is used.",
   "LLM local de secours": "Local fallback LLM",
   "OFF : le modèle embarqué n'est pas chargé tant que le LLM distant est actif": "OFF: the embedded model is not loaded while the remote LLM is active",
-  "Les réglages valides sont enregistrés automatiquement. La clé est stockée dans gateway/data/llm.json (droits 600, hors git) et n'est jamais renvoyée à l'interface. Le modèle doit gérer les outils (tool calling).": "Valid settings are saved automatically. The key is stored in gateway/data/llm.json (permissions 600, not in git) and is never sent back to the interface. The model must support tools (tool calling).",
+  "Les réglages valides sont enregistrés automatiquement. La clé et l'adresse de l'API sont chiffrées dans le coffre et ne sont jamais renvoyées à l'interface. Le modèle doit gérer les outils (tool calling).": "Valid settings are saved automatically. The API key and address are encrypted in the vault and are never sent back to the interface. The model must support tools (tool calling).",
   "Modèle local : {label}. Rechargé à la prochaine demande.": "Local model: {label}. Reloaded on the next request.",
   "Téléchargement de {label} (~{mb} Mo)…": "Downloading {label} (~{mb} MB)…",
   "Accélération GPU désactivée.": "GPU acceleration disabled.",
@@ -8057,7 +8283,7 @@ export default {
 
 ```
 
-<!-- FILE: frontend/src/locales/en/g4.js sha256=3d75f7bdd03a18b1c0e4155235371fab4738b0ff0b6810853314813c45649b7f -->
+<!-- FILE: frontend/src/locales/en/g4.js sha256=6858fec8595a036c4928dab085bd293a52a4d5643140696e16396a1fe89baf16 -->
 ```javascript
 export default {
   // Recherche globale et TOTP
@@ -8388,7 +8614,37 @@ export default {
   "Imprimer la feuille active (et les graphiques affichés)": "Print the active sheet (and the charts shown)",
   "Imprimer": "Print",
   "Liste de choix": "Choice list",
-  "Actualisation auto (minutes, 0 = manuelle)": "Auto refresh (minutes, 0 = manual)",
+  "Actualisation automatique": "Automatic refresh",
+  "Style visuel (n'agit que sur l'habillage, jamais sur les données)": "Visual style (only changes the look, never the data)",
+  "Papier classique": "Classic paper", "Pastel doux": "Soft pastel",
+  "Données reçues": "Received data",
+  "Adresse web du service qui renvoie vos données, par exemple https://exemple.fr/api/ventes. Si « Tester » échoue, lisez le message affiché sous le bouton, ou ouvrez l'aide.": "Web address of the service that returns your data, for example https://example.com/api/sales. If “Test” fails, read the message shown under the button, or open the help.", "Seulement si le service utilise un certificat qu'il a signé lui-même (réseau d'entreprise, service de test). Indiquez le fichier .pem de ce certificat.": "Only if the service uses a certificate it signed itself (company network, test service). Give the .pem file of that certificate.", "Où se trouve la liste des lignes dans la réponse. Laissez vide : le Dashboard cherche tout seul. Sinon cliquez sur une liste dans « Données reçues » (par exemple jours).": "Where the list of rows is in the reply. Leave empty: the Dashboard looks for it itself. Otherwise click a list in “Received data” (for example days).", "Le champ (la colonne) dont vous voulez lire la valeur dans chaque ligne, par exemple prix_unitaire. Cliquez sur un champ dans « Données reçues » pour le renseigner.": "The field (column) whose value you want to read in each row, for example unit_price. Click a field in “Received data” to fill it in.", "Le champ qui sert d'axe horizontal du graphique, souvent une date ou un mois.": "The field used as the chart's horizontal axis, often a date or a month.", "Le champ qui donne le nom de chaque ligne (un mois, un produit, une étape).": "The field that names each row (a month, a product, a step).", "Comment obtenir un seul nombre à partir de toutes les lignes : dernière valeur, somme, moyenne, minimum, maximum.": "How to get one number from all the rows: last value, sum, average, minimum, maximum.", "La forme de la série : courbe, aire (dégradé sous la courbe) ou colonnes.": "The shape of the series: line, area (gradient under the line) or columns.", "Axe gauche ou droit. Utilisez l'axe droit quand l'échelle est très différente (des euros et des unités, par exemple).": "Left or right axis. Use the right axis when the scale is very different (euros and units, for example).", "À quel rythme le rapport interroge de nouveau la source. Sans réglage propre, il suit le réglage du Dashboard.": "How often the report queries the source again. Without its own setting, it follows the Dashboard setting.", "Saisissez la durée de votre choix, de 1 minute à une semaine.": "Enter any duration, from 1 minute to one week.", "Voir l'aide": "See help", "Aide": "Help", "Ouvrir l'aide : configurer une API, lire les données reçues, choisir un graphique": "Open the help: set up an API, read the received data, choose a chart", "Aucune donnée à afficher.": "No data to show.", "valeur": "value", "liste": "list",
+  "objet de {n} champs": "object with {n} fields", "liste de {n} éléments": "list of {n} items",
+  "Utiliser comme lignes": "Use as rows", "Nouvelle série": "New series", "Nouvelle colonne": "New column",
+  "Sélectionnez d'abord un bloc (onglet Bloc) pour y envoyer une liste ou un champ.": "First select a block (Block tab) to send a list or a field to it.",
+  "Bloc sélectionné : {n}. Cliquez sur une liste pour l'utiliser comme lignes, ou sur un champ pour l'envoyer vers le bloc.": "Selected block: {n}. Click a list to use it as rows, or a field to send it to the block.", "Ambre": "Amber", "Océan": "Ocean", "Contraste": "Contrast", "Nuit douce": "Soft night", "Braise": "Ember",
+  "Vous pouvez ensuite changer chaque couleur librement. L'impression utilise toujours le fond clair.": "You can then change each colour freely. Printing always uses the light background.",
+  "Réglage du Dashboard ({n} min)": "Dashboard setting ({n} min)",
+  "Toutes les 5 minutes": "Every 5 minutes",
+  "Toutes les 15 minutes": "Every 15 minutes",
+  "Toutes les 30 minutes": "Every 30 minutes",
+  "Toutes les heures": "Every hour",
+  "Toutes les 4 heures": "Every 4 hours",
+  "Tous les jours": "Every day",
+  "Manuelle (bouton Actualiser)": "Manual (Refresh button)",
+  "Autre durée…": "Other duration…",
+  "Toutes les … minutes": "Every … minutes",
+  "Sans réglage propre, le rapport suit l'actualisation par défaut du Dashboard. Vous pouvez saisir n'importe quelle durée.": "Without its own setting, the report follows the Dashboard's default refresh. You can enter any duration.",
+  "Certificat de confiance (.pem, facultatif)": "Trusted certificate (.pem, optional)",
+  "Fréquence d'actualisation (Options)": "Refresh frequency (Options)",
+  "actualisé {d}": "refreshed {d}",
+  "actualisation manuelle": "manual refresh",
+  "tous les jours": "every day",
+  "tous les {n} jours": "every {n} days",
+  "toutes les heures": "every hour",
+  "toutes les {n} h": "every {n} h",
+  "toutes les {n} min": "every {n} min",
+  "Un service n'a pas répondu : les dernières données reçues restent affichées. Nouvel essai automatique dans 2 minutes.": "A service did not answer: the last data received stays on screen. Automatic retry in 2 minutes.",
   "Actualiser": "Refresh",
   "Adresse (http / https)": "Address (http / https)",
   "Aire": "Area",
@@ -8406,7 +8662,6 @@ export default {
   "Champ note (optionnel)": "Grade field (optional)",
   "Champ valeur": "Value field",
   "Chargement…": "Loading…",
-  "Charger l'exemple": "Load the example",
   "Choisissez les séries à tracer.": "Choose the series to plot.",
   "Choisissez une source.": "Choose a source.",
   "Cliquer pour configurer": "Click to configure",
@@ -8428,7 +8683,6 @@ export default {
   "enregistrement…": "saving…",
   "En-tête": "Header",
   "En-tête secret": "Secret header",
-  "Exemple": "Example",
   "Format": "Format",
   "Forme": "Shape",
   "Gauche": "Left",
@@ -8548,6 +8802,29 @@ export default {
   "Fermer la tuile": "Close tile",
   // Assistant de graphique et sélecteur de fonctions du Tableur
   "Assistant graphique": "Chart wizard", "Type de graphique": "Chart type", "Barre": "Bar", "Ligne": "Line", "Secteurs": "Pie", "XY (nuage de points)": "XY (scatter)", "Bulles": "Bubble", "Réseau (radar)": "Net (radar)", "Colonne et ligne": "Column and line", "Normal": "Normal", "Empilé": "Stacked", "Empilé en pourcentage": "Percent stacked", "En bas": "Bottom", "En haut": "Top", "À droite": "Right", "À gauche": "Left", "Variante": "Variant", "Relier les points": "Connect points", "Taille des bulles": "Bubble size", "Plage de données": "Data range", "Séries en": "Series in", "colonnes": "columns", "Première ligne comme étiquette": "First row as label", "Première colonne comme étiquette": "First column as label", "Séries": "Series", "Nom ou cellule": "Name or cell", "Nom (texte ou cellule, ex. B1)": "Name (text or cell, e.g. B1)", "Valeurs Y": "Y values", "Valeurs X": "X values", "Valeurs": "Values", "Catégories": "Categories", "Tailles": "Sizes", "Représentation": "Display as", "Retirer la série": "Remove series", "Éléments du graphique": "Chart elements", "Titre de l'axe X": "X axis title", "Titre de l'axe Y": "Y axis title", "Légende": "Legend", "Afficher les valeurs": "Show values", "Quadrillage": "Grid", "Axe Y": "Y axis", "Aperçu": "Preview", "Annuler": "Cancel", "Appliquer": "Apply", "Insérer": "Insert", "Fermer": "Close", "Déplacer le graphique": "Move the chart", "Modifier le graphique": "Edit the chart", "Dupliquer le graphique": "Duplicate the chart", "Redimensionner": "Resize", "Insérer une fonction": "Insert a function", "Rechercher une fonction…": "Search a function…", "Toutes": "All", "Logique": "Logical", "Recherche et matrices": "Lookup and arrays", "Information": "Information", "Finance": "Finance", "Statistiques": "Statistics", "Mathématiques": "Mathematics",
+  "Afficher le mot de passe": "Show password",
+  "Masquer le mot de passe": "Hide password",
+  "Joindre le message d'origine": "Include the original message",
+  "Message d'origine": "Original message",
+  "Gras": "Bold",
+  "Italique": "Italic",
+  "Souligné": "Underline",
+  "Liste à puces": "Bulleted list",
+  "Liste numérotée": "Numbered list",
+  "Lien": "Link",
+  "Effacer la mise en forme": "Clear formatting",
+  "Exemple ventes": "Sales example",
+  "Exemple informatique": "IT example",
+  "Réseau coupé ou service injoignable": "Network down or service unreachable",
+  "Les dernières données reçues restent affichées. Vérifiez la connexion.": "The last data received stays on screen. Check your connection.",
+  "Toute écriture dans le coffre n'est possible que s'il est descellé.": "Nothing can be written to the vault unless it is unsealed.",
+  "Desceller ou créer le coffre": "Unseal or create the vault",
+  "Mise en page": "Formatted",
+  "Texte seul": "Plain text",
+  "Afficher les images": "Show images",
+  "Images distantes bloquées : les afficher signale à l'expéditeur que le message a été ouvert.": "Remote images blocked: showing them tells the sender the message was opened.",
+  "Contenu du message": "Message content",
+  "Compte Google : votre mot de passe habituel sera refusé. Autorisez l'application en créant un « mot de passe d'application », puis collez-le ci-dessus.": "Google account: your usual password will be rejected. Authorize the app by creating an “app password”, then paste it above.",
 }
 
 ```
@@ -8584,6 +8861,172 @@ export default {
 
 ```
 
+<!-- FILE: frontend/src/mail/Editor.jsx sha256=fb0db46d88d2ba83640ba3626fec79c6fc083f64e1579538708c9cd34177227d -->
+```jsx
+import { useState } from "react";
+import { useT } from "../i18n.jsx";
+import { safeUrl } from "./compose.js";
+
+// Zone de rédaction mise en forme. Seul ce que l'utilisateur tape y entre : le collage est ramené au texte, le dépôt est refusé.
+export default function Editor({ editorRef }) {
+  const t = useT();
+  const [link, setLink] = useState(null); // null = saisie d'adresse fermée
+  const cmd = (name, value) => { editorRef.current.focus(); document.execCommand(name, false, value); };
+  const tool = (label, title, name) => <button type="button" title={title} aria-label={title} onMouseDown={(e) => e.preventDefault()} onClick={() => cmd(name)}>{label}</button>;
+  const addLink = () => {
+    const url = safeUrl(link.url);
+    if (url) {
+      const sel = window.getSelection();
+      sel.removeAllRanges(); if (link.range) sel.addRange(link.range);
+      if (!sel.rangeCount || sel.isCollapsed) cmd("insertText", url); else cmd("createLink", url);
+    }
+    setLink(null);
+  };
+  const openLink = () => {
+    const sel = window.getSelection();
+    const inside = sel.rangeCount && editorRef.current.contains(sel.anchorNode);
+    setLink({ url: "", range: inside ? sel.getRangeAt(0).cloneRange() : null });
+  };
+  return (
+    <div className="mail-editor">
+      <div className="mail-bar">
+        {tool(<b>G</b>, t("Gras"), "bold")}
+        {tool(<i>I</i>, t("Italique"), "italic")}
+        {tool(<u>S</u>, t("Souligné"), "underline")}
+        {tool("•", t("Liste à puces"), "insertUnorderedList")}
+        {tool("1.", t("Liste numérotée"), "insertOrderedList")}
+        <button type="button" title={t("Lien")} aria-label={t("Lien")} onMouseDown={(e) => e.preventDefault()} onClick={openLink}>🔗</button>
+        {tool("⌫", t("Effacer la mise en forme"), "removeFormat")}
+        {link && <span className="mail-link">
+          <input autoFocus value={link.url} onChange={(e) => setLink({ ...link, url: e.target.value })} placeholder="https://…"
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLink(); } if (e.key === "Escape") { e.stopPropagation(); setLink(null); } }} />
+          <button type="button" onClick={addLink}>OK</button>
+        </span>}
+      </div>
+      <div ref={editorRef} className="mail-input" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={t("Message")} data-placeholder={t("Message")}
+        onPaste={(e) => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); }}
+        onDrop={(e) => e.preventDefault()} />
+    </div>
+  );
+}
+
+```
+
+<!-- FILE: frontend/src/mail/MailBody.jsx sha256=3c3315ed8d7717503006b10feaf5deb195cd4b5f2d808ecb9383985b88ee61eb -->
+```jsx
+import { useMemo, useState } from "react";
+import { useT } from "../i18n.jsx";
+import { buildMailDoc, cleanMail, hasRemote } from "./html.js";
+
+// Corps d'un message : mise en page HTML isolée (par défaut) ou texte seul.
+export default function MailBody({ text, html }) {
+  const t = useT();
+  const [plain, setPlain] = useState(false);
+  const [remote, setRemote] = useState(false); // jamais mémorisé : à redemander pour chaque message
+  const content = useMemo(() => (html ? cleanMail(html) : ""), [html]);
+  if (!html) return <pre className="mail-text">{text || t("(message vide)")}</pre>;
+  return (
+    <>
+      <div className="mail-view">
+        <button type="button" onClick={() => setPlain(!plain)}>{plain ? t("Mise en page") : t("Texte seul")}</button>
+        {!plain && !remote && hasRemote(content) && (
+          <>
+            <button type="button" onClick={() => setRemote(true)}>{t("Afficher les images")}</button>
+            <span className="muted">{t("Images distantes bloquées : les afficher signale à l'expéditeur que le message a été ouvert.")}</span>
+          </>
+        )}
+      </div>
+      {!plain && <iframe className="mail-html" title={t("Contenu du message")} sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={buildMailDoc(content, { remote })} />}
+      <pre className={plain ? "mail-text" : "mail-text mail-printonly"}>{text || t("(message vide)")}</pre>
+    </>
+  );
+}
+
+```
+
+<!-- FILE: frontend/src/mail/compose.js sha256=26eab84e1f12a8d14d56bb183b5ff70463afe121be63bfcd0c2fdc247a03b193 -->
+```javascript
+// Construction du message à envoyer : ce que l'utilisateur a saisi, puis le message d'origine cité.
+export const escapeHtml = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+export function safeUrl(input) {
+  const u = String(input || "").trim();
+  if (!u) return "";
+  if (/^(https?:\/\/|mailto:)/i.test(u)) return u;
+  return /^[a-z][a-z0-9+.-]*:/i.test(u) ? "" : `https://${u}`;
+}
+
+export function outgoing(typed, quote) {
+  const html = `<div>${typed.html}</div>`;
+  if (!quote) return { html, body: typed.text };
+  return {
+    html: `${html}<br><div>${escapeHtml(quote.header).replace(/\n/g, "<br>")}</div><blockquote style="margin:0 0 0 8px;padding-left:8px;border-left:2px solid #ccc">${quote.html || escapeHtml(quote.text).replace(/\n/g, "<br>")}</blockquote>`,
+    body: `${typed.text}\n\n${quote.header}\n${String(quote.text || "").split("\n").map((l) => "> " + l).join("\n")}`,
+  };
+}
+
+```
+
+<!-- FILE: frontend/src/mail/html.js sha256=cb6f146359b2d9bee2e2d833a3920a0f0accd31942c921d7736f53d4d0ab837b -->
+```javascript
+// Affichage HTML d'un e-mail : le message est une donnée hostile. Il est rendu dans une iframe « sandbox » sans scripts,
+// avec une politique de contenu qui interdit toute connexion (images distantes comprises tant qu'on ne les demande pas).
+const REMOTE = /(?:\b(?:src|srcset|background|poster)\s*=\s*["']?\s*(?:https?:)?\/\/)|(?:url\(\s*(?:["']|&quot;)?\s*(?:https?:)?\/\/)/i;
+
+export const hasRemote = (html) => REMOTE.test(html || "");
+
+export function buildMailDoc(content, { remote = false } = {}) {
+  const img = remote ? "data: https: http:" : "data:";
+  const csp = `default-src 'none'; style-src 'unsafe-inline'; img-src ${img}; form-action 'none'`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp};">`
+    + `<meta http-equiv="x-dns-prefetch-control" content="off"><base target="_blank">`
+    + `<style>html,body{background:#fff;color:#111}body{margin:8px;font:14px sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>`
+    + `</head><body>${content}</body></html>`;
+}
+
+// Retire ce qui agit (scripts, redirections, cadres, formulaires…) ; DOMParser n'exécute ni ne charge rien.
+export function cleanMail(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("script, meta, base, link, iframe, frame, object, embed, form, input, button, textarea, select").forEach((el) => el.remove());
+  doc.querySelectorAll("a, area").forEach((el) => {
+    el.removeAttribute("target"); // tout lien passe par <base target="_blank"> : navigateur du système
+    const href = el.getAttribute("href");
+    if (href && /^https?:/i.test(href)) el.setAttribute("title", href); // adresse réelle visible au survol
+  });
+  doc.querySelectorAll("*").forEach((el) => { // gestionnaires d'évènements et adresses « javascript: » : inertes ici, mais jamais réexpédiés
+    for (const { name, value } of [...el.attributes]) if (/^on/i.test(name) || /^\s*(javascript|vbscript):/i.test(value)) el.removeAttribute(name);
+  });
+  doc.querySelectorAll('[src^="//"]').forEach((el) => el.setAttribute("src", `https:${el.getAttribute("src")}`));
+  const styles = [...doc.head.querySelectorAll("style")].map((s) => s.outerHTML).join("");
+  const body = doc.body;
+  const attrs = ["style", "bgcolor"].map((n) => (body.getAttribute(n) ? ` ${n}="${body.getAttribute(n).replace(/"/g, "&quot;")}"` : "")).join("");
+  return `${styles}<div${attrs}>${body.innerHTML}</div>`;
+}
+
+```
+
+<!-- FILE: frontend/src/mail/presets.js sha256=e16e6ce6e3ba73b23a74f7f74c4b71b371aef61c93f96b92d065eb42f8fb6731 -->
+```javascript
+// Réglages connus par fournisseur ; l'utilisateur peut toujours les modifier.
+const make = (name, smtpPort, smtpSecurity) => ({ imap: `imap.${name}`, pop3: `pop.${name}`, smtp_host: `smtp.${name}`, smtp_port: smtpPort, smtp_security: smtpSecurity });
+const PROVIDERS = {
+  "gmail.com": make("gmail.com", "587", "starttls"), "googlemail.com": make("gmail.com", "587", "starttls"),
+  "orange.fr": make("orange.fr", "465", "ssl"), "wanadoo.fr": make("orange.fr", "465", "ssl"), "free.fr": make("free.fr", "465", "ssl"),
+};
+const BLANK = { in_host: "", in_port: "", in_ssl: true, smtp_host: "", smtp_port: "", smtp_security: "starttls" };
+
+// Les champs serveur suivent l'adresse tant qu'ils n'ont pas été modifiés à la main ; adresse retirée = réglages retirés.
+export function followAddress(form, touched) {
+  if (!form.email.trim()) return { ...form, ...BLANK };
+  const p = PROVIDERS[(form.email.split("@")[1] || "").trim().toLowerCase()];
+  const auto = p ? { in_host: p[form.protocol], in_port: form.protocol === "imap" ? "993" : "995", in_ssl: true, smtp_host: p.smtp_host, smtp_port: p.smtp_port, smtp_security: p.smtp_security } : BLANK;
+  const next = { ...form };
+  for (const k of Object.keys(BLANK)) if (!touched[k]) next[k] = auto[k];
+  return next;
+}
+
+```
+
 <!-- FILE: frontend/src/main.jsx sha256=26dfba5b75e10ef01850b3ad114674616e9f48f94b8b5bb66a59c26e66862cfc -->
 ```jsx
 import React from "react";
@@ -8602,6 +9045,15 @@ import "./theme-ember.css";
 createRoot(document.getElementById("root")).render(<I18nProvider><Boundary app><App /></Boundary></I18nProvider>);
 
 resumeDebug();
+
+```
+
+<!-- FILE: frontend/src/net.js sha256=094774f587659cb540701bc2b6b111bbe7b1c9a1eb446ee03775aefcefb56993 -->
+```javascript
+// Une panne réseau se reconnaît au message (gateway, navigateur ou Electron) ; un refus d'identifiants n'en est pas une.
+const NETWORK = /name resolution|name or service not known|getaddrinfo|network is unreachable|no route to host|connection (refused|reset|timed out)|connexion impossible|injoignable|n'a pas répondu à temps|timed out|timeout|connecterror|errno -?(2|3|101|110|111|113)\b|ERR_(INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NETWORK|CONNECTION|ADDRESS_UNREACHABLE|TIMED_OUT|PROXY)/i;
+
+export const isNetworkError = (message) => NETWORK.test(String(message || ""));
 
 ```
 
@@ -8719,7 +9171,66 @@ export const useRefreshPulse = () => useContext(RefreshPulse);
 
 ```
 
-<!-- FILE: frontend/src/report/blocks.jsx sha256=9fd243059f470e4fbb42eef559096047e1ca68a1a15a74dd3af56ccf6a43b906 -->
+<!-- FILE: frontend/src/report/DataExplorer.jsx sha256=96656c48e9c875b78bc33b8c3d8fd88f96019bc9fde8e2e848a2969530887d80 -->
+```jsx
+import { useMemo, useState } from "react";
+import { outline } from "./model.js";
+
+// Explorateur « Données reçues » : montre ce que la source a renvoyé (objets, listes, champs avec un exemple de valeur) et envoie en un clic
+// une liste (lignes) ou un champ vers le bloc sélectionné. Tout est en lecture seule sur la réponse ; seul le bloc sélectionné est modifié.
+// Cibles par type de bloc : { label, patch(cfg, path) } -> morceau de configuration à fusionner.
+const TARGETS = {
+  kpi: [{ label: "Champ valeur", patch: (c, p) => ({ value: p }) }],
+  combo: [
+    { label: "Champ axe X", patch: (c, p) => ({ x: p }) },
+    { label: "Nouvelle série", patch: (c, p) => ({ series: [...(c.series || []).filter((s) => s.path), { path: p, kind: "line", axis: 0 }] }) },
+  ],
+  rank: [{ label: "Champ libellé", patch: (c, p) => ({ label: p }) }, { label: "Champ valeur", patch: (c, p) => ({ value: p }) }],
+  mix: [{ label: "Champ libellé", patch: (c, p) => ({ label: p }) }, { label: "Champ valeur", patch: (c, p) => ({ value: p }) }],
+  funnel: [{ label: "Champ libellé", patch: (c, p) => ({ label: p }) }, { label: "Champ valeur", patch: (c, p) => ({ value: p }) }],
+  table: [{ label: "Nouvelle colonne", patch: (c, p) => ({ cols: [...(c.cols || []).filter((x) => x.path), { path: p }] }) }],
+};
+
+export default function DataExplorer({ data, block, onPatch, t }) {
+  const [open, setOpen] = useState(true);
+  const nodes = useMemo(() => outline(data), [data]);
+  const targets = block ? TARGETS[block.type] || [] : [];
+  const cfg = block?.cfg || {};
+  const send = (patch) => { if (block && patch) onPatch(patch); };
+  const select = (fieldPath, listPath, ti) => {
+    const tg = targets[ti]; if (!tg) return;
+    send({ rows: listPath, ...tg.patch(cfg, fieldPath) });
+  };
+  return (
+    <div className="rp-xp">
+      <button type="button" className="rp-btn" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} {t("Données reçues")}</button>
+      {open && <div className="rp-xp-b">
+        <div className="rp-hint">{block ? t("Bloc sélectionné : {n}. Cliquez sur une liste pour l'utiliser comme lignes, ou sur un champ pour l'envoyer vers le bloc.", { n: block.title || t(block.type) }) : t("Sélectionnez d'abord un bloc (onglet Bloc) pour y envoyer une liste ou un champ.")}</div>
+        {nodes.length === 0 && <div className="rp-mut">{t("Aucune donnée à afficher.")}</div>}
+        {nodes.map((n, i) => (
+          <div key={i} className={`rp-xp-n t-${n.type}`} style={{ paddingLeft: n.depth * 12 }}>
+            {n.type === "value" && <span><b>{n.key || t("valeur")}</b> <span className="rp-mut">= {n.sample}</span></span>}
+            {n.type === "object" && <span><b>{n.key}</b> <span className="rp-mut">{t("objet de {n} champs", { n: n.n })}</span></span>}
+            {n.type === "list" && <>
+              <span><b>{n.key || t("liste")}</b> <span className="rp-mut">{t("liste de {n} éléments", { n: n.n })}</span></span>
+              {block && <button type="button" className="rp-btn" onClick={() => send({ rows: n.path })}>{t("Utiliser comme lignes")}</button>}
+              {n.fields.map((f) => (
+                <div key={f.path} className="rp-xp-f" style={{ paddingLeft: 12 }}>
+                  <span>{f.path} <span className="rp-mut">= {f.sample}</span></span>
+                  {targets.map((tg, ti) => <button type="button" key={ti} className="rp-btn" title={t(tg.label)} onClick={() => select(f.path, n.path, ti)}>→ {t(tg.label)}</button>)}
+                </div>
+              ))}
+            </>}
+          </div>
+        ))}
+      </div>}
+    </div>
+  );
+}
+
+```
+
+<!-- FILE: frontend/src/report/blocks.jsx sha256=867e48768637b874be4fd4c763a0dda7dc4b07a20cd5790c0fd777a58f06b837 -->
 ```jsx
 import { useId } from "react";
 import { aggregate, fmtNum, getPath, niceScale, num } from "./model.js";
@@ -8799,7 +9310,9 @@ export function Combo({ block, rows, loc, t }) {
             {s.kind === "area" && <path d={`${d} L${last[0]},${base} L${pts[0][0]},${base} Z`} fill={`url(#g${gid}${i})`} />}
             <path d={d} fill="none" stroke={C(i)} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
             <circle cx={last[0]} cy={last[1]} r="4.5" fill={C(i)} />
-            <text x={last[0]} y={last[1] - 10} textAnchor="end" className="rp-last" fill={C(i)}>{F(s, loc)(last[2])}</text>
+            {axes[1]
+              ? <text x={Math.min(last[0], W - R - 4)} y={Math.max(T + 10, last[1] - 10)} textAnchor="end" className="rp-last" fill={C(i)}>{F(s, loc)(last[2])}</text>
+              : <text x={Math.min(last[0] + 9, W - 2)} y={Math.min(H - B - 4, Math.max(T + 10, last[1] + 4))} textAnchor="start" className="rp-last" fill={C(i)}>{F(s, loc)(last[2])}</text>}
           </g>);
         })}
       </svg>
@@ -8888,7 +9401,7 @@ export const RENDERERS = { kpi: Kpi, combo: Combo, rank: Rank, mix: Mix, table: 
 
 ```
 
-<!-- FILE: frontend/src/report/model.js sha256=0f714efcf8cba51c1bbc9985a9e8c73ce822274760508c0ceace7afc74e03f02 -->
+<!-- FILE: frontend/src/report/model.js sha256=dcf73f9d7e1a2a7e7498ea3da980926e81ddb85f06801eff5c7547e80a70de8d -->
 ```javascript
 import { API, securePost } from "../api.js";
 import { makeEvaluator, usedBounds, parseCsv, isErr } from "../sheet/engine.js";
@@ -8900,6 +9413,31 @@ export const BLOCK_TYPES = ["kpi", "combo", "rank", "mix", "table", "funnel"];
 export const AGGS = ["last", "first", "sum", "avg", "min", "max", "count"];
 export const FORMATS = ["auto", "int", "dec1", "dec2", "compact", "percent"];
 export const SPANS = [3, 4, 6, 8, 12]; // largeur en colonnes d'une grille de 12
+// Actualisation automatique : `refresh` = minutes ; null/absent = réglage par défaut du Dashboard ; 0 = manuelle ; toute autre valeur est respectée telle quelle
+// (180 = toutes les 180 minutes). Les raccourcis ne sont que des valeurs toutes faites.
+export const REFRESH_PRESETS = [5, 15, 30, 60, 240, 1440];
+export const REFRESH_MAX = 10080; // une semaine
+// Une durée n'est prise en compte que si c'est un nombre (ou un texte numérique) fini ; tout le reste = réglage du Dashboard.
+const refreshValue = (rep) => { const v = rep && rep.refresh; return (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && Number.isFinite(Number(v)) ? Number(v) : null; };
+export function everyMinutes(rep, dflt = 30) {
+  const n = refreshValue(rep);
+  return n === null ? Math.max(0, Number(dflt) || 0) : Math.min(REFRESH_MAX, Math.max(0, Math.round(n)));
+}
+export const refreshMode = (rep) => { const n = refreshValue(rep); return n === null ? "default" : n === 0 ? "manual" : REFRESH_PRESETS.includes(n) ? String(n) : "custom"; };
+
+// Styles visuels prédéfinis : un fond (`style`) et une palette (`accent`, 4 couleurs). Ils ne touchent JAMAIS aux données ni aux blocs :
+// un clic change seulement l'habillage, puis chacun reste libre de modifier les couleurs une à une.
+export const REPORT_STYLES = [
+  { id: "paper", label: "Papier classique", style: "paper", accent: ["#c0143c", "#0d9488", "#b45309", "#15803d"] },
+  { id: "pastel", label: "Pastel doux", style: "paper", accent: ["#e0788a", "#7db4bd", "#f0b47f", "#9bc4a0"] },
+  { id: "amber", label: "Ambre", style: "paper", accent: ["#e8833a", "#7db4bd", "#f0b47f", "#c0143c"] },
+  { id: "ocean", label: "Océan", style: "paper", accent: ["#2f6fdd", "#14a3c7", "#8b6fe0", "#27b39a"] },
+  { id: "contrast", label: "Contraste", style: "paper", accent: ["#1f2937", "#d9363e", "#2f6fdd", "#1e9e57"] },
+  { id: "night", label: "Nuit douce", style: "themed", accent: ["#8aa8f5", "#9ed07a", "#e5b567", "#c0a0f0"] },
+  { id: "ember", label: "Braise", style: "themed", accent: ["#f5a524", "#ef5350", "#fb8c3c", "#fbc94d"] },
+];
+export const styleOf = (rep) => (REPORT_STYLES.find((x) => x.style === rep.style && x.accent.length === (rep.accent || []).length && x.accent.every((c, i) => c.toLowerCase() === String(rep.accent[i]).toLowerCase())) || {}).id || "";
+
 export const SOURCE_KINDS = ["http", "mcp", "sheet", "paste"];
 
 export const uid = () => Math.random().toString(36).slice(2, 8);
@@ -8944,16 +9482,28 @@ export function normRows(x) {
   }
   if (isObj(x)) {
     const vals = Object.values(x);
+    // colonnes séparées ({labels: […], values: […]}) -> une ligne par position
+    if (vals.length > 1 && vals.every((v) => Array.isArray(v) && v.length === vals[0].length && v.every((c) => !c || typeof c !== "object")) && vals[0].length)
+      return vals[0].map((_, i) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v[i]])));
     if (vals.length && vals.every(isObj)) return Object.entries(x).map(([key, v]) => ({ key, ...v }));
     if (vals.length && vals.every((v) => !v || typeof v !== "object")) return Object.entries(x).map(([key, value]) => ({ key, value }));
   }
   return [];
 }
 
+// Dictionnaire d'éléments de même forme ({"srv1": {cpu…}, "srv2": {cpu…}}) : chaque entrée est une ligne, pas une enveloppe.
+function isRecordMap(x) {
+  const vals = Object.values(x);
+  if (vals.length < 2 || !vals.every((v) => isObj(v) && !Object.values(v).some(Array.isArray))) return false;
+  const keys = Object.keys(vals[0]);
+  return keys.length > 0 && vals.every((v) => keys.filter((k) => k in v).length * 2 >= keys.length);
+}
+
 // Tableau d'objets le plus proche de la racine (sert quand le bloc n'indique pas de chemin).
 export function findRows(data, depth = 0) {
   if (Array.isArray(data)) return normRows(data);
   if (!isObj(data) || depth > 3) return [];
+  if (isRecordMap(data)) return normRows(data);
   for (const v of Object.values(data)) if (Array.isArray(v) && v.length && v.every(isObj)) return v;
   for (const v of Object.values(data)) if (isObj(v)) { const r = findRows(v, depth + 1); if (r.length) return r; }
   return normRows(data);
@@ -8989,6 +9539,39 @@ export function listPaths(data) {
   };
   walk(data, "", 0);
   return out.filter(Boolean);
+}
+
+// Aperçu de ce que la source a renvoyé, aplati en lignes (objets, listes, valeurs) avec un exemple de valeur : alimente l'explorateur
+// « Données reçues ». Pour une liste, `fields` donne les champs de la première ligne avec leur exemple. Ne lève jamais d'exception.
+const sampleOf = (v) => (v === null ? "null" : typeof v === "string" ? (v.length > 40 ? v.slice(0, 40) + "…" : v) : typeof v === "object" ? "…" : String(v));
+export function itemFields(item, maxFields = 30) {
+  const out = [];
+  const walk = (o, p, d) => {
+    for (const [k, v] of Object.entries(o || {})) {
+      if (out.length >= maxFields) return;
+      if (isObj(v) && d < 2) walk(v, p + k + ".", d + 1);
+      else if (!Array.isArray(v)) out.push({ path: p + k, sample: sampleOf(v) });
+    }
+  };
+  if (isObj(item)) walk(item, "", 0);
+  return out;
+}
+export function outline(data, maxDepth = 3, maxNodes = 80) {
+  const out = [];
+  try {
+    const walk = (v, path, key, d) => {
+      if (out.length >= maxNodes) return;
+      if (Array.isArray(v)) { out.push({ path, key, depth: d, type: "list", n: v.length, fields: itemFields(v.find((x) => x != null)) }); return; }
+      if (isObj(v)) {
+        if (path) out.push({ path, key, depth: d, type: "object", n: Object.keys(v).length });
+        if (d < maxDepth) for (const [k, x] of Object.entries(v).slice(0, 40)) walk(x, path ? path + "." + k : k, k, d + 1);
+        return;
+      }
+      out.push({ path, key, depth: d, type: "value", sample: sampleOf(v) });
+    };
+    walk(data, "", "", 0);
+  } catch { /* données inattendues : aperçu partiel */ }
+  return out;
 }
 
 export function aggregate(vals, kind) {
@@ -9054,7 +9637,11 @@ function rowsFromSheet(wb, name) {
 export function parsePaste(text) {
   const s = String(text || "").trim();
   if (!s) return [];
-  try { return JSON.parse(s); } catch { /* pas du JSON : CSV */ }
+  try { return JSON.parse(s); } catch { /* pas un document JSON */ }
+  const lines = s.split("\n").map((l) => l.trim()).filter(Boolean); // NDJSON : un objet JSON par ligne (journaux)
+  if (lines.every((l) => l.startsWith("{"))) {
+    try { return lines.map((l) => JSON.parse(l)); } catch { throw new Error("JSON invalide"); }
+  }
   const grid = parseCsv(s);
   if (grid.length < 2) throw new Error("JSON invalide ou CSV sans lignes");
   return grid;
@@ -9075,6 +9662,44 @@ export async function loadSource(src, reportId) {
 
 // ---------- Exemple fourni (démonstration + captures) ----------
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep"];
+// Exemple d'exploitation informatique : métriques par serveur (dictionnaire), journaux, services et pipeline.
+export function opsReport(lang = "fr") {
+  const fr = String(lang).startsWith("fr");
+  const data = {
+    kpis: [
+      { name: fr ? "Disponibilité" : "Availability", value: 99.94, prev: 99.87 },
+      { name: fr ? "Erreurs 5xx (24 h)" : "5xx errors (24 h)", value: 182, prev: 240 },
+      { name: fr ? "Latence p95 (ms)" : "p95 latency (ms)", value: 312, prev: 287 },
+      { name: fr ? "Incidents ouverts" : "Open incidents", value: 3, prev: 5 },
+    ],
+    hourly: ["08h", "09h", "10h", "11h", "12h", "13h", "14h", "15h", "16h"].map((hour, i) => ({ hour, requests: [4100, 9800, 12400, 11900, 7600, 8300, 11200, 12900, 10400][i], p95: [210, 260, 340, 318, 240, 250, 305, 362, 312][i] })),
+    servers: { "web-01": { cpu: 62, state: "OK" }, "web-02": { cpu: 71, state: "OK" }, "db-01": { cpu: 88, state: "WARN" }, "cache-01": { cpu: 34, state: "OK" }, "batch-01": { cpu: 93, state: "CRIT" } },
+    levels: [{ level: "INFO", share: 82 }, { level: "WARN", share: 14 }, { level: "ERROR", share: 4 }],
+    services: [
+      { name: "api", p95: 312, errors: 0.4, pods: 6 }, { name: "auth", p95: 98, errors: 0.1, pods: 3 },
+      { name: "search", p95: 540, errors: 2.3, pods: 4 }, { name: "billing", p95: 221, errors: 0.2, pods: 2 },
+    ],
+    pipeline: [{ step: "Commits", n: 240 }, { step: "Builds", n: 212 }, { step: "Tests OK", n: 190 }, { step: fr ? "Déploiements" : "Deployments", n: 41 }],
+  };
+  const sid = "ops";
+  const kpi = (i, extra) => ({ id: uid(), type: "kpi", span: 3, title: data.kpis[i].name, src: sid, cfg: { rows: "kpis", row: i, value: "value", agg: "last", delta: "field", deltaPath: "prev", ...extra } });
+  return {
+    version: 1, title: fr ? "Production informatique" : "IT production", subtitle: fr ? "Données d'exemple (à remplacer par vos sources)" : "Sample data (replace with your sources)",
+    style: "paper", refresh: 0, accent: ["#2563eb", "#0d9488", "#b45309", "#15803d"],
+    sources: [{ id: sid, name: fr ? "Exemple" : "Sample", kind: "paste", text: JSON.stringify(data, null, 1) }],
+    blocks: [
+      kpi(0, { suffix: " %", fmt: "dec2" }), kpi(1, { fmt: "int", invert: true }), kpi(2, { suffix: " ms", fmt: "int", invert: true }), kpi(3, { fmt: "int", invert: true }),
+      { id: uid(), type: "combo", span: 12, title: fr ? "Charge et latence" : "Load and latency", sub: fr ? "Requêtes (colonnes) et latence p95 (courbe)" : "Requests (columns) and p95 latency (line)", src: sid,
+        cfg: { rows: "hourly", x: "hour", series: [{ path: "requests", kind: "bar", axis: 0, label: fr ? "Requêtes" : "Requests", fmt: "compact" }, { path: "p95", kind: "line", axis: 1, label: "p95", suffix: " ms", fmt: "int" }] } },
+      { id: uid(), type: "rank", span: 6, title: fr ? "Processeur par serveur" : "CPU per server", sub: fr ? "Charge et état" : "Load and state", src: sid, cfg: { rows: "servers", label: "key", value: "cpu", grade: "state", max: 100, hot: 85, suffix: " %" } },
+      { id: uid(), type: "mix", span: 6, title: fr ? "Journaux par niveau" : "Logs by level", sub: "", src: sid, cfg: { rows: "levels", label: "level", value: "share", mode: "stack", suffix: " %" } },
+      { id: uid(), type: "table", span: 6, title: fr ? "Services" : "Services", sub: "", src: sid,
+        cfg: { rows: "services", cols: [{ path: "name", label: fr ? "Service" : "Service" }, { path: "p95", label: "p95", suffix: " ms", fmt: "int" }, { path: "errors", label: fr ? "Erreurs" : "Errors", suffix: " %", fmt: "dec1" }, { path: "pods", label: "Pods", fmt: "int" }] } },
+      { id: uid(), type: "funnel", span: 6, title: fr ? "Chaîne de livraison" : "Delivery pipeline", sub: fr ? "Sur 7 jours" : "Last 7 days", src: sid, cfg: { rows: "pipeline", label: "step", value: "n", fmt: "int" } },
+    ],
+  };
+}
+
 export function demoReport(lang = "fr") {
   const fr = String(lang).startsWith("fr");
   const months = fr ? MONTHS : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"];

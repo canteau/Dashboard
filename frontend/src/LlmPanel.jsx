@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { llmApi } from "./api.js";
+import { SealedNotice, useVaultSealed } from "./VaultNotice.jsx";
 import { useT } from "./i18n.jsx";
 
 // Présélections : toutes parlent le protocole OpenAI (/v1/models, /v1/chat/completions) ; seule l'URL change.
@@ -12,6 +13,7 @@ const fmtCtx = (n) => (n ? `${Math.round(n / 1000)}k` : "?");
 // Panneau « Moteur LLM » (menu LLM) : local embarqué ou API compatible OpenAI. Déplaçable, fermable.
 export default function LlmPanel({ onClose }) {
   const t = useT();
+  const sealed = useVaultSealed();
   const [cfg, setCfg] = useState(null); // réglage enregistré (sans clé)
   const [prov, setProv] = useState("local");
   const [url, setUrl] = useState("");
@@ -73,6 +75,7 @@ export default function LlmPanel({ onClose }) {
   // Enregistrement automatique dès que l'API est validée (liste des modèles chargée, modèle choisi, test réussi) :
   // rien à valider à la main, et le réglage survit au redémarrage (gateway/data/llm.json).
   const persist = async (over = {}) => {
+    if (sealed && prov !== "local") return;
     const c = await llmApi.save(prov === "local" ? { provider: "local" } : { ...body(), ...over });
     setCfg(c); setKey("");
     return c;
@@ -167,7 +170,8 @@ export default function LlmPanel({ onClose }) {
           </div>
         </>
       )}
-      <button className="llmp-save" onClick={mainAct} disabled={busy || mainOff}>{busy ? <span className="spin" style={{ display: "inline-block" }}>↻</span> : mainLabel}</button>
+      {remote && sealed && <SealedNotice />}
+      <button className="llmp-save" onClick={mainAct} disabled={busy || mainOff || (remote && sealed)}>{busy ? <span className="spin" style={{ display: "inline-block" }}>↻</span> : mainLabel}</button>
       {msg.text && <p className={msg.kind === "err" ? "err" : "muted"}>{msg.text}</p>}
       {cfg?.local && <LocalSection cfg={cfg} setCfg={setCfg} busy={busy} run={run} setMsg={setMsg} />}
       {cfg && cfg.provider !== "local" && (
@@ -178,7 +182,7 @@ export default function LlmPanel({ onClose }) {
         </label>
       )}
       {cfg && <RefreshSection cfg={cfg} setCfg={setCfg} busy={busy} run={run} setMsg={setMsg} />}
-      <p className="muted llmp-note">{t("Les réglages valides sont enregistrés automatiquement. La clé est stockée dans gateway/data/llm.json (droits 600, hors git) et n'est jamais renvoyée à l'interface. Le modèle doit gérer les outils (tool calling).")}</p>
+      <p className="muted llmp-note">{t("Les réglages valides sont enregistrés automatiquement. La clé et l'adresse de l'API sont chiffrées dans le coffre et ne sont jamais renvoyées à l'interface. Le modèle doit gérer les outils (tool calling).")}</p>
     </div>
   );
 }

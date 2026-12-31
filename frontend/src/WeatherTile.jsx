@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { asleep } from "./sleep.js";
 import { weatherApi } from "./api.js";
 import { useI18n } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 import { useRefreshPulse } from "./refreshPulse.js";
 import { WEATHER_LABELS, WeatherIcon } from "./weatherIcons.jsx";
 
@@ -37,6 +38,12 @@ export default function WeatherTile({ weather, onWeather, onOpenDetail, onEditin
   useEffect(() => { setData(null); load(false, true); }, [load]);
   useEffect(() => { if (!city) return; const id = setInterval(() => { if (!asleep()) load(true); }, REFRESH_MIN * 60000); return () => clearInterval(id); }, [load, city]);
 
+  useEffect(() => { // réseau revenu : on n'attend pas le prochain cycle
+    const again = () => load(true, true);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [load]);
+
   const label = (k) => t(WEATHER_LABELS[k] || "Couvert");
   const openDetail = () => data && onOpenDetail?.({
     key: `wx:${city.lat.toFixed(2)},${city.lon.toFixed(2)}`, type: "tool", title: `${t("Météo")} · ${city.name}`,
@@ -65,7 +72,7 @@ export default function WeatherTile({ weather, onWeather, onOpenDetail, onEditin
       <div className="wx-city">{city.name}</div>
       <div className="wx-temp">{data ? `${data.temperature}${data.temperature_symbol}` : "—"}</div>
       {data && <div className="wx-sub">{label(data.icon)} · {data.today.min}° / {data.today.max}°</div>}
-      {err && <div className="wx-err" title={err}>{err}</div>}
+      <NetError error={err} compact><div className="wx-err" title={err}>{err}</div></NetError>
       <div className="wx-tools" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
         <button title={t("Changer d'unité")} onClick={() => onWeather({ ...weather, unit: unit === "celsius" ? "fahrenheit" : "celsius" })}>{unit === "celsius" ? "°C" : "°F"}</button>
         <button title={t("Actualiser")} onClick={() => load(true)}>↻</button>

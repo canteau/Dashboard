@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { mcpAdmin } from "./api.js";
+import { SealedNotice, useVaultSealed } from "./VaultNotice.jsx";
 import { useT } from "./i18n.jsx";
 
 const EMPTY = { kind: "local", name: "", path: "", entry: "", command: "", args: "", url: "", transport: "", venv: "shared", install: true, env: "" };
@@ -11,6 +12,7 @@ const parseEnv = (txt) => Object.fromEntries(txt.split("\n").map((l) => l.trim()
 // 3) « Intégrer » le copie dans le projet (local), l'écrit dans l'agrégateur et vérifie qu'il est actif. Prise en compte à chaud.
 export default function McpAddTile() {
   const t = useT();
+  const sealed = useVaultSealed();
   const [f, setF] = useState(EMPTY);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -24,6 +26,8 @@ export default function McpAddTile() {
   const spec = () => ({ ...f, env: parseEnv(f.env), transport: f.transport || undefined });
   const slug = /^[a-z0-9][a-z0-9_-]{1,39}$/.test(f.name);
   const filled = slug && (f.kind === "local" ? f.path.trim() : f.kind === "command" ? f.command.trim() : f.url.trim());
+
+  const needsVault = sealed && !!f.env.trim(); // les variables sont des secrets : elles vont dans le coffre
 
   const validate = async () => {
     setBusy("validate"); setErr(""); setDone(null);
@@ -97,13 +101,14 @@ export default function McpAddTile() {
         <textarea style={{ minHeight: 60 }} value={f.env} onChange={(e) => set({ env: e.target.value })} spellCheck={false} placeholder="API_TOKEN=…" />
       </label>
 
+      {needsVault && <SealedNotice />}
       {err && <p className="err" style={{ whiteSpace: "pre-wrap" }}>{err}</p>}
       {probe && <p className="sg-ok">{t("MCP valide : {n} outil(s) — {tools}", { n: probe.tools.length, tools: probe.tools.map((x) => x.name).join(", ") })}</p>}
       {done && <p className="sg-ok">{t("MCP « {name} » intégré et validé ({n} outils). Il est dans le menu + (section MCP) ; la Gateway le prend en compte à chaud.", { name: done.name, n: done.tools.length })}</p>}
       {busy === "add" && <p className="muted">{t("Copie, dépendances puis test dans le dossier définitif : cela peut prendre jusqu'à une minute (ne ferme pas la tuile).")}</p>}
       <div className="sg-row">
         <button type="button" disabled={!filled || !!busy} onClick={validate}>{busy === "validate" ? t("Test en cours…") : t("1. Valider (lancer et lister les outils)")}</button>
-        <button type="button" className="primary" disabled={!filled || !probe || !!busy} onClick={integrate}>{busy === "add" ? t("Intégration…") : t("2. Intégrer à la Gateway")}</button>
+        <button type="button" className="primary" disabled={!filled || !probe || !!busy || needsVault} onClick={integrate}>{busy === "add" ? t("Intégration…") : t("2. Intégrer à la Gateway")}</button>
       </div>
 
       <h4>{t("MCP intégrés ({n})", { n: list.length })}</h4>

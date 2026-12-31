@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 
 const REF_WIDTH = 1280; // largeur « bureau » à laquelle la page est mise en page ; le zoom = largeur de la tuile / REF_WIDTH
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -48,10 +49,18 @@ export default function WebTile({ url, onZoom, onFocus }) {
     };
   }, []);
 
+  // Réseau revenu : une page restée en échec se recharge seule.
+  useEffect(() => {
+    if (!err) return;
+    const again = () => { setErr(null); view.current?.reload(); };
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [err]);
+
   return (
     <div ref={wrap} className="web-wrap">
       <webview ref={view} src={url} className="web" partition="persist:dashboard-web" allowpopups="true" />
-      {err && <div className="web-err" style={{ position: "absolute", inset: "auto 8px 8px 8px", padding: "8px 10px", borderRadius: 8, background: "rgba(209,69,59,.92)", color: "#fff", fontSize: 12 }}>{t("Chargement impossible : {err}", { err })} <button onClick={() => { setErr(null); view.current.reload(); }} style={{ marginLeft: 8 }}>{t("Réessayer")}</button></div>}
+      {err && <div className="web-err" style={{ position: "absolute", inset: "auto 8px 8px 8px", padding: "8px 10px", borderRadius: 8, background: "rgba(209,69,59,.92)", color: "#fff", fontSize: 12 }}><NetError error={err} compact>{t("Chargement impossible : {err}", { err })}</NetError> <button onClick={() => { setErr(null); view.current.reload(); }} style={{ marginLeft: 8 }}>{t("Réessayer")}</button></div>}
     </div>
   );
 }

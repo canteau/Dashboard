@@ -64,6 +64,22 @@ class ReportDataTests(unittest.TestCase):
         with self.assertRaises(report_data.SourceError):
             self.get("/nope")
 
+    def test_service_arrete_message_clair(self):
+        """Port fermé : erreur lisible (SourceError), jamais une trace ni un blocage."""
+        with self.assertRaises(report_data.SourceError) as cm:
+            report_data.fetch_http("r1", {"kind": "http", "url": "http://127.0.0.1:1/x"})
+        self.assertIn("connexion impossible", str(cm.exception))
+
+    def test_certificat_introuvable(self):
+        with self.assertRaises(report_data.SourceError) as cm:
+            self.get("/json", ca_file="/chemin/qui/n/existe/pas.pem")
+        self.assertIn("certificat introuvable", str(cm.exception))
+
+    def test_reponses_cassees_ne_plantent_pas(self):
+        for path in ("/nope", "/junk"):
+            with self.assertRaises(report_data.SourceError):
+                self.get(path)
+
     def test_schemas_refuses(self):
         for url in ("file:///etc/passwd", "ftp://x/y", "javascript:alert(1)", ""):
             with self.assertRaises(report_data.SourceError, msg=url):
@@ -81,6 +97,40 @@ class ReportDataTests(unittest.TestCase):
     def test_identifiant_de_secret_invalide(self):
         with self.assertRaises(report_data.SourceError):
             report_data._secret_id("../x", "Authorization")
+
+
+class HttpsAutoSigneTests(unittest.TestCase):
+    """HTTPS avec un certificat auto-signé : refusé sans certificat de confiance, accepté avec `ca_file` (openssl requis, sinon test ignoré)."""
+
+    def test_ca_file(self):
+        import shutil, ssl, subprocess, tempfile
+        if not shutil.which("openssl"):
+            self.skipTest("openssl absent")
+        d = Path(tempfile.mkdtemp())
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(d / "k.pem"), "-out", str(d / "c.pem"), "-days", "1",
+                        "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1"], check=True, capture_output=True)
+        srv = HTTPServer(("127.0.0.1", 0), _H)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(str(d / "c.pem"), str(d / "k.pem"))
+        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = f"https://localhost:{srv.server_port}/json"
+        try:
+            with self.assertRaises(report_data.SourceError) as cm:
+                report_data.fetch_http("r1", {"kind": "http", "url": url})
+            self.assertIn("certificat du serveur non reconnu", str(cm.exception))
+            self.assertEqual(report_data.fetch_http("r1", {"kind": "http", "url": url, "ca_file": str(d / "c.pem")})["data"]["items"][0]["a"], 1)
+        finally:
+            srv.shutdown()
+
+
+
+
+class Ndjson(unittest.TestCase):
+    def test_one_json_per_line(self):
+        self.assertEqual(report_data._ndjson('{"a":1}\n\n{"a":2}\n'), [{"a": 1}, {"a": 2}])
+
+    def test_csv_is_not_ndjson(self):
+        self.assertIsNone(report_data._ndjson("host,cpu\nsrv1,40"))
 
 
 if __name__ == "__main__":

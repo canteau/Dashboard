@@ -108,7 +108,7 @@ export default {
   "LLM local désactivé : le LLM distant est seul utilisé.": "Local LLM disabled: only the remote LLM is used.",
   "LLM local de secours": "Local fallback LLM",
   "OFF : le modèle embarqué n'est pas chargé tant que le LLM distant est actif": "OFF: the embedded model is not loaded while the remote LLM is active",
-  "Les réglages valides sont enregistrés automatiquement. La clé est stockée dans gateway/data/llm.json (droits 600, hors git) et n'est jamais renvoyée à l'interface. Le modèle doit gérer les outils (tool calling).": "Valid settings are saved automatically. The key is stored in gateway/data/llm.json (permissions 600, not in git) and is never sent back to the interface. The model must support tools (tool calling).",
+  "Les réglages valides sont enregistrés automatiquement. La clé et l'adresse de l'API sont chiffrées dans le coffre et ne sont jamais renvoyées à l'interface. Le modèle doit gérer les outils (tool calling).": "Valid settings are saved automatically. The API key and address are encrypted in the vault and are never sent back to the interface. The model must support tools (tool calling).",
   "Modèle local : {label}. Rechargé à la prochaine demande.": "Local model: {label}. Reloaded on the next request.",
   "Téléchargement de {label} (~{mb} Mo)…": "Downloading {label} (~{mb} MB)…",
   "Accélération GPU désactivée.": "GPU acceleration disabled.",

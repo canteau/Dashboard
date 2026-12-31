@@ -1,4 +1,4 @@
-import { LockedNotice, useLockedMcps } from "./VaultNotice.jsx";
+import { LockedNotice, SealedNotice, useLockedMcps, useVaultSealed } from "./VaultNotice.jsx";
 import { asleep, whenAwake } from "./sleep.js";
 import { resultTrigger } from "./alertRules.js";
 import { Linkify, findLink, openExternal } from "./links.jsx";
@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import useLlm from "./useLlm.js";
 import { enqueueLlm } from "./llmQueue.js";
 import { useT } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 import { notify, newSince } from "./notify.js";
 import { getRefreshDefault } from "./refreshDefault.js";
 import { useRefreshPulse } from "./refreshPulse.js";
@@ -47,7 +48,8 @@ function Ask({ onProblem, rules, mcp, tileId, saved, onSave, onOpenDetail, onIte
     return enqueueLlm(async () => { queued.current = false; await runNow(req, write, lim, maxAge); });
   };
   const runNow = async (req, write, lim, maxAge = 0) => {
-    setPhase("running"); setError(""); setResult(null); // efface l'ancien message (ex. « L'action a échoué »)
+    setPhase("running"); setError("");
+    setResult((r) => (r?.items?.length ? r : null)); // les dernières données restent si le réseau tombe ; un message seul est effacé
     try {
       const r = await mcpAsk.run(mcp, req, write, lim, tileId, maxAge);
       setResult(r); setRanAt(r.ran_at || Date.now() / 1000);
@@ -190,7 +192,7 @@ function Ask({ onProblem, rules, mcp, tileId, saved, onSave, onOpenDetail, onIte
 
       {phase === "queued" && !editing && <p className="muted">{t("En attente de son tour (file d'attente LLM)…")}</p>}
       {phase === "running" && !editing && <p className="muted">{t("Exécution en cours…")}</p>}
-      {error && <p className="err">{t("Erreur : {error}", { error })}</p>}
+      <NetError error={error} />
       {result && (
         <div className="ask-result">
           <div className="ask-head">
@@ -220,6 +222,7 @@ function Ask({ onProblem, rules, mcp, tileId, saved, onSave, onOpenDetail, onIte
 // valeurs saisies ne concernent que cette tuile (les autres gardent le partagé).
 function Credentials({ mcp, tileId }) {
   const t = useT();
+  const sealed = useVaultSealed();
   const [info, setInfo] = useState(null); // null = chargement ; { supported: false } = MCP sans identifiants
   const [vals, setVals] = useState({});
   const [own, setOwn] = useState(false); // saisie réservée à cette tuile
@@ -234,6 +237,7 @@ function Credentials({ mcp, tileId }) {
   const secretKey = info?.fields?.find((f) => f.secret)?.key;
 
   const save = async (values) => {
+    if (sealed) return;
     setBusy(true); setMsg({ kind: "", text: "" });
     try {
       const r = await mcpCreds.save(mcp, values, tileId, own ? "tile" : "shared");
@@ -279,10 +283,11 @@ function Credentials({ mcp, tileId }) {
         <label className="creds-scope" title={t("Décoché : les valeurs saisies valent pour toutes les tuiles de ce MCP")}>
           <input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} /> {t("Uniquement pour cette tuile")}
         </label>
+        {sealed && <SealedNotice />}
         <div className="creds-actions">
-          {info.own && <button type="button" onClick={useShared} disabled={busy}>{t("Revenir au partagé")}</button>}
+          {info.own && <button type="button" onClick={useShared} disabled={busy || sealed}>{t("Revenir au partagé")}</button>}
           <button type="button" onClick={runTest} disabled={busy} title={t("Vérifie les identifiants enregistrés auprès du service")}>{t("Tester la connexion")}</button>
-          <button type="submit" disabled={busy}>{t("Enregistrer")}</button>
+          <button type="submit" disabled={busy || sealed}>{t("Enregistrer")}</button>
         </div>
       </form>
       {test && <p className={test.ok ? "creds-ok" : "err"}>{test.ok ? t("✓ Connexion réussie") : t("✗ Connexion refusée")} : {test.message}</p>}

@@ -9342,7 +9342,7 @@ def authed_request(service: str, config: dict, save_config, probe_endpoint: str,
 
 ```
 
-<!-- FILE: mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/confluence_mcp_server.py sha256=cb44e7900d58a26b22a479a3cd2b1ecce297156be490fc83c46b0302e65ca52b -->
+<!-- FILE: mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/confluence_mcp_server.py sha256=e8bc4f12dbbaf3f35acd1dd03b998822b47fde8106722cc436fb44c1191aeb3a -->
 ```python
 #!/usr/bin/env python3
 """
@@ -9445,17 +9445,17 @@ def make_request(endpoint: str, method: str = "GET", params: dict = None, data: 
 
     try:
         if method == "GET":
-            response = requests.get(url, headers=headers, params=params)
+            response = requests.get(url, headers=headers, params=params, timeout=30)
         elif method == "POST":
             # Utiliser json.dumps() + data= pour préserver le CDATA dans les blocs de code Confluence
             raw_data = json.dumps(data, ensure_ascii=False).encode('utf-8') if data is not None else None
-            response = requests.post(url, headers=headers, data=raw_data)
+            response = requests.post(url, headers=headers, data=raw_data, timeout=30)
         elif method == "PUT":
             # Utiliser json.dumps() + data= pour préserver le CDATA dans les blocs de code Confluence
             raw_data = json.dumps(data, ensure_ascii=False).encode('utf-8') if data is not None else None
-            response = requests.put(url, headers=headers, data=raw_data)
+            response = requests.put(url, headers=headers, data=raw_data, timeout=30)
         elif method == "DELETE":
-            response = requests.delete(url, headers=headers)
+            response = requests.delete(url, headers=headers, timeout=30)
         else:
             raise ValueError(f"Methode HTTP non supportee: {method}")
 
@@ -9509,7 +9509,7 @@ def make_multipart_request(endpoint: str, file_path: str, comment: str = None, f
                 return requests.post(url, headers={
                     "Authorization": f"Bearer {config['api_token']}",
                     "X-Atlassian-Token": "no-check",
-                }, files=files, data=data)
+                }, files=files, data=data, timeout=30)
 
             response = authed_request("Confluence", config, save_config, "/rest/api/space?limit=1", send,
                                       {"X-Atlassian-Token": "no-check"})
@@ -10976,7 +10976,7 @@ def register_media_tools(mcp, ctx):
 
 ```
 
-<!-- FILE: mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/jira_mcp_server.py sha256=0c5a123d11a92f9a8c593eed08085f53cf2789abf76f67ef2173cd31a3edfc71 -->
+<!-- FILE: mcp-one4all/Add-on-Mcp-Rag/mcp-serveur-jira-confluence/mcp/jira_mcp_server.py sha256=0a421f52b1ba5000f0f55a0d29a8c9f1d49c858f63b64b96f644971c381757d4 -->
 ```python
 #!/usr/bin/env python3
 """
@@ -11072,13 +11072,13 @@ def _make_request(endpoint: str, method: str = "GET", params: dict = None, data:
 
     try:
         if method == "GET":
-            response = requests.get(url, headers=headers, params=params)
+            response = requests.get(url, headers=headers, params=params, timeout=30)
         elif method == "POST":
-            response = requests.post(url, headers=headers, json=data)
+            response = requests.post(url, headers=headers, json=data, timeout=30)
         elif method == "PUT":
-            response = requests.put(url, headers=headers, json=data)
+            response = requests.put(url, headers=headers, json=data, timeout=30)
         elif method == "DELETE":
-            response = requests.delete(url, headers=headers)
+            response = requests.delete(url, headers=headers, timeout=30)
         else:
             raise ValueError(f"Methode HTTP non supportee: {method}")
 

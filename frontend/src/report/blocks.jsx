@@ -76,7 +76,9 @@ export function Combo({ block, rows, loc, t }) {
             {s.kind === "area" && <path d={`${d} L${last[0]},${base} L${pts[0][0]},${base} Z`} fill={`url(#g${gid}${i})`} />}
             <path d={d} fill="none" stroke={C(i)} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
             <circle cx={last[0]} cy={last[1]} r="4.5" fill={C(i)} />
-            <text x={last[0]} y={last[1] - 10} textAnchor="end" className="rp-last" fill={C(i)}>{F(s, loc)(last[2])}</text>
+            {axes[1]
+              ? <text x={Math.min(last[0], W - R - 4)} y={Math.max(T + 10, last[1] - 10)} textAnchor="end" className="rp-last" fill={C(i)}>{F(s, loc)(last[2])}</text>
+              : <text x={Math.min(last[0] + 9, W - 2)} y={Math.min(H - B - 4, Math.max(T + 10, last[1] + 4))} textAnchor="start" className="rp-last" fill={C(i)}>{F(s, loc)(last[2])}</text>}
           </g>);
         })}
       </svg>

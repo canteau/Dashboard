@@ -917,7 +917,7 @@ export default defineConfig({
 
 ```
 
-<!-- FILE: frontend/scripts/mock-api.cjs sha256=f797869b8002c73a3a802ca45f7824a4eb7c3ea4188ae8ae977a671984d5470c -->
+<!-- FILE: frontend/scripts/mock-api.cjs sha256=9ee37ed156794f5b495a3c5b754d2f650c12521a4ce22e7f647a1061c4b7c9ad -->
 ```javascript
 // API FACTICE pour les captures d'écran du didacticiel : données inventées, aucune donnée réelle, aucune écriture disque.
 // Usage : node scripts/mock-api.cjs [port]   (piloté par screenshots.cjs via /__set?theme=…&layout=…&accounts=0|1)
@@ -1064,7 +1064,7 @@ const route = (m, u, q) => {
   if (u === "/api/mail/accounts") return state.accounts ? [{ id: "demo", name: "Perso", email: "demo@exemple.fr", protocol: "imap", in_host: "imap.exemple.fr", in_port: 993, in_ssl: true, smtp_host: "smtp.exemple.fr", smtp_port: 587, smtp_security: "starttls", username: "demo@exemple.fr", download: false, has_password: true }] : [];
   if (u === "/api/mail/folders") return (EN() ? [["INBOX", "Inbox"], ["Sent", "Sent", "sent"], ["Drafts", "Drafts", "drafts"], ["Trash", "Trash", "trash"]] : [["INBOX", "Boîte de réception"], ["Sent", "Envoyés", "sent"], ["Drafts", "Brouillons", "drafts"], ["Trash", "Corbeille", "trash"]]).map(([name, label, special]) => ({ name, label, special }));
   if (u === "/api/mail/messages") return { total: 6, messages: mailList() };
-  if (u === "/api/mail/message") return { ...mailList()[0], to: "demo@exemple.fr", cc: "", message_id: "<1@x>", text: EN() ? "Hello,\n\nHere is the corrected version of the supplier contract.\nCan you review it before Thursday?\n\nThanks,\nSophie" : "Bonjour,\n\nVoici la version corrigée du contrat fournisseur.\nPeux-tu la relire avant jeudi ?\n\nMerci,\nSophie", attachments: [{ name: "contrat-v2.pdf", type: "application/pdf", size: 183000 }] };
+  if (u === "/api/mail/message") return { ...mailList()[0], to: "demo@exemple.fr", cc: "", message_id: "<1@x>", text: EN() ? "Hello,\n\nHere is the corrected version of the supplier contract.\nCan you review it before Thursday?\n\nThanks,\nSophie" : "Bonjour,\n\nVoici la version corrigée du contrat fournisseur.\nPeux-tu la relire avant jeudi ?\n\nMerci,\nSophie", html: "<p><b>Sophie</b></p><img src=\"https://example.com/logo.png\">", attachments: [{ name: "contrat-v2.pdf", type: "application/pdf", size: 183000 }] };
   return null;
 };
 
@@ -1083,7 +1083,10 @@ http.createServer((req, res) => {
       res.end(req.method === "PUT" ? '{"ok":true}' : SHEETS[id] || "null");
     });
   }
+  if (url.pathname === "/api/mail/send") { let buf = ""; req.on("data", (d) => (buf += d)); return req.on("end", () => { state.sent = buf; res.writeHead(200, { ...cors, "Content-Type": "application/json" }); res.end("{}"); }); }
+  if (url.pathname === "/__sent") { res.writeHead(200, cors); return res.end(state.sent || "{}"); }
   req.resume();
+  if (state.down === "1" && url.pathname === "/api/weather") { res.writeHead(502, { ...cors, "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: "Open-Meteo injoignable : [Errno 101] Network is unreachable" })); }
   const body = route(req.method, url.pathname, url.searchParams);
   if (body === null) { res.writeHead(404, { ...cors, "Content-Type": "application/json" }); return res.end('{"error":"mock: route inconnue"}'); }
   res.writeHead(200, { ...cors, "Content-Type": "application/json" });
@@ -1233,7 +1236,7 @@ app.whenReady().then(main).catch((e) => { console.error("ÉCHEC :", e.message); 
 
 ```
 
-<!-- FILE: frontend/scripts/screenshots.cjs sha256=d0576559fb2f24fb574b332de213deb773ec9ac26eb4c32c2f5576f1340e5b07 -->
+<!-- FILE: frontend/scripts/screenshots.cjs sha256=211682ea1700fdb630bbf77aab3a93cda1d4c66f3201ae9194a3fd9c118c3fda -->
 ```javascript
 // Captures d'écran du didacticiel (src/assets/tutorial/<fr|en>-<nom>.jpg), prises dans Electron HORS ÉCRAN sur l'API factice.
 //   1) node scripts/mock-api.cjs &            2) node_modules/.bin/vite --config scripts/vite.shot.config.mjs &
@@ -1289,8 +1292,8 @@ app.whenReady().then(async () => {
     await set({ theme: "glass" });
     for (const th of ["glass", "ember", "zenith", "lightning", "mint"]) { // graphiques d'une tuile MCP : barres, anneau, courbe, aux couleurs du thème
       await set({ theme: th, layout: "chart" }); await load(lang);
-      await until(`document.querySelectorAll(".tile-btn[aria-pressed]:not(.tile-maxbtn)").length === 3`, 25000);
-      await js(`document.querySelectorAll(".tile-btn[aria-pressed]:not(.tile-maxbtn)").forEach((b) => b.click())`);
+      await until(`document.querySelectorAll(".tile-chartbtn").length === 3`, 25000);
+      await js(`document.querySelectorAll(".tile-chartbtn").forEach((b) => b.click())`);
       await until(`document.querySelectorAll(".dc-chart svg").length === 3`); await sleep(1500); await shot(`chart-${th}`, lang);
     }
     await set({ theme: "ember", layout: "charttable" }); await load(lang); // tableau trié (flèche ▲) + filtre actif
@@ -1303,6 +1306,85 @@ app.whenReady().then(async () => {
   }
   app.quit();
 }).catch((e) => { console.error("ÉCHEC :", e.message); app.exit(1); });
+
+```
+
+<!-- FILE: frontend/scripts/smoke.cjs sha256=79ec433dea3dfc798ab1281649f47a9d78306bc168a6f7120038e6d300dae0dd -->
+```javascript
+// Parcours de l'interface dans Electron hors écran sur l'API factice (lancé par ../../test.sh).
+const { app, BrowserWindow } = require("electron");
+const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+const APP = "http://localhost:5199/", MOCK = "http://127.0.0.1:8765/__set";
+const LAYOUTS = ["dash", "report", "sheet", "mail", "mailform", "meteo", "launch", "chart", "charttable", "kb", "vault", "search", "skillgen", "skilledit", "first"];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "dash-smoke-")));
+app.disableHardwareAcceleration();
+const fatal = (e) => { console.log("ECHEC script :", (e && e.message) || e); app.exit(1); };
+process.on("unhandledRejection", fatal);
+setTimeout(() => fatal("parcours trop long (5 min)"), 300000).unref();
+
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({ width: 1280, height: 800, show: false, webPreferences: { offscreen: true, contextIsolation: true } });
+  let errors = [], bad = 0;
+  win.webContents.on("console-message", (_e, level, message) => { if (level >= 3 && !/Failed to load resource|ERR_|net::/.test(message)) errors.push(message.slice(0, 200)); });
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const until = async (cond, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await js(cond).catch(() => false)) return true; await sleep(150); } return false; };
+  const check = (label, ok) => { if (!ok) { bad++; console.log("ECHEC", label); } };
+  const load = async (lang, layout) => {
+    await fetch(`${MOCK}?${new URLSearchParams({ lang, layout, theme: "glass", accounts: 1 })}`);
+    await win.loadURL(APP); await js(`localStorage.setItem("dashboard-lang", "${lang}")`); errors = []; await win.loadURL(APP);
+    return until(`!!document.querySelector(".sb-bubble, .add-bubble, .tile")`, 40000);
+  };
+  for (const lang of ["fr", "en"]) for (const layout of LAYOUTS) {
+    check(`${lang}/${layout} : affichage`, await load(lang, layout));
+    await sleep(1500);
+    check(`${lang}/${layout} : page non vide`, await js(`document.querySelector("#root").innerText.trim().length > 0`));
+    check(`${lang}/${layout} : erreurs console ${errors.join(" | ")}`, errors.length === 0);
+    console.log("vu", `${lang}/${layout}`);
+  }
+  // Client mail : coffre fermé, œil, alerte Google
+  await load("fr", "mailform");
+  await fetch(`${MOCK}?accounts=0`); await win.loadURL(APP);
+  check("formulaire de compte mail", await until(`!!document.querySelector(".mail-form")`));
+  check("coffre fermé : message", await until(`!!document.querySelector(".mail-form .sealed-note")`));
+  check("coffre fermé : enregistrement bloqué", await js(`document.querySelector(".mail-form .primary").disabled`));
+  await js(`document.querySelector(".mail-pw button").click()`);
+  check("œil : mot de passe affiché", await until(`document.querySelector(".mail-pw input").type === "text"`));
+  await js(`(() => { const e = document.querySelector('.mail-form input[type=email]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, "a@gmail.com"); e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  check("alerte compte Google", await until(`!!document.querySelector(".mail-warn a")`));
+  const fields = () => js(`[...document.querySelectorAll(".mail-form input")].map((i) => i.value).join("|")`);
+  check("Gmail : serveurs remplis", /imap\.gmail\.com/.test(await fields()) && /smtp\.gmail\.com/.test(await fields()));
+  await js(`(() => { const e = document.querySelector('.mail-form input[type=email]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, ""); e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  await sleep(300);
+  check("adresse retirée : serveurs retirés", !/gmail\.com/.test(await fields()));
+  // Réponse mise en forme
+  await load("fr", "mail");
+  await until(`document.querySelectorAll(".mail-row").length > 0`);
+  await js(`document.querySelector(".mail-row").click()`);
+  await until(`!!document.querySelector("iframe.mail-html")`);
+  await js(`[...document.querySelectorAll(".mail-tools button")].find((b) => b.textContent === "Répondre").click()`);
+  check("éditeur et message d'origine", await until(`!!document.querySelector(".mail-input") && !!document.querySelector(".mail-quote iframe[sandbox='']")`));
+  check("message d'origine hors de la zone de saisie", await js(`document.querySelector(".mail-input").innerHTML === ""`));
+  await js(`(() => { const e = document.querySelector(".mail-input"); e.focus(); document.execCommand("bold"); document.execCommand("insertText", false, "Merci"); })()`);
+  await js(`document.querySelector(".mail-compose .primary").click()`);
+  let sent = {};
+  for (let i = 0; i < 40 && !sent.html; i++) { await sleep(150); sent = await (await fetch("http://127.0.0.1:8765/__sent")).json(); }
+  check("envoi en HTML mis en forme", /<(b|strong)[ >]|font-weight/.test(sent.html || "") && /Merci/.test(sent.html || ""));
+  check("version texte et citation", /^Merci/.test(sent.body || "") && /\n> /.test(sent.body || "") && /<blockquote/.test(sent.html || ""));
+  // Panne réseau : image et message
+  await fetch(`${MOCK}?down=1`);
+  await load("fr", "meteo");
+  check("réseau coupé : image et message", await until(`!!document.querySelector(".net-down svg")`));
+  await fetch(`${MOCK}?down=0`);
+  // Client mail : affichage HTML isolé
+  await load("fr", "mail");
+  check("liste des mails", await until(`document.querySelectorAll(".mail-row").length > 0`));
+  await js(`document.querySelector(".mail-row").click()`);
+  check("mail HTML en cadre isolé", await until(`!!document.querySelector("iframe.mail-html") && !document.querySelector("iframe.mail-html").sandbox.contains("allow-scripts")`));
+  check("images distantes bloquées", await js(`document.querySelector("iframe.mail-html").srcdoc.includes("img-src data:;")`));
+  console.log(`${bad} échec(s)`);
+  app.exit(bad ? 1 : 0);
+});
 
 ```
 

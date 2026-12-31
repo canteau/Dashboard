@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { chatApi, getMcps } from "./api.js";
 import { useI18n } from "./i18n.jsx";
+import NetError from "./NetError.jsx";
 
 const DataChart = lazy(() => import("./DataChart.jsx"));
 const KEEP = 40; // messages conservés dans la tuile (layout.json)
@@ -73,7 +74,7 @@ export default function ChatTile({ chat, onChat, demo }) {
           </div>
         ))}
         {busy && <div className="chat-msg" aria-label={t("Le modèle réfléchit…")} title={t("Le modèle réfléchit…")}><span className="chat-dots"><i /><i /><i /></span></div>}
-        {err && <p className="err">{err}</p>}
+        <NetError error={err}><p className="err">{err}</p></NetError>
         <div ref={end} />
       </div>
       <form className="chat-in" onSubmit={(e) => { e.preventDefault(); send(); }}>

@@ -32,6 +32,30 @@ export function LockedNotice({ mcp }) {
   );
 }
 
+// Coffre non descellé (verrouillé ou pas encore créé) : aucune écriture possible. Gateway injoignable = on ne bloque rien, elle refusera.
+export function useVaultSealed() {
+  const [sealed, setSealed] = useState(false);
+  useEffect(() => {
+    let off = false;
+    const load = () => vault.status().then((s) => { if (!off) setSealed(!s.unlocked); }).catch(() => {});
+    load();
+    const id = setInterval(() => { if (!document.hidden) load(); }, 3000);
+    window.addEventListener("vault-changed", load);
+    return () => { off = true; clearInterval(id); window.removeEventListener("vault-changed", load); };
+  }, []);
+  return sealed;
+}
+
+export function SealedNotice() {
+  const t = useT();
+  return (
+    <div className="sealed-note" role="alert">
+      <span>🔒 {t("Toute écriture dans le coffre n'est possible que s'il est descellé.")}</span>
+      <button type="button" onClick={requestUnlock}>{t("Desceller ou créer le coffre")}</button>
+    </div>
+  );
+}
+
 // Réglage : demander le mot de passe maître dès le démarrage (utile si des MCP ont un mot de passe dans le coffre).
 export function StartupToggle() {
   const t = useT();

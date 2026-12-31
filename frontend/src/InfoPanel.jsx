@@ -20,9 +20,9 @@ function Shot({ lang, name, caption, onZoom }) {
 }
 
 // Informations et didacticiel : sommaire, chapitres illustrés, Précédent / Suivant, changement de langue en direct.
-export default function InfoPanel({ onClose }) {
+export default function InfoPanel({ onClose, initial }) {
   const { t, lang, pref, setPref } = useI18n();
-  const [idx, setIdx] = useState(0);
+  const [idx, setIdx] = useState(() => Math.max(0, CHAPTERS.findIndex((x) => x.id === initial)));
   const [zoom, setZoom] = useState(null);
   const ch = CHAPTERS[idx];
   const c = ch[lang] || ch.fr;

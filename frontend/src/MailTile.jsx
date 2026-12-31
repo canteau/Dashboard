@@ -1,10 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mail } from "./api.js";
 import { useRefreshPulse } from "./refreshPulse.js";
 import { useT, useI18n } from "./i18n.jsx";
+import { openExternal } from "./links.jsx";
+import MailBody from "./mail/MailBody.jsx";
+import Editor from "./mail/Editor.jsx";
+import { outgoing } from "./mail/compose.js";
+import { buildMailDoc, cleanMail } from "./mail/html.js";
+import NetError from "./NetError.jsx";
+import { followAddress } from "./mail/presets.js";
+import { SealedNotice, useVaultSealed } from "./VaultNotice.jsx";
 
 // Client mail. Mise en page dynamique selon la taille de la tuile :
 //   étroite  : un seul volet (liste, puis message, puis retour) ; moyenne : liste | message ; large : dossiers | liste | message.
+const APP_PASSWORDS = "https://myaccount.google.com/apppasswords";
 const EMPTY = { name: "", email: "", password: "", protocol: "imap", in_host: "", in_port: "", in_ssl: true, smtp_host: "", smtp_port: "", smtp_security: "starttls", username: "", download: false };
 const fdate = (iso, locale) => {
   if (!iso) return "";
@@ -29,14 +38,23 @@ function AccountForm({ initial, onDone, onCancel }) {
   const [touched, setTouched] = useState({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const sealed = useVaultSealed();
   const editing = !!initial?.id;
-  const set = (k, v) => { setF((p) => ({ ...p, [k]: v })); setTouched((x) => ({ ...x, [k]: true })); };
+  const set = (k, v) => {
+    const marks = { ...touched, [k]: true };
+    setTouched(marks);
+    setF((p) => (k === "email" || k === "protocol" ? followAddress({ ...p, [k]: v }, marks) : { ...p, [k]: v }));
+  };
   // Suggestion des serveurs d'après le domaine de l'adresse, tant que le champ n'a pas été modifié à la main.
   const domain = f.email.split("@")[1] || "";
   const sugIn = domain && `${f.protocol === "imap" ? "imap" : "pop"}.${domain}`;
   const sugSmtp = domain && `smtp.${domain}`;
+  // Gmail (y compris un domaine d'entreprise hébergé par Google) refuse le mot de passe habituel en IMAP/SMTP.
+  const isGoogle = /^(gmail|googlemail)\.com$/i.test(domain.trim()) || /\.(gmail|googlemail)\.com$/i.test((f.in_host || "").trim());
   const submit = async (e) => {
     e.preventDefault();
+    if (sealed) return;
     setBusy(true); setErr("");
     const body = { ...f, in_host: f.in_host || sugIn, smtp_host: f.smtp_host || sugSmtp };
     try {
@@ -46,8 +64,21 @@ function AccountForm({ initial, onDone, onCancel }) {
   return (
     <form className="mail-form" onSubmit={submit}>
       <h4>{editing ? t("Modifier le compte") : t("Nouveau compte mail")}</h4>
+      {sealed && <SealedNotice />}
       <label>{t("Adresse e-mail")}<input type="email" required value={f.email} onChange={(e) => set("email", e.target.value)} placeholder="prenom@fai.fr" /></label>
-      <label>{t("Mot de passe")}<input type="password" required={!editing} value={f.password} onChange={(e) => set("password", e.target.value)} placeholder={editing ? t("(inchangé si vide)") : ""} autoComplete="off" /></label>
+      <label>{t("Mot de passe")}<span className="mail-pw"><input type={showPw ? "text" : "password"} required={!editing} value={f.password} onChange={(e) => set("password", e.target.value)} placeholder={editing ? t("(inchangé si vide)") : ""} autoComplete="off" spellCheck="false" />
+        <button type="button" onClick={() => setShowPw(!showPw)} aria-pressed={showPw}
+          title={showPw ? t("Masquer le mot de passe") : t("Afficher le mot de passe")} aria-label={showPw ? t("Masquer le mot de passe") : t("Afficher le mot de passe")}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" />{showPw && <path d="M3 3l18 18" />}
+          </svg>
+        </button></span></label>
+      {isGoogle && (
+        <p className="mail-warn" role="note">
+          {t("Compte Google : votre mot de passe habituel sera refusé. Autorisez l'application en créant un « mot de passe d'application », puis collez-le ci-dessus.")}{" "}
+          <a href={APP_PASSWORDS} className="ext-link" onClick={(e) => { e.preventDefault(); openExternal(APP_PASSWORDS); }}>{APP_PASSWORDS}</a>
+        </p>
+      )}
       <label>{t("Identifiant")}<input value={f.username} onChange={(e) => set("username", e.target.value)} placeholder={t("(par défaut : l'adresse)")} /></label>
       <div className="mail-seg">
         <label><input type="radio" checked={f.protocol === "imap"} onChange={() => set("protocol", "imap")} /> IMAP</label>
@@ -72,9 +103,9 @@ function AccountForm({ initial, onDone, onCancel }) {
           {t("Rapatrier les mails (copie locale puis suppression sur le serveur). Décoché : lecture directe sur le serveur, rien n'est copié.")}</label>
       )}
       <p className="muted">{t("Le compte (serveurs, adresse, identifiant, mot de passe) est enregistré uniquement dans le coffre chiffré. La connexion est testée avant l'enregistrement.")}</p>
-      {err && <p className="err">{err}</p>}
+      <NetError error={err}><p className="err">{err}</p></NetError>
       <div className="mail-actions">
-        <button className="primary" disabled={busy}>{busy ? t("Test de connexion…") : t("Enregistrer")}</button>
+        <button className="primary" disabled={busy || sealed}>{busy ? t("Test de connexion…") : t("Enregistrer")}</button>
         {onCancel && <button type="button" onClick={onCancel}>{t("Annuler")}</button>}
       </div>
     </form>
@@ -83,14 +114,18 @@ function AccountForm({ initial, onDone, onCancel }) {
 
 function Compose({ account, base, onClose, onSent }) {
   const t = useT();
-  const [f, setF] = useState({ to: base?.to || "", cc: "", bcc: "", subject: base?.subject || "", body: base?.body || "" });
+  const [f, setF] = useState({ to: base?.to || "", cc: "", bcc: "", subject: base?.subject || "" });
+  const editor = useRef(null);
+  const [keepQuote, setKeepQuote] = useState(true);
+  const quote = useMemo(() => (base?.quote ? { ...base.quote, html: base.quote.html ? cleanMail(base.quote.html) : "" } : null), [base]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [more, setMore] = useState(false);
   const send = async (e) => {
     e.preventDefault();
     setBusy(true); setErr("");
-    try { await mail.send({ account, ...f, in_reply_to: base?.inReplyTo }); onSent(); } catch (x) { setErr(x.message); setBusy(false); }
+    const typed = { html: cleanMail(editor.current.innerHTML), text: editor.current.innerText.replace(/\n$/, "") };
+    try { await mail.send({ account, ...f, ...outgoing(typed, keepQuote ? quote : null), in_reply_to: base?.inReplyTo }); onSent(); } catch (x) { setErr(x.message); setBusy(false); }
   };
   const on = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
@@ -98,8 +133,13 @@ function Compose({ account, base, onClose, onSent }) {
       <input required value={f.to} onChange={on("to")} placeholder={t("À (séparer par des virgules)")} />
       {more && <><input value={f.cc} onChange={on("cc")} placeholder="Cc" /><input value={f.bcc} onChange={on("bcc")} placeholder={t("Cci")} /></>}
       <input value={f.subject} onChange={on("subject")} placeholder={t("Objet")} />
-      <textarea value={f.body} onChange={on("body")} placeholder={t("Message")} />
-      {err && <p className="err">{err}</p>}
+      <Editor editorRef={editor} />
+      {quote && <div className="mail-quote">
+        <label className="mail-chk"><input type="checkbox" checked={keepQuote} onChange={(e) => setKeepQuote(e.target.checked)} /> {t("Joindre le message d'origine")}</label>
+        {keepQuote && <><small className="muted">{quote.header}</small>
+          {quote.html ? <iframe className="mail-html" title={t("Message d'origine")} sandbox="" referrerPolicy="no-referrer" srcDoc={buildMailDoc(quote.html)} /> : <pre className="mail-text">{quote.text}</pre>}</>}
+      </div>}
+      <NetError error={err}><p className="err">{err}</p></NetError>
       <div className="mail-actions">
         <button className="primary" disabled={busy}>{busy ? t("Envoi…") : t("Envoyer")}</button>
         <button type="button" onClick={() => setMore(!more)}>{t("Cc/Cci")}</button>
@@ -110,6 +150,7 @@ function Compose({ account, base, onClose, onSent }) {
 }
 
 export default function MailTile({ account, onAccount }) {
+  const sealed = useVaultSealed();
   const t = useT();
   const { locale } = useI18n();
   const pulse = useRefreshPulse();
@@ -173,9 +214,9 @@ export default function MailTile({ account, onAccount }) {
   const sync = () => act(async () => { setBusy(true); try { await mail.sync(accId); } finally { setBusy(false); } }, () => load());
   const reply = (all) => setCompose({
     to: msg.from_addr ? `${msg.from} <${msg.from_addr}>` : "", subject: /^re:/i.test(msg.subject) ? msg.subject : `Re: ${msg.subject}`, inReplyTo: msg.message_id,
-    body: `\n\n${t("— Le {date}, {from} a écrit :", { date: new Date(msg.date).toLocaleString(locale), from: msg.from })}\n${(msg.text || "").split("\n").map((l) => "> " + l).join("\n")}`, all,
+    quote: { header: t("— Le {date}, {from} a écrit :", { date: new Date(msg.date).toLocaleString(locale), from: msg.from }), text: msg.text || "", html: msg.html }, all,
   });
-  const forward = () => setCompose({ to: "", subject: `Fwd: ${msg.subject}`, body: `\n\n${t("— Message transféré —")}\n${t("De : {from}", { from: `${msg.from} <${msg.from_addr}>` })}\n${t("Objet : {subject}", { subject: msg.subject })}\n\n${msg.text || ""}` });
+  const forward = () => setCompose({ to: "", subject: `Fwd: ${msg.subject}`, quote: { header: `${t("— Message transféré —")}\n${t("De : {from}", { from: `${msg.from} <${msg.from_addr}>` })}\n${t("Objet : {subject}", { subject: msg.subject })}`, text: msg.text || "", html: msg.html } });
 
   if (!accounts) return <div ref={root} className="mail">{t("Chargement…")}</div>;
   const formState = form || (!accounts.length ? {} : null); // aucun compte : formulaire direct (pas d'attente d'effet)
@@ -209,7 +250,7 @@ export default function MailTile({ account, onAccount }) {
   const showRead = mode !== "narrow" || sel || compose;
   const trash = folders.find((f) => f.special === "trash");
   const reader = compose ? (
-    <Compose account={accId} base={compose} onClose={() => setCompose(null)} onSent={() => { setCompose(null); if (folders.find((f) => f.special === "sent")?.name === folder) load(); }} />
+    <Compose key={compose.inReplyTo || compose.subject || "new"} account={accId} base={compose} onClose={() => setCompose(null)} onSent={() => { setCompose(null); if (folders.find((f) => f.special === "sent")?.name === folder) load(); }} />
   ) : msg ? (
     <article className="mail-read">
       <div className="mail-tools">
@@ -226,7 +267,7 @@ export default function MailTile({ account, onAccount }) {
       <h3>{msg.subject}</h3>
       <p className="mail-meta">{t("De :")} {msg.from} &lt;{msg.from_addr}&gt;<br />{t("À :")} {msg.to}{msg.cc && <><br />Cc : {msg.cc}</>}<br />{msg.date && new Date(msg.date).toLocaleString(locale)}</p>
       {msg.attachments.length > 0 && <p className="mail-att">📎 {msg.attachments.map((a) => `${a.name} (${t("{n} Ko", { n: Math.max(1, Math.round(a.size / 1024)) })})`).join(", ")}</p>}
-      <pre className="mail-text">{msg.text || t("(message vide)")}</pre>
+      <MailBody key={`${accId}/${folder}/${sel}`} text={msg.text} html={msg.html} />
     </article>
   ) : sel ? <p className="muted">{t("Chargement…")}</p> : <p className="muted mail-empty">{t("Sélectionne un message")}</p>;
 
@@ -238,10 +279,10 @@ export default function MailTile({ account, onAccount }) {
         <button onClick={() => (acc.download ? sync() : load())} disabled={busy} title={acc.download ? t("Relever (rapatrier) les nouveaux mails") : t("Actualiser")}><span className={busy ? "spin" : undefined} style={{ display: "inline-block" }}>↻</span></button>
         <button onClick={() => setForm({ initial: acc })} title={t("Modifier IMAP/POP/SMTP, identifiants…")}>⚙ {t("Réglages")}</button>
         <button onClick={() => setForm({})} title={t("Ajouter un compte")}>+</button>
-        <button className="danger" title={t("Retirer ce compte (les mails restent sur le serveur)")}
+        <button className="danger" disabled={sealed} title={sealed ? t("Toute écriture dans le coffre n'est possible que s'il est descellé.") : t("Retirer ce compte (les mails restent sur le serveur)")}
           onClick={() => { if (confirm(t("Retirer le compte {name} du Dashboard ? Les mails sur le serveur ne sont pas touchés.", { name: acc.name }))) act(() => mail.removeAccount(accId), () => setAccounts((l) => l.filter((a) => a.id !== accId))); }}>−</button>
       </div>
-      {err && <p className="err mail-err">{err}</p>}
+      <NetError error={err}><p className="err mail-err">{err}</p></NetError>
       <div className="mail-panes">
         {mode === "wide" && (
           <nav className="mail-folders">

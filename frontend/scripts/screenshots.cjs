@@ -52,8 +52,8 @@ app.whenReady().then(async () => {
     await set({ theme: "glass" });
     for (const th of ["glass", "ember", "zenith", "lightning", "mint"]) { // graphiques d'une tuile MCP : barres, anneau, courbe, aux couleurs du thème
       await set({ theme: th, layout: "chart" }); await load(lang);
-      await until(`document.querySelectorAll(".tile-btn[aria-pressed]:not(.tile-maxbtn)").length === 3`, 25000);
-      await js(`document.querySelectorAll(".tile-btn[aria-pressed]:not(.tile-maxbtn)").forEach((b) => b.click())`);
+      await until(`document.querySelectorAll(".tile-chartbtn").length === 3`, 25000);
+      await js(`document.querySelectorAll(".tile-chartbtn").forEach((b) => b.click())`);
       await until(`document.querySelectorAll(".dc-chart svg").length === 3`); await sleep(1500); await shot(`chart-${th}`, lang);
     }
     await set({ theme: "ember", layout: "charttable" }); await load(lang); // tableau trié (flèche ▲) + filtre actif
